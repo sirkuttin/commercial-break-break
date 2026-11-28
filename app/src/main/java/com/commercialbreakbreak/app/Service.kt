@@ -24,9 +24,47 @@ data class Service(
      * one screen size; null lays them out at the screen's own width (960 on a 1080p TV).
      */
     val layoutWidth: Int? = null,
+    /** What phones and tablets get instead of the TV app: the service's mobile website. */
+    val phone: Phone? = null,
+    /** True for the phone version of a service (see [forPhone]): its own ad rules apply. */
+    val onPhone: Boolean = false,
 ) {
     /** The scheme and host of [url]: the pages [pageAssets] apply to. */
     val origin: String get() = url.substringBefore("://") + "://" + url.substringAfter("://").substringBefore("/")
+
+    /**
+     * A service's mobile website, for touch screens: TV web apps only respond to a remote's keys.
+     * Mobile sites fetch their ads differently, so they have their own page scripts and request rules
+     * (see [Requests]).
+     */
+    data class Phone(
+        val url: String,
+        /** Further hosts whose pages get [pageAssets] (the site may move between www. and m., say). */
+        val otherOrigins: List<String> = emptyList(),
+        val pageAssets: List<String> = emptyList(),
+        val autoplay: Boolean = false,
+        /**
+         * Asks for the site as a computer would (a desktop Chrome user agent), for services whose
+         * mobile site won't play video in the browser and sends phones to their app instead. Their
+         * desktop sites are responsive, so they still fit a phone's screen and work by touch.
+         */
+        val desktopSite: Boolean = false,
+        /**
+         * The service's own domains. The websites run service workers, whose requests WebView reports
+         * apart from the page's, without saying which page they're for: those to these domains get
+         * this service's rules (see [Requests.watchServiceWorkers]).
+         */
+        val domains: List<String> = emptyList(),
+    )
+
+    /** The service as phones and tablets show it: its mobile website, touch only (no keys translated). */
+    fun forPhone(): Service {
+        val phone = phone ?: return this
+        return copy(
+            url = phone.url, userAgent = null, autoplay = phone.autoplay, menuKey = null, keyMap = emptyMap(),
+            pageAssets = phone.pageAssets, layoutWidth = null, onPhone = true,
+        )
+    }
 
     companion object {
         private val all = listOf(
@@ -42,6 +80,8 @@ data class Service(
                 // Sent straight as Escape, so holding Y never leaves the app the way holding Back does.
                 menuKey = KeyEvent.KEYCODE_ESCAPE,
                 pageAssets = listOf("tubi.js"),
+                // Tubi's mobile site only offers "Play in the App"; its desktop site plays in the page.
+                phone = Phone(url = "https://tubitv.com/", desktopSite = true, domains = listOf("tubitv.com", "tubi.io", "tubi.video")),
             ),
             // youtube.com/tv serves YouTube's TV interface only to browsers that identify as a TV
             // (otherwise it redirects to the desktop site); this is a YouTube-on-TV (Cobalt) user agent.
@@ -56,6 +96,12 @@ data class Service(
                 // Opens search with the sidebar menu (youtube-keys.js gives it the keyCode YouTube expects).
                 menuKey = KeyEvent.KEYCODE_SEARCH,
                 pageAssets = listOf("youtube-ads.js", "youtube-keys.js", "youtube.js", "viewport.js"),
+                phone = Phone(
+                    url = "https://m.youtube.com/",
+                    otherOrigins = listOf("https://www.youtube.com"),
+                    pageAssets = listOf("youtube-ads.js", "youtube.js"),
+                    domains = listOf("youtube.com"),
+                ),
             ),
             // Pluto's current TV app (the LG webOS build) is served to a Fire TV user agent; desktop
             // agents get an outdated build that asks to update. With a webOS agent the page's video
@@ -78,6 +124,9 @@ data class Service(
                     KeyEvent.KEYCODE_MEDIA_REWIND to KeyEvent.KEYCODE_S,
                 ),
                 pageAssets = listOf("pluto.css"),
+                // Pluto's mobile site covers the page with a "Download App" screen and its strings
+                // speak of a free preview ending in a download wall; the desktop site has neither.
+                phone = Phone(url = "https://pluto.tv/", desktopSite = true, domains = listOf("pluto.tv", "plutotv.net")),
             ),
             // Paramount+ runs on the same TV platform as Pluto (same code, version 7.8). Its builds
             // are on www.paramountplus.com under /smart-console-apps/<platform>/; the platform is
@@ -103,6 +152,7 @@ data class Service(
                 // Makes playback use Widevine (the TV builds only set up PlayReady) and removes the
                 // ads from on-demand titles.
                 pageAssets = listOf("paramount.js"),
+                phone = Phone(url = "https://www.paramountplus.com/", desktopSite = true, domains = listOf("paramountplus.com")),
             ),
         ).associateBy { it.id }
 

@@ -30,7 +30,8 @@
 
         <!-- One activity per service (see Tiles.kt), each in its own task so services don't
              replace each other; singleTask so reopening one returns to that service as it was.
-             Exported, with their own label and banner, so a launcher shortcut can open one directly. -->
+             Exported, with their own label and banner, so a launcher shortcut can open one directly.
+             No fixed orientation: ServiceActivity keeps TVs in landscape and lets phones rotate. -->
         <activity
             android:name=".TubiCB2"
             android:label="Tubi CB²"
@@ -39,7 +40,6 @@
             android:taskAffinity="com.commercialbreakbreak.app.tubi"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
-            android:screenOrientation="landscape"
             android:exported="true">
             <meta-data android:name="service" android:value="tubi" />
         </activity>
@@ -52,7 +52,6 @@
             android:taskAffinity="com.commercialbreakbreak.app.youtube"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
-            android:screenOrientation="landscape"
             android:exported="true">
             <meta-data android:name="service" android:value="youtube" />
         </activity>
@@ -65,7 +64,6 @@
             android:taskAffinity="com.commercialbreakbreak.app.pluto"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
-            android:screenOrientation="landscape"
             android:exported="true">
             <meta-data android:name="service" android:value="pluto" />
         </activity>
@@ -78,9 +76,60 @@
             android:taskAffinity="com.commercialbreakbreak.app.paramount"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
-            android:screenOrientation="landscape"
             android:exported="true">
             <meta-data android:name="service" android:value="paramount" />
         </activity>
+
+        <!-- Phones and tablets: one launcher icon per service (phone launchers show every LAUNCHER
+             entry of an app), opening the same service activities. On by default so they show up
+             straight after installing; a TV turns them off (Device.hidePhoneIcons), leaving its one
+             tile. -->
+        <activity-alias
+            android:name=".TubiPhone"
+            android:targetActivity=".TubiCB2"
+            android:label="Tubi CB²"
+            android:icon="@mipmap/ic_tubi"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".YouTubePhone"
+            android:targetActivity=".YouTubeCB2"
+            android:label="YouTube CB²"
+            android:icon="@mipmap/ic_youtube"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".PlutoPhone"
+            android:targetActivity=".PlutoCB2"
+            android:label="Pluto TV CB²"
+            android:icon="@mipmap/ic_pluto"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ParamountPhone"
+            android:targetActivity=".ParamountCB2"
+            android:label="Paramount+ CB²"
+            android:icon="@mipmap/ic_paramount"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

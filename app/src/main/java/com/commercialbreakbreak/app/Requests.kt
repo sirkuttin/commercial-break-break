@@ -5,7 +5,11 @@ import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import androidx.webkit.ServiceWorkerClientCompat
+import androidx.webkit.ServiceWorkerControllerCompat
+import androidx.webkit.WebViewFeature
 import java.io.ByteArrayInputStream
+import java.util.concurrent.CopyOnWriteArrayList
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -17,6 +21,7 @@ class Requests(private val service: Service, private val userAgent: String) {
 
     /** A replacement response, or null to let WebView load the request itself. */
     fun intercept(request: WebResourceRequest): WebResourceResponse? {
+        if (service.onPhone) return interceptPhone(request)
         val url = request.url
         val host = url.host ?: return null
         if (BLOCKLIST.any { it.matches(host) }) {
@@ -32,6 +37,28 @@ class Requests(private val service: Service, private val userAgent: String) {
             // a 1:32 movie as 1:15. Without the session it uses the video's own (now real) length.
             host.endsWith(".pluto.tv") && path.endsWith("/playout/v3/session.json") -> blocked()
             host == "www.youtube.com" && path.startsWith(SPONSORBLOCK_PATH) -> sponsorBlock(url)
+            else -> null
+        }
+    }
+
+    /**
+     * The mobile websites' rules. They fetch their ads differently from the TV apps, so these were
+     * worked out (and tested) on a phone separately.
+     */
+    private fun interceptPhone(request: WebResourceRequest): WebResourceResponse? {
+        val url = request.url
+        val host = url.host ?: return null
+        if (PHONE_BLOCKLISTS[service.id].orEmpty().any { it.matches(host) }) {
+            Log.i(TAG, "blocked ${url.toString().take(120)}")
+            return blocked()
+        }
+        if (request.method != "GET") return null
+        val path = url.path ?: return null
+        return when {
+            // The website's on-demand manifests are the TV app's, under another path.
+            host.endsWith(".pluto.tv") && PLUTO_WEB_EPISODE.containsMatchIn(path) -> rewrite(request) { PlutoAds.strip(it) }
+            host.endsWith(".pluto.tv") && path.endsWith("/v3/session.json") && path.contains("/playout/") -> blocked()
+            YOUTUBE_HOSTS.contains(host) && path.startsWith(SPONSORBLOCK_PATH) -> sponsorBlock(url)
             else -> null
         }
     }
@@ -124,8 +151,38 @@ class Requests(private val service: Service, private val userAgent: String) {
         }
     }
 
+    /** True for a request to one of the service's own domains (see [Service.Phone.domains]). */
+    private fun isOwn(request: WebResourceRequest): Boolean {
+        val host = request.url.host ?: return false
+        return service.phone?.domains.orEmpty().any { host == it || host.endsWith(".$it") }
+    }
+
     companion object {
         private const val TAG = "CB2"
+
+        /** The open phone services, for their service workers' requests. */
+        private val open = CopyOnWriteArrayList<Requests>()
+
+        /**
+         * Applies [requests]'s rules to its website's service workers too (until [forget]). The
+         * websites run service workers that make some of the page's requests themselves; WebView
+         * reports those to one app-wide client, not to the page's, and doesn't say which page
+         * they're for, so they are matched to a service by its domains.
+         */
+        fun watchServiceWorkers(requests: Requests) {
+            if (!WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE) ||
+                !WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST)
+            ) return
+            open.add(requests)
+            ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(object : ServiceWorkerClientCompat() {
+                override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
+                    open.firstOrNull { it.isOwn(request) }?.intercept(request)
+            })
+        }
+
+        fun forget(requests: Requests) {
+            open.remove(requests)
+        }
 
         const val SPONSORBLOCK_PATH = "/cb2-sponsorblock/"
 
@@ -147,6 +204,24 @@ class Requests(private val service: Service, private val userAgent: String) {
             Blocked("*.amazon-adsystem.com"),
             Blocked("*.doubleclick.net"),
             Blocked("imasdk.googleapis.com"),
+        )
+
+        private val YOUTUBE_HOSTS = setOf("m.youtube.com", "www.youtube.com")
+
+        private val PLUTO_WEB_EPISODE = Regex("^/api/tn/video/playout/[^/]+/stitch/dash/episode/")
+
+        // Ad request hosts of the websites (see interceptPhone), per service: YouTube's ads are
+        // removed from its data instead (youtube-ads.js), and blocking its ad hosts can set off its
+        // ad-blocker checks.
+        private val PHONE_BLOCKLISTS = mapOf(
+            // Tubi's website asks the same ad server as its TV app (rainmaker.../vod/WEB).
+            "tubi" to listOf(
+                Blocked("*.production-public.tubi.io", only = Regex("^rainmaker\\d*\\.")),
+                Blocked("ark.tubi.video"),
+                Blocked("*.amazon-adsystem.com"),
+                Blocked("*.doubleclick.net"),
+                Blocked("imasdk.googleapis.com"),
+            ),
         )
     }
 }

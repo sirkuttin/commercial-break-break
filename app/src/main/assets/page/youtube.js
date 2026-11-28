@@ -10,8 +10,16 @@ const CATEGORY_LABELS = {
 let videoId = null;
 let segments = [];
 
+// Also runs on the mobile site (m.youtube.com) on phones and tablets.
+const tv = location.pathname.startsWith("/tv");
+
 // The TV interface keeps the video in the URL hash: youtube.com/tv#/watch?v=<id>&...
+// The mobile site has it in the address: /watch?v=<id>, /shorts/<id>.
 function currentVideoId() {
+  if (!tv) {
+    if (location.pathname === "/watch") return new URLSearchParams(location.search).get("v");
+    return /^\/shorts\/([\w-]+)/.exec(location.pathname)?.[1] ?? null;
+  }
   const query = location.hash.split("?")[1];
   return query ? new URLSearchParams(query).get("v") : null;
 }
@@ -48,12 +56,17 @@ async function refreshSegments() {
 function showToast(text) {
   const toast = document.createElement("div");
   toast.textContent = text;
-  Object.assign(toast.style, {
+  Object.assign(toast.style, tv ? {
     position: "fixed", top: "48px", right: "64px", zIndex: 2147483647,
     padding: "14px 28px", borderRadius: "28px", background: "rgba(0,0,0,0.8)",
     color: "#fff", font: "600 26px sans-serif", pointerEvents: "none",
+  } : {
+    position: "fixed", top: "16px", left: "50%", transform: "translateX(-50%)", zIndex: 2147483647,
+    padding: "8px 16px", borderRadius: "16px", background: "rgba(0,0,0,0.8)",
+    color: "#fff", font: "600 14px sans-serif", pointerEvents: "none", whiteSpace: "nowrap",
   });
-  document.documentElement.appendChild(toast);
+  // In full-screen video only the full-screen element is drawn.
+  (document.fullscreenElement || document.documentElement).appendChild(toast);
   setTimeout(() => toast.remove(), 2500);
 }
 

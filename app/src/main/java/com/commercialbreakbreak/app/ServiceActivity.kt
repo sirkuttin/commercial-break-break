@@ -2,6 +2,7 @@ package com.commercialbreakbreak.app
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -9,6 +10,7 @@ import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
@@ -33,14 +35,24 @@ abstract class ServiceActivity : Activity() {
     private lateinit var service: Service
     private lateinit var view: WebView
     private lateinit var gamepad: Gamepad
+    /** False on phones and tablets, which get the service's mobile website, driven by touch. */
+    private var tv = true
+    private lateinit var phone: PhoneScreen
+    private var phoneRequests: Requests? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        tv = Device.isTv(this)
+        if (tv) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            Device.hidePhoneIcons(this)
+        }
 
         // Each service's activity (see Tiles.kt) names its service in the manifest's meta-data.
         val info = packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA)
-        service = Service.byId(info.metaData?.getString("service"))
+        val base = Service.byId(info.metaData?.getString("service"))
+        service = if (tv) base else base.forPhone()
         gamepad = Gamepad(service.menuKey) { dispatchKeyEvent(it) }
 
         // Debug builds can be inspected over adb (chrome://inspect).
@@ -63,10 +75,18 @@ abstract class ServiceActivity : Activity() {
         }
         // Sign-ins can go through the service's other domains.
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
+        if (!tv) phone = PhoneScreen(this, view, service.phone?.desktopSite == true)
 
         val requests = Requests(service, view.settings.userAgentString)
+        if (!tv) {
+            Requests.watchServiceWorkers(requests)
+            phoneRequests = requests
+        }
         view.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = requests.intercept(request)
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
+                !tv && phone.overrideLoading(request)
 
             // A TV app's own "exit" (Pluto's "exit Pluto TV?" dialog) closes the window, which WebView
             // turns into a blank page: return to the picker instead.
@@ -97,6 +117,15 @@ abstract class ServiceActivity : Activity() {
             // WebView draws a grey play button over videos without a poster; show nothing instead.
             override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
 
+            // The mobile sites' video full-screen button (the TV apps are full-screen already).
+            override fun onShowCustomView(custom: View, callback: CustomViewCallback) {
+                if (tv) super.onShowCustomView(custom, callback) else phone.showVideo(custom, callback)
+            }
+
+            override fun onHideCustomView() {
+                if (tv) super.onHideCustomView() else phone.hideVideo()
+            }
+
             // Page console messages go to logcat for diagnosis.
             override fun onConsoleMessage(message: ConsoleMessage): Boolean {
                 Log.i(CONSOLE_TAG, message.message())
@@ -105,7 +134,7 @@ abstract class ServiceActivity : Activity() {
         }
         addPageAssets()
 
-        setContentView(view)
+        setContentView(if (tv) view else phone.root)
         view.requestFocus()
 
         // A launch can name a page within the service (e.g. a YouTube video); anything else opens its home.
@@ -132,8 +161,9 @@ abstract class ServiceActivity : Activity() {
             "(() => {\nconst layoutWidth = $width;\n$source\n})();"
         })
         if (scripts.isEmpty()) return
+        val origins = setOf(service.origin) + if (service.onPhone) service.phone!!.otherOrigins else emptyList()
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(view, scripts.joinToString("\n"), setOf(service.origin))
+            WebViewCompat.addDocumentStartJavaScript(view, scripts.joinToString("\n"), origins)
         } else {
             Log.w(TAG, "this WebView can't add page scripts; ad filters and fixes are off")
         }
@@ -144,6 +174,8 @@ abstract class ServiceActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Phones and tablets are touch only: keys (a keyboard's, Back) are left to Android and the page.
+        if (!tv) return super.dispatchKeyEvent(event)
         // A game controller's buttons act as the remote's keys, then go through the same handling.
         // Always consumed: if the page ignored the key, Android would otherwise send the button's
         // fallback key (Start falls back to select, for instance).
@@ -170,6 +202,7 @@ abstract class ServiceActivity : Activity() {
 
     /** Closes the service (stopping playback; Home leaves it running instead) and shows the picker. */
     private fun leave() {
+        if (!tv) return finish() // phones have no picker
         startActivity(Intent(this, PickerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
     }
@@ -178,6 +211,12 @@ abstract class ServiceActivity : Activity() {
         event.downTime, event.eventTime, event.action, keyCode, event.repeatCount, event.metaState,
         event.deviceId, event.scanCode, event.flags, event.source,
     )
+
+    // Phones before Android 13 (see PhoneScreen.back); a TV's Back key never gets here (dispatchKeyEvent).
+    @Deprecated("Android 13+ uses the OnBackInvokedCallback that PhoneScreen registers")
+    override fun onBackPressed() {
+        if (tv) super.onBackPressed() else phone.back()
+    }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -191,6 +230,7 @@ abstract class ServiceActivity : Activity() {
     }
 
     override fun onDestroy() {
+        phoneRequests?.let { Requests.forget(it) }
         view.destroy()
         super.onDestroy()
     }

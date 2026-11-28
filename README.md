@@ -35,6 +35,21 @@ Commercial Break² runs each streaming service's own smart-TV interface (the web
 
 - **Tiny:** about 1 MB. It uses the Android System WebView already on the device, and one APK runs on both 64-bit and 32-bit ARM boxes.
 
+## Phones and tablets
+
+The same APK also runs on Android phones and tablets (work in progress). It notices it isn't on a TV and shows each service's **website**, driven by touch, instead of its TV interface (which only responds to a remote):
+
+- **One launcher icon per service** (Tubi CB², YouTube CB², Pluto TV CB², Paramount+ CB²); there is no picker. TVs hide these icons and keep their one tile.
+- Full-screen, with no browser bars. The Back gesture goes back through the site, then closes the service. A video's full-screen button fills the screen in landscape.
+- Sign-ins are kept per service.
+
+| Service | Site | Ads |
+|---|---|---|
+| **YouTube** | m.youtube.com | Video ads and the feed's "Sponsored" items are removed from YouTube's data; SponsorBlock skips sponsor segments. |
+| **Tubi** | tubitv.com (desktop version: the mobile site only offers "Play in the App") | Tubi's ad server is blocked, as on TV. |
+| **Pluto TV** | pluto.tv (desktop version: the mobile site covers the page with "Download App") | Ad breaks are removed from movies and episodes, as on TV. Live channels keep their ads. |
+| **Paramount+** | paramountplus.com (desktop version) | Not worked out yet. |
+
 ## Install
 
 Commercial Break² is sideload-only (Google Play doesn't allow ad-blocking apps).
@@ -52,7 +67,8 @@ Tested on an NVIDIA Shield TV (2017, Android 11) and an onn 4K Pro (Google TV, A
 
 ## How it works
 
-- **[`Service.kt`](app/src/main/java/com/commercialbreakbreak/app/Service.kt)** lists the services: the address of each one's TV web app, the user agent it needs, which key it treats as Back, and per-service key and script settings.
+- **[`Service.kt`](app/src/main/java/com/commercialbreakbreak/app/Service.kt)** lists the services: the address of each one's TV web app, the user agent it needs, which key it treats as Back, and per-service key and script settings, plus each one's website for phones.
+- **[`Device.kt`](app/src/main/java/com/commercialbreakbreak/app/Device.kt)** tells a TV from a phone or tablet (the system's TV mode or the TV "leanback" feature). **[`PhoneScreen.kt`](app/src/main/java/com/commercialbreakbreak/app/PhoneScreen.kt)** is the phone side of a service: the site's user agent, the system bars, Back, and full-screen video. Phone icons are drawn with `tools/icon.ps1`.
 - **[`ServiceActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/ServiceActivity.kt)** shows a service full-screen in a WebView, translates the remote's Back button and other keys into what that TV app expects, and grants only Widevine (DRM) to pages.
 - **[`Requests.kt`](app/src/main/java/com/commercialbreakbreak/app/Requests.kt)** blocks ad requests (e.g. Tubi's ad server, which makes Tubi skip the break). **[`PlutoAds.kt`](app/src/main/java/com/commercialbreakbreak/app/PlutoAds.kt)** rewrites Pluto's on-demand video playlists to keep only the programme itself.
 - **[`assets/page/`](app/src/main/assets/page)** holds scripts added to each service's pages: Tubi's guest skip, YouTube ad-data removal and SponsorBlock, Paramount+'s Widevine setup and ad removal, and layout fixes.
