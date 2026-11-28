@@ -1,10 +1,10 @@
 {
   "manifest_version": 2,
   "name": "Commercial Break²",
-  "version": "0.13",
+  "version": "0.14",
   "browser_specific_settings": { "gecko": { "id": "tv@commercialbreakbreak.app" } },
   "permissions": ["webRequest", "webRequestBlocking", "<all_urls>"],
-  "background": { "scripts": ["blocklist.js", "background.js"] },
+  "background": { "scripts": ["blocklist.js", "background.js", "pluto-ads.js"] },
   "content_scripts": [
     {
       "matches": ["https://ott-firetv-hyb.tubitv.com/*", "https://www.youtube.com/tv*", "https://app-lgwebos.pluto.tv/*"],
