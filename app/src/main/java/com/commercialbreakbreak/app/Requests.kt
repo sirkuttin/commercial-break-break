@@ -222,6 +222,9 @@ class Requests(private val service: Service, private val userAgent: String) {
                 Blocked("*.doubleclick.net"),
                 Blocked("imasdk.googleapis.com"),
             ),
+            // Pluto's website covers a paused movie with an ad picture ("ADVERTISEMENT", "Click to
+            // return to the video"), which it asks this server for.
+            "pluto" to listOf(Blocked("service-ad-image.prd.pluto.tv")),
         )
     }
 }

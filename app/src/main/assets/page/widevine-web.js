@@ -3,9 +3,13 @@
 // higher. WebView refuses those requests outright and the site's player stops with an error (Pluto
 // TV: "Error Code: 3304", Shaka Player's REQUESTED_KEY_SYSTEM_CONFIG_UNAVAILABLE). A refused
 // Widevine request is asked again with those levels lowered to SW_SECURE_CRYPTO (Pluto TV's license
-// server then grants keys and its 720p streams play). Players ask in two ways:
+// server then grants keys: live channels and movies play). Players ask in two ways:
 // navigator.requestMediaKeySystemAccess, and (Shaka Player) navigator.mediaCapabilities.decodingInfo
 // with a key system configuration.
+//
+// It can't get past a license server that wants a verified platform: Paramount+'s refuses its
+// website's licenses to Android's Widevine ("The clients' platform status (noVerification) is
+// restricted", HTTP 403), whatever browser the site is told it is.
 
 const SOFTWARE = "SW_SECURE_CRYPTO";
 const isWidevine = (keySystem) => typeof keySystem === "string" && keySystem.startsWith("com.widevine");

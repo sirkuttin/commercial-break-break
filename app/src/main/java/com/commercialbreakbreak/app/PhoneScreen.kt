@@ -85,12 +85,17 @@ class PhoneScreen(private val activity: Activity, private val view: WebView, des
     }
 
     /**
-     * The site's own links stay in the app (sign-ins go through other sites); links into other apps
-     * (intent:, market: and the like, e.g. "open in the app" banners) are ignored.
+     * The site's own links stay in the app (sign-ins go through other sites). Nothing is handed to
+     * other apps: links into them (intent:, market: and the like, e.g. "open in the app" banners)
+     * and to app stores or the app-install redirectors in front of them are ignored, so a service
+     * never sends the user to its official app or to Google Play (Paramount+'s mobile site does).
      */
     fun overrideLoading(request: WebResourceRequest): Boolean {
         val scheme = request.url.scheme
-        if (scheme == "http" || scheme == "https" || scheme == "about" || scheme == "data" || scheme == "blob") return false
+        val host = request.url.host.orEmpty()
+        val web = scheme == "http" || scheme == "https"
+        if (web && APP_STORES.none { host == it || host.endsWith(".$it") }) return false
+        if (!web && (scheme == "about" || scheme == "data" || scheme == "blob")) return false
         Log.i("CB2", "ignored link to ${request.url.toString().take(80)}")
         return true
     }
@@ -130,5 +135,13 @@ class PhoneScreen(private val activity: Activity, private val view: WebView, des
         }
         videoDone?.onCustomViewHidden()
         videoDone = null
+    }
+
+    private companion object {
+        /** App stores, and the link services that send a phone on to an app or its store page. */
+        val APP_STORES = listOf(
+            "play.google.com", "market.android.com", "apps.apple.com", "itunes.apple.com",
+            "app.link", "onelink.me", "page.link", "app.adjust.com", "adj.st", "smart.link",
+        )
     }
 }

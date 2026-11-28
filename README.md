@@ -47,10 +47,12 @@ The same APK also runs on Android phones and tablets. It notices it isn't on a T
 |---|---|---|
 | **YouTube** | m.youtube.com | Video ads and the feed's "Sponsored" items are removed from YouTube's data; SponsorBlock skips sponsor segments. |
 | **Tubi** | tubitv.com (desktop version: the mobile site only offers "Play in the App") | Tubi's ad server is blocked, as on TV: movies start without a pre-roll and play on with no breaks. |
-| **Pluto TV** | pluto.tv (desktop version: the mobile site covers the page with "Download App") | Ad breaks are removed from movies and episodes, as on TV, which then show their real running time. Live channels keep their ads. |
-| **Paramount+** | paramountplus.com (desktop version) | **Doesn't play yet.** Sign-in and browsing work, but Paramount+'s license server refuses WebView's Widevine on a phone ("error code: 3304"). Ads not worked out. |
+| **Pluto TV** | pluto.tv (desktop version: the mobile site covers the page with "Download App") | Ad breaks are removed from movies and episodes, as on TV, which then show their real running time. The ad picture shown over a paused movie is blocked. Live channels keep their ads. |
+| **Paramount+** | paramountplus.com (desktop version: the mobile site sends phones to Google Play) | **Live channels only.** Sign-in, browsing and live TV work (full-screen, 1080p). Movies and episodes don't play ("error code: 3304"): Paramount+'s license server refuses its website's licenses to Android's Widevine, which can't prove a verified platform. On-demand ads therefore not worked out; live channels keep their ads. |
 
-Tested on a vivo phone (Android 17): YouTube, Tubi, and Pluto TV's live channels and movies play. The sites' players are made to accept WebView's software Widevine (DRM) level, which they don't ask for by themselves (Pluto TV failed with "Error Code: 3304" before), so streams top out at what that level is licensed for (720p on Pluto TV).
+Links to app stores and to other apps are ignored, so a service never hands you over to its official app or to Google Play.
+
+Tested on a vivo phone (Android 17): YouTube, Tubi, Pluto TV's live channels and movies, and Paramount+'s live channels play. The sites' players are made to accept WebView's software Widevine (DRM) level, which they don't ask for by themselves (Pluto TV failed with "Error Code: 3304" before), so streams top out at what that level is licensed for.
 
 ## Install
 

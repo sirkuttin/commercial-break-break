@@ -154,6 +154,9 @@ data class Service(
                 // Makes playback use Widevine (the TV builds only set up PlayReady) and removes the
                 // ads from on-demand titles.
                 pageAssets = listOf("paramount.js"),
+                // The website's live channels play (no DRM); its movies and episodes don't, as
+                // Paramount+'s license server refuses the website's licenses to Android (see
+                // widevine-web.js). Its mobile site sends phones to Google Play instead of playing.
                 phone = Phone(url = "https://www.paramountplus.com/", pageAssets = listOf("widevine-web.js"), desktopSite = true, domains = listOf("paramountplus.com")),
             ),
         ).associateBy { it.id }
