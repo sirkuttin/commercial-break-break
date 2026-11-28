@@ -5,10 +5,16 @@ const GUEST_LABEL = "Watch as Guest";
 function findGuestButton() {
   for (const el of document.querySelectorAll("button, a, [role=button], [tabindex], div, span")) {
     if (el.childElementCount === 0 && el.textContent.trim() === GUEST_LABEL) {
-      return el.closest("button, a, [role=button], [tabindex]") || el;
+      // Tubi's buttons are plain divs: the label's parent carries the highlight.
+      return el.closest("button, a, [role=button], [tabindex]") || el.parentElement;
     }
   }
   return null;
+}
+
+// The remote's highlight on a button (Tubi marks it with an ott-button--hover class).
+function isHighlighted(button) {
+  return /hover|focused/i.test(button.className);
 }
 
 function pressKey(key, keyCode) {
@@ -19,19 +25,22 @@ function pressKey(key, keyCode) {
   }
 }
 
+// Tubi's TV app acts on remote keys rather than clicks, and ignores them for a moment after the
+// screen appears (keys sent at once did nothing in WebView). So keep pressing, once a step:
+// Down until "Watch as Guest" is highlighted (it starts on "Continue with Amazon", above), then
+// select, until the screen is gone. Select is only pressed with the guest button highlighted.
 function chooseGuest() {
-  const button = findGuestButton();
-  if (!button) return false;
-  console.log("CB2 choosing Watch as Guest");
-  button.click();
-  // Tubi's TV app acts on remote keys rather than clicks: focus starts on the button above,
-  // so if the click did nothing, move down to "Watch as Guest" and press select.
-  setTimeout(() => {
-    if (findGuestButton()) {
-      pressKey("ArrowDown", 40);
-      setTimeout(() => pressKey("Enter", 13), 300);
+  if (!findGuestButton()) return false;
+  let presses = 0;
+  const timer = setInterval(() => {
+    const button = findGuestButton();
+    if (!button || ++presses > 30) {
+      clearInterval(timer);
+      return;
     }
-  }, 700);
+    if (isHighlighted(button)) pressKey("Enter", 13);
+    else pressKey("ArrowDown", 40);
+  }, 500);
   return true;
 }
 
