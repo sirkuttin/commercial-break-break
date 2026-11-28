@@ -142,6 +142,35 @@ Built and installed on the Shield. Code is in this repo (`app/`).
 
 **Built-in extension:** `app/src/main/assets/extensions/tv/`, with the blocklist in `blocklist.js` and Tubi fixes in `tubi.js`.
 
+## 9e. Research: other services' TV web apps (2026-11-27)
+
+From a research pass (certificate records, public sources, pages fetched from the PC). Not yet tried on the Shield.
+
+| Service | TV web app | Ads | Verdict |
+| --- | --- | --- | --- |
+| **Pluto TV** | Yes, current version. `app-lgwebos.pluto.tv/smart-console-apps/vizio/` (and lg-webos, vidaa, xboxone, comcast). Needs a TV user-agent, or it serves the old "Time to update" build. | Very likely spliced into the stream | Easy to run; ads probably can't be blocked |
+| **Twitch** | Yes. `lg.tv.twitch.tv`, `androidtv.tv.twitch.tv`, `firetv.tv.twitch.tv`. A real TV app with D-pad focus. | Spliced into the stream | Easy to run; ads hard |
+| **Sling** | Yes. `webapp.movetv.com/vizio/` | Mixed | Maybe (paid; needs Widevine) |
+| **Fubo** | Yes. `vizio.fubo.tv` (one bundle for all TVs) | Spliced (code present) | Maybe (paid; needs Widevine) |
+| **Max** | Yes, 13 platform hosts (`vizio.play.max.com` etc.). Drawn on a canvas; needs per-TV system functions. | Unknown | Hard |
+| **Peacock** | `tv.clients.peacocktv.com` exists but blocked ("Access Denied") from the PC | Unknown | Hard; try from the Shield |
+| **Paramount+** | Same platform as Pluto, but no public address found | Unknown | Hard |
+| Roku Channel, Plex, Crackle, Xumo, Prime/Freevee, Hulu, Disney+, Netflix, Crunchyroll, Philo, Haystack, Local Now, PBS, Vudu, Kanopy, Hoopla | None usable found |  | No (website or native-app only) |
+| Spotify | `tv.scdn.co` exists; entry page not found | Client-side audio ads (likely) | Maybe |
+
+**Key point:** of the free services found, **Tubi is the only one whose ads arrive as separate, blockable requests.** Pluto and Twitch splice ads into the stream, so their TV apps would give remote navigation but not ad-free playback (unless the video playlist itself is filtered, which is harder).
+
+**Next to try on the Shield:** Twitch (`lg.tv.twitch.tv`, LG user-agent), then Pluto (`.../smart-console-apps/vizio/`, Vizio user-agent).
+
+## 9f. Phase 2: phones and tablets (decided 2026-11-27)
+
+- **Every service that works on TV also gets a phone/tablet version.** Same app and install file; it detects whether it's running on a TV.
+- **Touch only for now.** Phones and tablets load each service's normal **mobile website** (the TV interfaces only respond to remote keys). No controller or keyboard mode yet.
+- Same features as on TV: one home-screen icon per service, full-screen with no browser bars, sign-in kept per service, uBlock Origin plus our per-service ad rules, SponsorBlock on YouTube.
+- **Per service, each version needs its own checks:** a mobile website can fetch ads differently from the TV app (for example, Tubi's website may not use the same ad server), so ad rules are tested separately on phone.
+- **Distribution:** sideload only (Google Play doesn't allow apps that block YouTube's ads).
+- **Design rule from now on:** each service's settings hold a TV address and a phone address, so nothing built for TV blocks phone support.
+
 ## 9. Steps
 
 1. ~~**Install SmartTube on the Shield.**~~ Dropped: SmartTube's interface is poor.

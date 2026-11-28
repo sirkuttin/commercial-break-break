@@ -5346,6 +5346,2203 @@
           ]
         },
         {
+          "id": "3336364187.0",
+          "type": "heading",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "9e. Research: other services' TV web apps (2026-11-27)",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "3336364187.1",
+          "type": "paragraph",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "From a research pass (certificate records, public sources, pages fetched from the PC). Not yet tried on the Shield.",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "3336364187.2",
+          "type": "table",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "content": [
+            {
+              "id": "3336364187.181",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.182",
+                  "type": "tableHeader",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.183",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Service",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.196",
+                  "type": "tableHeader",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.197",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "TV web app",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.213",
+                  "type": "tableHeader",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.214",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Ads",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.223",
+                  "type": "tableHeader",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.224",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Verdict",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "3336364187.237",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.238",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.239",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Pluto TV",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.255",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.256",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Yes, current version. ",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "app-lgwebos.pluto.tv/smart-console-apps/vizio/",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " (and lg-webos, vidaa, xboxone, comcast). Needs a TV user-agent, or it serves the old \"Time to update\" build.",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.445",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.446",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Very likely spliced into the stream",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.487",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.488",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Easy to run; ads probably can't be blocked",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "3336364187.536",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.537",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.538",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Twitch",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.552",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.553",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Yes. ",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "lg.tv.twitch.tv",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", ",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "androidtv.tv.twitch.tv",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", ",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "firetv.tv.twitch.tv",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ". A real TV app with D-pad focus.",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.675",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.676",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Spliced into the stream",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.705",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.706",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Easy to run; ads hard",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "3336364187.733",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.734",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.735",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Sling",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.748",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.749",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Yes. ",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "webapp.movetv.com/vizio/",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.788",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.789",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Mixed",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.800",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.801",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Maybe (paid; needs Widevine)",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "3336364187.835",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.836",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.837",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Fubo",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.849",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.850",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Yes. ",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "vizio.fubo.tv",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " (one bundle for all TVs)",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.905",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.906",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Spliced (code present)",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.934",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.935",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Maybe (paid; needs Widevine)",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "3336364187.969",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.970",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.971",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Max",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.982",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.983",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Yes, 13 platform hosts (",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "vizio.play.max.com",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " etc.). Drawn on a canvas; needs per-TV system functions.",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.1094",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1095",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Unknown",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.1108",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1109",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Hard",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "3336364187.1119",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.1120",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1121",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Peacock",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.1136",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1137",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "tv.clients.peacocktv.com",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " exists but blocked (\"Access Denied\") from the PC",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.1220",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1221",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Unknown",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.1234",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1235",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Hard; try from the Shield",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "3336364187.1266",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.1267",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1268",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Paramount+",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.1286",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1287",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Same platform as Pluto, but no public address found",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.1344",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1345",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Unknown",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.1358",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1359",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Hard",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "3336364187.1369",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.1370",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1371",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Roku Channel, Plex, Crackle, Xumo, Prime/Freevee, Hulu, Disney+, Netflix, Crunchyroll, Philo, Haystack, Local Now, PBS, Vudu, Kanopy, Hoopla",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.1517",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1518",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "None usable found",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.1541",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1542",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.1545",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1546",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "No (website or native-app only)",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "3336364187.1583",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.1584",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1585",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Spotify",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.1598",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1599",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "tv.scdn.co",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " exists; entry page not found",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.1648",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1649",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Client-side audio ads (likely)",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "3336364187.1685",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "3336364187.1686",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Maybe",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "3336364187.3",
+          "type": "paragraph",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Key point:",
+              "marks": [
+                {
+                  "type": "bold"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " of the free services found, ",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Tubi is the only one whose ads arrive as separate, blockable requests.",
+              "marks": [
+                {
+                  "type": "bold"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " Pluto and Twitch splice ads into the stream, so their TV apps would give remote navigation but not ad-free playback (unless the video playlist itself is filtered, which is harder).",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "3336364187.4",
+          "type": "paragraph",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Next to try on the Shield:",
+              "marks": [
+                {
+                  "type": "bold"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " Twitch (",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "lg.tv.twitch.tv",
+              "marks": [
+                {
+                  "type": "code"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", LG user-agent), then Pluto (",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ".../smart-console-apps/vizio/",
+              "marks": [
+                {
+                  "type": "code"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", Vizio user-agent).",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "3336364187.2148",
+          "type": "heading",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "9f. Phase 2: phones and tablets (decided 2026-11-27)",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "3336364187.2149",
+          "type": "bulletList",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "content": [
+            {
+              "id": "3336364187.2206",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.2207",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Every service that works on TV also gets a phone/tablet version.",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Same app and install file; it detects whether it's running on a TV.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "3336364187.2347",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.2348",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Touch only for now.",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Phones and tablets load each service's normal ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "mobile website",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " (the TV interfaces only respond to remote keys). No controller or keyboard mode yet.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "3336364187.2527",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.2528",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Same features as on TV: one home-screen icon per service, full-screen with no browser bars, sign-in kept per service, uBlock Origin plus our per-service ad rules, SponsorBlock on YouTube.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "3336364187.2719",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.2720",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Per service, each version needs its own checks:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " a mobile website can fetch ads differently from the TV app (for example, Tubi's website may not use the same ad server), so ad rules are tested separately on phone.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "3336364187.2940",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.2941",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Distribution:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " sideload only (Google Play doesn't allow apps that block YouTube's ads).",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "3336364187.3035",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "3336364187.3036",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Design rule from now on:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " each service's settings hold a TV address and a phone address, so nothing built for TV blocks phone support.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
           "id": "2889862433.33",
           "type": "heading",
           "attrs": {
