@@ -1,6 +1,7 @@
 package com.commercialbreakbreak.app
 
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.KeyEvent
@@ -32,10 +33,10 @@ abstract class ServiceActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        // Launched through a per-service activity-alias whose meta-data names the service.
+        // Each service's activity (see Tiles.kt) names its service in the manifest's meta-data.
         val info = packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA)
         service = Service.byId(info.metaData?.getString("service"))
-        gamepad = Gamepad(service) { dispatchKeyEvent(it) }
+        gamepad = Gamepad(service.menuKey) { dispatchKeyEvent(it) }
 
         session = GeckoSession(
             GeckoSessionSettings.Builder()
@@ -51,6 +52,11 @@ abstract class ServiceActivity : Activity() {
                         ContentPermission.VALUE_DENY
                     }
                 )
+        }
+        // A TV app's own "exit" (Pluto's "exit Pluto TV?" dialog) closes the window, which would
+        // otherwise leave a blank page: return to the picker instead.
+        session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onCloseRequest(session: GeckoSession) = leave()
         }
         session.open(runtime())
 
@@ -79,15 +85,22 @@ abstract class ServiceActivity : Activity() {
             return true
         }
         if (event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
-        // Long-press Back leaves the app (the TV app's own "exit" needs its native shell).
+        // Long-press Back closes the service and returns to the picker: not every TV app has an
+        // exit of its own (Tubi's Back only goes between its menu and its rows).
         if (event.action == KeyEvent.ACTION_DOWN && event.isLongPress) {
-            finish()
+            leave()
             return true
         }
         if (event.repeatCount == 0) {
             view.dispatchKeyEvent(KeyEvent(event.action, service.backKey))
         }
         return true
+    }
+
+    /** Closes the service (stopping playback; Home leaves it running instead) and shows the picker. */
+    private fun leave() {
+        startActivity(Intent(this, PickerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

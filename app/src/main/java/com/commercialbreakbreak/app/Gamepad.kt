@@ -15,7 +15,7 @@ import kotlin.math.abs
  * them for the page's Gamepad API, which these TV apps don't use), so nothing reaches the TV app.
  * Translate them into the keys the TV remote sends; [send] then handles them like the remote's.
  */
-class Gamepad(private val service: Service, private val send: (KeyEvent) -> Unit) {
+class Gamepad(private val menuKey: Int?, private val send: (KeyEvent) -> Unit) {
 
     /** The remote key a controller button stands for, or null to leave the event alone. */
     private fun remoteKey(button: Int): Int? = when (button) {
@@ -25,7 +25,7 @@ class Gamepad(private val service: Service, private val send: (KeyEvent) -> Unit
         KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_START -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
         KeyEvent.KEYCODE_BUTTON_L1 -> KeyEvent.KEYCODE_MEDIA_REWIND
         KeyEvent.KEYCODE_BUTTON_R1 -> KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
-        KeyEvent.KEYCODE_BUTTON_Y -> service.menuKey // the TV app's menu
+        KeyEvent.KEYCODE_BUTTON_Y -> menuKey // the TV app's menu (none in the picker)
         else -> null
     }
 

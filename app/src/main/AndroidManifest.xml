@@ -8,13 +8,29 @@
 
     <application
         android:label="Commercial Break²"
-        android:banner="@drawable/tile_tubi"
-        android:icon="@drawable/tile_tubi"
+        android:banner="@drawable/tile_app"
+        android:icon="@drawable/tile_app"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
         android:usesCleartextTraffic="false">
 
-        <!-- One activity per service tile (see Tiles.kt), each in its own task so services don't
-             replace each other; singleTask so reopening a tile returns to that service as it was. -->
+        <!-- The app's only home-screen tile: launchers like Projectivy show one tile per app, so the
+             services are picked inside the app. singleTask so returning to it never stacks pickers. -->
+        <activity
+            android:name=".PickerActivity"
+            android:banner="@drawable/tile_app"
+            android:icon="@drawable/tile_app"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- One activity per service (see Tiles.kt), each in its own task so services don't
+             replace each other; singleTask so reopening one returns to that service as it was.
+             Exported, with their own label and banner, so a launcher shortcut can open one directly. -->
         <activity
             android:name=".TubiCB2"
             android:label="Tubi CB²"
@@ -26,10 +42,6 @@
             android:screenOrientation="landscape"
             android:exported="true">
             <meta-data android:name="service" android:value="tubi" />
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
         </activity>
 
         <activity
@@ -43,10 +55,6 @@
             android:screenOrientation="landscape"
             android:exported="true">
             <meta-data android:name="service" android:value="youtube" />
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
         </activity>
 
         <activity
@@ -60,10 +68,6 @@
             android:screenOrientation="landscape"
             android:exported="true">
             <meta-data android:name="service" android:value="pluto" />
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
         </activity>
     </application>
 </manifest>
