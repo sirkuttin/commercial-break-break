@@ -6,3 +6,4 @@ local.properties
 .idea/
 aib-shared/
 aib-docs/
+.claude/
