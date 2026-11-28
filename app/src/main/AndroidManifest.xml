@@ -8,8 +8,8 @@
 
     <application
         android:label="Commercial Break²"
-        android:banner="@drawable/banner_tubi"
-        android:icon="@drawable/banner_tubi"
+        android:banner="@drawable/tile_tubi"
+        android:icon="@drawable/tile_tubi"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
         android:usesCleartextTraffic="false">
 
@@ -21,12 +21,12 @@
             android:screenOrientation="landscape" />
 
         <activity-alias
-            android:name=".Tubi"
+            android:name=".TubiCB2"
             android:targetActivity=".ServiceActivity"
             android:label="Tubi CB²"
-            android:banner="@drawable/banner_tubi"
-            android:icon="@drawable/banner_tubi"
-            android:taskAffinity="com.commercialbreaksquared.app.tubi"
+            android:banner="@drawable/tile_tubi"
+            android:icon="@drawable/tile_tubi"
+            android:taskAffinity="com.commercialbreakbreak.app.tubi"
             android:exported="true">
             <meta-data android:name="service" android:value="tubi" />
             <intent-filter>

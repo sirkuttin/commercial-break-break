@@ -3,13 +3,13 @@ plugins {
 }
 
 android {
-    namespace = "com.commercialbreaksquared.app"
+    namespace = "com.commercialbreakbreak.app"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "com.commercialbreaksquared.app"
+        applicationId = "com.commercialbreakbreak.app"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

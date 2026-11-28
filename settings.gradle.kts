@@ -15,5 +15,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "commercial-break-squared"
+rootProject.name = "commercial-break-break"
 include(":app")

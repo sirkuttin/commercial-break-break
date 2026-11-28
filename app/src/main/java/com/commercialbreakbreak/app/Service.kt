@@ -1,4 +1,4 @@
-package com.commercialbreaksquared.app
+package com.commercialbreakbreak.app
 
 import android.view.KeyEvent
 
