@@ -1,4 +1,4 @@
-package com.bravetv.app
+package com.commercialbreaksquared.app
 
 import android.app.Activity
 import android.content.pm.PackageManager
@@ -75,7 +75,7 @@ class ServiceActivity : Activity() {
 
     private fun extensionReady(): GeckoResult<WebExtension> =
         extension ?: runtime().webExtensionController
-            .ensureBuiltIn("resource://android/assets/extensions/tv/", "tv@bravetv.app")
+            .ensureBuiltIn("resource://android/assets/extensions/tv/", "tv@commercialbreaksquared.app")
             .also { extension = it }
 
     companion object {

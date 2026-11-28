@@ -1,4 +1,4 @@
-package com.bravetv.app
+package com.commercialbreaksquared.app
 
 import android.view.KeyEvent
 

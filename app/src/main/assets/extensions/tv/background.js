@@ -9,7 +9,7 @@ browser.webRequest.onBeforeRequest.addListener(
     const { hostname } = new URL(details.url);
     const entry = BLOCKLIST.find((e) => hostMatches(e.host, hostname));
     if (!entry || (entry.only && !entry.only.test(hostname))) return {};
-    console.log(`braveTV blocked ${details.url.slice(0, 120)}`);
+    console.log(`CB2 blocked ${details.url.slice(0, 120)}`);
     return { cancel: true };
   },
   { urls: BLOCKLIST.map((e) => `*://${e.host}/*`) },

@@ -15,5 +15,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "braveTV"
+rootProject.name = "commercial-break-squared"
 include(":app")

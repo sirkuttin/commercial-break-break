@@ -22,7 +22,7 @@ function pressKey(key, keyCode) {
 function chooseGuest() {
   const button = findGuestButton();
   if (!button) return false;
-  console.log("braveTV choosing Watch as Guest");
+  console.log("CB2 choosing Watch as Guest");
   button.click();
   // Tubi's TV app acts on remote keys rather than clicks: focus starts on the button above,
   // so if the click did nothing, move down to "Watch as Guest" and press select.
@@ -38,7 +38,7 @@ function chooseGuest() {
 // Diagnostics: report what the player is playing (ad videos come from ark.tubi.video).
 setInterval(() => {
   for (const v of document.querySelectorAll("video")) {
-    if (!v.paused) console.log(`braveTV video t=${Math.round(v.currentTime)}/${Math.round(v.duration)} src=${v.currentSrc.slice(0, 60)}`);
+    if (!v.paused) console.log(`CB2 video t=${Math.round(v.currentTime)}/${Math.round(v.duration)} src=${v.currentSrc.slice(0, 60)}`);
   }
 }, 10000);
 

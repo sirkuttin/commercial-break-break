@@ -3,13 +3,13 @@ plugins {
 }
 
 android {
-    namespace = "com.bravetv.app"
+    namespace = "com.commercialbreaksquared.app"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "com.bravetv.app"
+        applicationId = "com.commercialbreaksquared.app"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

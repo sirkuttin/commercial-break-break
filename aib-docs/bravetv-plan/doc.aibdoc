@@ -10,6 +10,7 @@
         {
           "id": "2889862433.4",
           "type": "heading",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
           "attrs": {
             "align": null,
             "level": 1
@@ -17,7 +18,19 @@
           "content": [
             {
               "type": "text",
-              "text": "braveTV plan: ad-free streaming apps on the Shield"
+              "text": "Commercial Break²",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " plan: ad-free streaming apps on the Shield"
             }
           ]
         },

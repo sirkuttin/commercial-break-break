@@ -7,7 +7,7 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
-        android:label="braveTV"
+        android:label="Commercial Break²"
         android:banner="@drawable/banner_tubi"
         android:icon="@drawable/banner_tubi"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
@@ -26,7 +26,7 @@
             android:label="Tubi"
             android:banner="@drawable/banner_tubi"
             android:icon="@drawable/banner_tubi"
-            android:taskAffinity="com.bravetv.app.tubi"
+            android:taskAffinity="com.commercialbreaksquared.app.tubi"
             android:exported="true">
             <meta-data android:name="service" android:value="tubi" />
             <intent-filter>

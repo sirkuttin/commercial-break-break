@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
-  "name": "braveTV",
+  "name": "Commercial Break²",
   "version": "0.5",
-  "browser_specific_settings": { "gecko": { "id": "tv@bravetv.app" } },
+  "browser_specific_settings": { "gecko": { "id": "tv@commercialbreaksquared.app" } },
   "permissions": ["webRequest", "webRequestBlocking", "<all_urls>"],
   "background": { "scripts": ["blocklist.js", "background.js"] },
   "content_scripts": [
