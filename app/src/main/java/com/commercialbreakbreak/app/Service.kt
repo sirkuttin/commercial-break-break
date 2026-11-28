@@ -123,7 +123,9 @@ data class Service(
                     KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to KeyEvent.KEYCODE_F,
                     KeyEvent.KEYCODE_MEDIA_REWIND to KeyEvent.KEYCODE_S,
                 ),
-                pageAssets = listOf("pluto.css"),
+                // Sized for a 1280x720 window like Paramount+ (below): at 960x540 the guide, side menu,
+                // rows and title pages ran off the bottom and right of the screen.
+                layoutWidth = 1280,
                 // Pluto's mobile site covers the page with a "Download App" screen and its strings
                 // speak of a free preview ending in a download wall; the desktop site has neither.
                 phone = Phone(url = "https://pluto.tv/", desktopSite = true, domains = listOf("pluto.tv", "plutotv.net")),
