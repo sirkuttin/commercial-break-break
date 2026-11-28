@@ -9,8 +9,7 @@ android {
     }
 
     defaultConfig {
-        // The WebView build installs beside the GeckoView app (com.commercialbreakbreak.app) for comparison.
-        applicationId = "com.commercialbreakbreak.webview"
+        applicationId = "com.commercialbreakbreak.app"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
