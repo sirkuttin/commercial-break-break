@@ -7543,6 +7543,371 @@
           ]
         },
         {
+          "id": "2594233550.0",
+          "type": "heading",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "9g. Music services (decided 2026-11-27)",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2594233550.1",
+          "type": "bulletList",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "content": [
+            {
+              "id": "2594233550.45",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2594233550.46",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "No music on TV.",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " The TV web apps found (Amazon Music, LiveOne, SiriusXM, TuneIn) were set aside. YouTube's TV app has music, but nothing like the real YouTube Music phone app, so there's no good TV equivalent.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2594233550.262",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2594233550.263",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Music is a possible phone/tablet addition",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " (phase 2), using each service's mobile web player. Easiest per the research: ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "SoundCloud",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " (",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "m.soundcloud.com",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": ") and ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "Spotify",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " (",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "open.spotify.com",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "), because uBlock Origin already swaps their ad audio for silence. Also possible: YouTube Music (",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "music.youtube.com",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": ", background play is Premium-only), Pandora (fights ad blockers), Deezer, Amazon Music.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2594233550.680",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2594233550.681",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Phone music needs ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "background playback with the screen off",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": ", which a browser-based app has to add deliberately.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2594233550.800",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2594233550.801",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Full research notes are in the scratch folder ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "research-music/data",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": ".",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
           "id": "2889862433.33",
           "type": "heading",
           "attrs": {

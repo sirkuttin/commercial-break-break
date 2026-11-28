@@ -171,6 +171,13 @@ From a research pass (certificate records, public sources, pages fetched from th
 - **Distribution:** sideload only (Google Play doesn't allow apps that block YouTube's ads).
 - **Design rule from now on:** each service's settings hold a TV address and a phone address, so nothing built for TV blocks phone support.
 
+## 9g. Music services (decided 2026-11-27)
+
+- **No music on TV.** The TV web apps found (Amazon Music, LiveOne, SiriusXM, TuneIn) were set aside. YouTube's TV app has music, but nothing like the real YouTube Music phone app, so there's no good TV equivalent.
+- **Music is a possible phone/tablet addition** (phase 2), using each service's mobile web player. Easiest per the research: **SoundCloud** (`m.soundcloud.com`) and **Spotify** (`open.spotify.com`), because uBlock Origin already swaps their ad audio for silence. Also possible: YouTube Music (`music.youtube.com`, background play is Premium-only), Pandora (fights ad blockers), Deezer, Amazon Music.
+- Phone music needs **background playback with the screen off**, which a browser-based app has to add deliberately.
+- Full research notes are in the scratch folder `research-music/data`.
+
 ## 9. Steps
 
 1. ~~**Install SmartTube on the Shield.**~~ Dropped: SmartTube's interface is poor.
