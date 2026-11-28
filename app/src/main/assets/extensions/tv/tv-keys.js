@@ -9,8 +9,8 @@ const KEYS = PLUTO
       MediaPlayPause: ["MediaPlayPause", 179],
       MediaFastForward: ["MediaFastForward", 228],
       MediaRewind: ["MediaRewind", 227],
-      // A game controller's Start button on YouTube (see Service.startKey). GeckoView drops
-      // Android's search key, so Start arrives as MediaTopMenu; YouTube opens search on BrowserSearch.
+      // A game controller's Y (menu) button on YouTube (see Service.menuKey). GeckoView drops
+      // Android's search key, so Y arrives as MediaTopMenu; YouTube opens search on BrowserSearch.
       MediaTopMenu: ["BrowserSearch", 170],
     };
 

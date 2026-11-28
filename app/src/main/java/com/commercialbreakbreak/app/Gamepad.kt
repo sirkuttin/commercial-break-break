@@ -21,10 +21,11 @@ class Gamepad(private val service: Service, private val send: (KeyEvent) -> Unit
     private fun remoteKey(button: Int): Int? = when (button) {
         KeyEvent.KEYCODE_BUTTON_A -> KeyEvent.KEYCODE_DPAD_CENTER
         KeyEvent.KEYCODE_BUTTON_B -> KeyEvent.KEYCODE_BACK
-        KeyEvent.KEYCODE_BUTTON_X -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        // X and Start (the Shield controller's play/pause button) both play/pause.
+        KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_START -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
         KeyEvent.KEYCODE_BUTTON_L1 -> KeyEvent.KEYCODE_MEDIA_REWIND
         KeyEvent.KEYCODE_BUTTON_R1 -> KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
-        KeyEvent.KEYCODE_BUTTON_START -> service.startKey
+        KeyEvent.KEYCODE_BUTTON_Y -> service.menuKey // the TV app's menu
         else -> null
     }
 
