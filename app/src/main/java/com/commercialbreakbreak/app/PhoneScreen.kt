@@ -14,7 +14,6 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.widget.FrameLayout
-import android.window.OnBackInvokedDispatcher
 import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
@@ -71,15 +70,12 @@ class PhoneScreen(private val activity: Activity, private val view: WebView, des
             }
         }
         root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-
-        // Android 13+ hands the Back gesture to a callback (the Back key event is gone with predictive
-        // Back); earlier versions call onBackPressed, which ServiceActivity passes to back().
-        if (Build.VERSION.SDK_INT >= 33) {
-            activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
-        }
     }
 
-    /** Back: out of a full-screen video, then back through the site, then closes the service. */
+    /**
+     * Back (the gesture or the button, which arrive as the Back key; ServiceActivity passes it here):
+     * out of a full-screen video, then back through the site, then closes the service.
+     */
     fun back() {
         when {
             video != null -> hideVideo()

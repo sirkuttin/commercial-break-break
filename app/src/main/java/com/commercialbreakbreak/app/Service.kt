@@ -81,7 +81,7 @@ data class Service(
                 menuKey = KeyEvent.KEYCODE_ESCAPE,
                 pageAssets = listOf("tubi.js"),
                 // Tubi's mobile site only offers "Play in the App"; its desktop site plays in the page.
-                phone = Phone(url = "https://tubitv.com/", desktopSite = true, domains = listOf("tubitv.com", "tubi.io", "tubi.video")),
+                phone = Phone(url = "https://tubitv.com/", pageAssets = listOf("widevine-web.js"), desktopSite = true, domains = listOf("tubitv.com", "tubi.io", "tubi.video")),
             ),
             // youtube.com/tv serves YouTube's TV interface only to browsers that identify as a TV
             // (otherwise it redirects to the desktop site); this is a YouTube-on-TV (Cobalt) user agent.
@@ -99,7 +99,7 @@ data class Service(
                 phone = Phone(
                     url = "https://m.youtube.com/",
                     otherOrigins = listOf("https://www.youtube.com"),
-                    pageAssets = listOf("youtube-ads.js", "youtube.js"),
+                    pageAssets = listOf("youtube-ads.js", "youtube.js", "widevine-web.js"),
                     domains = listOf("youtube.com"),
                 ),
             ),
@@ -128,7 +128,7 @@ data class Service(
                 layoutWidth = 1280,
                 // Pluto's mobile site covers the page with a "Download App" screen and its strings
                 // speak of a free preview ending in a download wall; the desktop site has neither.
-                phone = Phone(url = "https://pluto.tv/", desktopSite = true, domains = listOf("pluto.tv", "plutotv.net")),
+                phone = Phone(url = "https://pluto.tv/", pageAssets = listOf("widevine-web.js"), desktopSite = true, domains = listOf("pluto.tv", "plutotv.net")),
             ),
             // Paramount+ runs on the same TV platform as Pluto (same code, version 7.8). Its builds
             // are on www.paramountplus.com under /smart-console-apps/<platform>/; the platform is
@@ -154,7 +154,7 @@ data class Service(
                 // Makes playback use Widevine (the TV builds only set up PlayReady) and removes the
                 // ads from on-demand titles.
                 pageAssets = listOf("paramount.js"),
-                phone = Phone(url = "https://www.paramountplus.com/", desktopSite = true, domains = listOf("paramountplus.com")),
+                phone = Phone(url = "https://www.paramountplus.com/", pageAssets = listOf("widevine-web.js"), desktopSite = true, domains = listOf("paramountplus.com")),
             ),
         ).associateBy { it.id }
 

@@ -184,7 +184,15 @@ abstract class ServiceActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // Phones and tablets are touch only: keys (a keyboard's, Back) are left to Android and the page.
+        // A phone's Back gesture or button (see PhoneScreen.back). Taken here, before the page or a
+        // full-screen video's view: left to Android, Back closed the service even with pages to go
+        // back to (on Android 17; the app doesn't opt in to predictive Back, which would turn off
+        // the Back key events TVs rely on).
+        if (!tv && ::phone.isInitialized && event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) phone.back()
+            return true
+        }
+        // Phones and tablets are touch only: other keys (a keyboard's) are left to Android and the page.
         if (!tv || !::view.isInitialized) return super.dispatchKeyEvent(event)
         // A game controller's buttons act as the remote's keys, then go through the same handling.
         // Always consumed: if the page ignored the key, Android would otherwise send the button's
@@ -221,12 +229,6 @@ abstract class ServiceActivity : Activity() {
         event.downTime, event.eventTime, event.action, keyCode, event.repeatCount, event.metaState,
         event.deviceId, event.scanCode, event.flags, event.source,
     )
-
-    // Phones before Android 13 (see PhoneScreen.back); a TV's Back key never gets here (dispatchKeyEvent).
-    @Deprecated("Android 13+ uses the OnBackInvokedCallback that PhoneScreen registers")
-    override fun onBackPressed() {
-        if (tv || !::phone.isInitialized) super.onBackPressed() else phone.back()
-    }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

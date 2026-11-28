@@ -37,7 +37,7 @@ Commercial Break² runs each streaming service's own smart-TV interface (the web
 
 ## Phones and tablets
 
-The same APK also runs on Android phones and tablets (work in progress). It notices it isn't on a TV and shows each service's **website**, driven by touch, instead of its TV interface (which only responds to a remote):
+The same APK also runs on Android phones and tablets. It notices it isn't on a TV and shows each service's **website**, driven by touch, instead of its TV interface (which only responds to a remote):
 
 - **One launcher icon per service** (Tubi CB², YouTube CB², Pluto TV CB², Paramount+ CB²); there is no picker. TVs hide these icons and keep their one tile.
 - Full-screen, with no browser bars. The Back gesture goes back through the site, then closes the service. A video's full-screen button fills the screen in landscape.
@@ -46,9 +46,11 @@ The same APK also runs on Android phones and tablets (work in progress). It noti
 | Service | Site | Ads |
 |---|---|---|
 | **YouTube** | m.youtube.com | Video ads and the feed's "Sponsored" items are removed from YouTube's data; SponsorBlock skips sponsor segments. |
-| **Tubi** | tubitv.com (desktop version: the mobile site only offers "Play in the App") | Tubi's ad server is blocked, as on TV. |
-| **Pluto TV** | pluto.tv (desktop version: the mobile site covers the page with "Download App") | Ad breaks are removed from movies and episodes, as on TV. Live channels keep their ads. |
-| **Paramount+** | paramountplus.com (desktop version) | Not worked out yet. |
+| **Tubi** | tubitv.com (desktop version: the mobile site only offers "Play in the App") | Tubi's ad server is blocked, as on TV: movies start without a pre-roll and play on with no breaks. |
+| **Pluto TV** | pluto.tv (desktop version: the mobile site covers the page with "Download App") | Ad breaks are removed from movies and episodes, as on TV, which then show their real running time. Live channels keep their ads. |
+| **Paramount+** | paramountplus.com (desktop version) | **Doesn't play yet.** Sign-in and browsing work, but Paramount+'s license server refuses WebView's Widevine on a phone ("error code: 3304"). Ads not worked out. |
+
+Tested on a vivo phone (Android 17): YouTube, Tubi, and Pluto TV's live channels and movies play. The sites' players are made to accept WebView's software Widevine (DRM) level, which they don't ask for by themselves (Pluto TV failed with "Error Code: 3304" before), so streams top out at what that level is licensed for (720p on Pluto TV).
 
 ## Install
 
