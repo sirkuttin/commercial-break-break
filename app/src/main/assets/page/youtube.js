@@ -16,13 +16,30 @@ function currentVideoId() {
   return query ? new URLSearchParams(query).get("v") : null;
 }
 
+// Asks by the first 4 hex digits of the video ID's SHA-256, so the SponsorBlock server never learns
+// which video is playing. The page may only connect to YouTube's own servers, so the request goes to
+// a path on youtube.com that the app answers from sponsor.ajay.app (see Requests.kt).
+async function lookUpSegments(id) {
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(id));
+    const prefix = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 4);
+    const params = new URLSearchParams({ categories: JSON.stringify(Object.keys(CATEGORY_LABELS)), actionTypes: JSON.stringify(["skip"]) });
+    const response = await fetch(`/cb2-sponsorblock/${prefix}?${params}`);
+    const videos = await response.json();
+    return videos.find((v) => v.videoID === id)?.segments ?? [];
+  } catch (e) {
+    console.log(`CB2 sponsorblock lookup failed: ${e}`);
+    return [];
+  }
+}
+
 async function refreshSegments() {
   const id = currentVideoId();
   if (id === videoId) return;
   videoId = id;
   segments = [];
   if (!id) return;
-  const found = await browser.runtime.sendMessage({ type: "sponsorblock", videoId: id, categories: Object.keys(CATEGORY_LABELS) });
+  const found = await lookUpSegments(id);
   if (id !== videoId) return; // switched videos while waiting
   segments = found || [];
   if (segments.length) console.log(`CB2 sponsorblock ${id}: ${segments.length} segment(s)`);

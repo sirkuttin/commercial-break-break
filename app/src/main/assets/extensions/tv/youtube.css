@@ -1,5 +1,0 @@
-/* The sidebar sizes each label wider than the room beside its icon; Cobalt still lays them out
-   side by side, but Gecko wraps the label under the icon. Keep each entry on one line. */
-ytlr-guide-entry-renderer ytlr-avatar-lockup {
-  white-space: nowrap;
-}

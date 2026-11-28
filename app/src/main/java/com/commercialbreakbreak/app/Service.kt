@@ -7,7 +7,7 @@ data class Service(
     val id: String,
     /** The service's TV web app (its smart-TV interface, already built for a D-pad). */
     val url: String,
-    /** Sent instead of GeckoView's default when the site only serves its TV interface to TVs. */
+    /** Sent instead of WebView's default when the site only serves its TV interface to TVs. */
     val userAgent: String? = null,
     /** Android key the remote's Back button is translated to, i.e. the key the TV app treats as Back. */
     val backKey: Int,
@@ -15,12 +15,20 @@ data class Service(
     val autoplay: Boolean = false,
     /** Android key a game controller's Y button is translated to, to open the TV app's menu. */
     val menuKey: Int? = null,
+    /** Remote keys sent to the page as other keys, for TV apps that expect different ones. */
+    val keyMap: Map<Int, Int> = emptyMap(),
+    /** Page scripts and style sheets (in assets/page) added to the service's pages as they start. */
+    val pageAssets: List<String> = emptyList(),
 ) {
+    /** The scheme and host of [url]: the pages [pageAssets] apply to. */
+    val origin: String get() = url.substringBefore("://") + "://" + url.substringAfter("://").substringBefore("/")
+
     companion object {
         private val all = listOf(
             // Tubi's Fire TV build plays video in the page; its Android TV build hands playback
             // to the official app's native player and shows a black screen without it.
-            // Its key map treats Escape (DOM keyCode 27) as Back.
+            // Its key map treats Escape (DOM keyCode 27) as Back. WebView already sends the media
+            // keys with the keyCodes the Fire TV build expects (179, 228, 227).
             Service(
                 id = "tubi",
                 url = "https://ott-firetv-hyb.tubitv.com/",
@@ -28,6 +36,7 @@ data class Service(
                 // No menu key: Back steps out (player, then row, then the top chips) to the side menu.
                 // Sent straight as Escape, so holding Y never leaves the app the way holding Back does.
                 menuKey = KeyEvent.KEYCODE_ESCAPE,
+                pageAssets = listOf("tubi.js"),
             ),
             // youtube.com/tv serves YouTube's TV interface only to browsers that identify as a TV
             // (otherwise it redirects to the desktop site); this is a YouTube-on-TV (Cobalt) user agent.
@@ -39,9 +48,9 @@ data class Service(
                 userAgent = "Mozilla/5.0 (Linux; Android 11) Cobalt/25.lts.30.1034943-gold (unlike Gecko) " +
                     "v8/8.8.278.17-jit gles Starboard/15, NVIDIA_SHIELD_Android_TV_2017/11 (NVIDIA, SHIELD Android TV, Wired)",
                 backKey = KeyEvent.KEYCODE_ESCAPE,
-                // Opens search with the sidebar menu (tv-keys.js turns it into YouTube's search key;
-                // GeckoView drops Android's own search key).
-                menuKey = KeyEvent.KEYCODE_MEDIA_TOP_MENU,
+                // Opens search with the sidebar menu (youtube-keys.js gives it the keyCode YouTube expects).
+                menuKey = KeyEvent.KEYCODE_SEARCH,
+                pageAssets = listOf("youtube-ads.js", "youtube-keys.js", "youtube.js"),
             ),
             // Pluto's current TV app (the LG webOS build) is served to a Fire TV user agent; desktop
             // agents get an outdated build that asks to update. With a webOS agent the page's video
@@ -56,6 +65,14 @@ data class Service(
                 autoplay = true,
                 // No menu key either (any key just shows the channel overlay); Back steps out to the menu.
                 menuKey = KeyEvent.KEYCODE_ESCAPE,
+                // On a device it doesn't recognize, the app plays/pauses, fast-forwards and rewinds on
+                // the keyboard keys D, F and S rather than the media keys.
+                keyMap = mapOf(
+                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to KeyEvent.KEYCODE_D,
+                    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to KeyEvent.KEYCODE_F,
+                    KeyEvent.KEYCODE_MEDIA_REWIND to KeyEvent.KEYCODE_S,
+                ),
+                pageAssets = listOf("pluto.css"),
             ),
         ).associateBy { it.id }
 

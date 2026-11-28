@@ -11,9 +11,10 @@ import android.view.ViewConfiguration
 import kotlin.math.abs
 
 /**
- * Game controller support. GeckoView swallows controller buttons and D-pad/stick movement (it keeps
- * them for the page's Gamepad API, which these TV apps don't use), so nothing reaches the TV app.
- * Translate them into the keys the TV remote sends; [send] then handles them like the remote's.
+ * Game controller support. The TV apps only know the remote's keys: web engines keep controller
+ * buttons and D-pad/stick movement for the page's Gamepad API (which these TV apps don't use) or
+ * ignore them. Translate them into the keys the TV remote sends; [send] then handles them like the
+ * remote's.
  */
 class Gamepad(private val menuKey: Int?, private val send: (KeyEvent) -> Unit) {
 

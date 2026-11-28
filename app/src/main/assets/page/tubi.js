@@ -36,10 +36,19 @@ function chooseGuest() {
 }
 
 // The welcome screen is drawn after the app starts, so watch for it for a short while.
-const observer = new MutationObserver(() => {
-  if (chooseGuest()) observer.disconnect();
-});
-if (!chooseGuest()) {
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  setTimeout(() => observer.disconnect(), 30000);
+function watchForWelcome() {
+  const observer = new MutationObserver(() => {
+    if (chooseGuest()) observer.disconnect();
+  });
+  if (!chooseGuest()) {
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    setTimeout(() => observer.disconnect(), 30000);
+  }
+}
+
+// Added as the page starts, before the document has any content.
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", watchForWelcome, { once: true });
+} else {
+  watchForWelcome();
 }

@@ -2,31 +2,36 @@ package com.commercialbreakbreak.app
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Bundle
+import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
-import org.mozilla.geckoview.GeckoResult
-import org.mozilla.geckoview.GeckoRuntime
-import org.mozilla.geckoview.GeckoRuntimeSettings
-import org.mozilla.geckoview.GeckoSession
-import org.mozilla.geckoview.GeckoSession.PermissionDelegate
-import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
-import org.mozilla.geckoview.GeckoSessionSettings
-import org.mozilla.geckoview.GeckoView
-import org.mozilla.geckoview.WebExtension
+import android.webkit.ConsoleMessage
+import android.webkit.CookieManager
+import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import org.json.JSONObject
 
 /**
- * Shows one service's TV web app full-screen. The TV app does its own D-pad navigation;
- * this activity only translates the remote's Back button into the key the TV app expects, and a
- * game controller's buttons and sticks into the remote's keys (see [Gamepad]).
+ * Shows one service's TV web app full-screen in Android's WebView. The TV app does its own D-pad
+ * navigation; this activity only translates the remote's Back button (and any keys in
+ * [Service.keyMap]) into the keys the TV app expects, and a game controller's buttons and sticks
+ * into the remote's keys (see [Gamepad]).
  */
 abstract class ServiceActivity : Activity() {
 
     private lateinit var service: Service
-    private lateinit var view: GeckoView
-    private lateinit var session: GeckoSession
+    private lateinit var view: WebView
     private lateinit var gamepad: Gamepad
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,38 +43,91 @@ abstract class ServiceActivity : Activity() {
         service = Service.byId(info.metaData?.getString("service"))
         gamepad = Gamepad(service.menuKey) { dispatchKeyEvent(it) }
 
-        session = GeckoSession(
-            GeckoSessionSettings.Builder()
-                .apply { service.userAgent?.let { userAgentOverride(it) } }
-                .build()
-        )
-        session.permissionDelegate = object : PermissionDelegate {
-            override fun onContentPermissionRequest(session: GeckoSession, perm: ContentPermission): GeckoResult<Int> =
-                GeckoResult.fromValue(
-                    if (perm.permission in allowedPermissions || (service.autoplay && perm.permission in autoplayPermissions)) {
-                        ContentPermission.VALUE_ALLOW
-                    } else {
-                        ContentPermission.VALUE_DENY
-                    }
-                )
-        }
-        // A TV app's own "exit" (Pluto's "exit Pluto TV?" dialog) closes the window, which would
-        // otherwise leave a blank page: return to the picker instead.
-        session.contentDelegate = object : GeckoSession.ContentDelegate {
-            override fun onCloseRequest(session: GeckoSession) = leave()
-        }
-        session.open(runtime())
+        // Debug builds can be inspected over adb (chrome://inspect).
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
 
-        view = GeckoView(this)
-        view.setSession(session)
+        view = WebView(this)
+        view.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true // the TV apps keep their state (guest choice, settings) there
+            // Autoplay only for services that ask for it (see Service.autoplay): it makes Tubi start a
+            // movie on launch, and YouTube plays fine after a key press.
+            mediaPlaybackRequiresUserGesture = !service.autoplay
+            service.userAgent?.let { userAgentString = it }
+        }
+        // Sign-ins can go through the service's other domains.
+        CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
+
+        val requests = Requests(service, view.settings.userAgentString)
+        view.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = requests.intercept(request)
+
+            // A TV app's own "exit" (Pluto's "exit Pluto TV?" dialog) closes the window, which WebView
+            // turns into a blank page: return to the picker instead.
+            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                if (url == "about:blank" && !isFinishing) leave()
+            }
+
+            // WebView hands keys the page ignored back to Android, which turns an unused Escape into
+            // its fallback, Back, which is translated into Escape again: an endless stream of Escapes
+            // that keeps reopening Pluto's exit dialog. The page is the only thing that acts on keys.
+            override fun onUnhandledKeyEvent(view: WebView, event: KeyEvent) {}
+
+            // Without this a crashed or killed page renderer takes the whole app down.
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                Log.w(TAG, "page renderer gone (crashed: ${detail.didCrash()}), reloading")
+                recreate()
+                return true
+            }
+        }
+        view.webChromeClient = object : WebChromeClient() {
+            // YouTube's TV app requires Widevine (EME) and otherwise reports "This video format is not
+            // supported". Nothing else (camera, microphone, ...) is granted.
+            override fun onPermissionRequest(request: PermissionRequest) {
+                val granted = request.resources.filter { it == PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID }
+                if (granted.isEmpty()) request.deny() else request.grant(granted.toTypedArray())
+            }
+
+            // WebView draws a grey play button over videos without a poster; show nothing instead.
+            override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+
+            // Page console messages go to logcat for diagnosis.
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                Log.i(CONSOLE_TAG, message.message())
+                return true
+            }
+        }
+        addPageAssets()
+
         setContentView(view)
         view.requestFocus()
 
-        // Load only once the built-in extensions (ad blocking, per-site fixes) are active,
-        // so the first page's ad requests are blocked too.
         // A launch can name a page within the service (e.g. a YouTube video); anything else opens its home.
-        val start = intent.dataString?.takeIf { it.startsWith(service.url) } ?: service.url
-        extensionsReady().accept({ session.loadUri(start) }, { session.loadUri(start) })
+        view.loadUrl(intent.dataString?.takeIf { it.startsWith(service.url) } ?: service.url)
+    }
+
+    /**
+     * Adds the service's page scripts and style sheets to its pages before the page's own scripts
+     * run, so they can hook what they need to (YouTube's ad filters patch JSON.parse).
+     */
+    private fun addPageAssets() {
+        if (service.pageAssets.isEmpty()) return
+        val script = service.pageAssets.joinToString("\n") { name ->
+            val source = assets.open("page/$name").use { it.readBytes().decodeToString() }
+            if (name.endsWith(".css")) {
+                // A constructed style sheet: pages with a strict style-src (YouTube) refuse <style> elements.
+                "(() => { const sheet = new CSSStyleSheet(); sheet.replaceSync(${JSONObject.quote(source)}); " +
+                    "document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; })();"
+            } else {
+                // Each script in its own scope, so they can't clash with each other or the page.
+                "(() => {\n$source\n})();"
+            }
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(view, script, setOf(service.origin))
+        } else {
+            Log.w(TAG, "this WebView can't add page scripts; ad filters and fixes are off")
+        }
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
@@ -82,6 +140,10 @@ abstract class ServiceActivity : Activity() {
         // fallback key (Start falls back to select, for instance).
         gamepad.translate(event)?.let {
             dispatchKeyEvent(it)
+            return true
+        }
+        service.keyMap[event.keyCode]?.let {
+            view.dispatchKeyEvent(withKeyCode(event, it))
             return true
         }
         if (event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
@@ -103,49 +165,29 @@ abstract class ServiceActivity : Activity() {
         finish()
     }
 
+    private fun withKeyCode(event: KeyEvent, keyCode: Int) = KeyEvent(
+        event.downTime, event.eventTime, event.action, keyCode, event.repeatCount, event.metaState,
+        event.deviceId, event.scanCode, event.flags, event.source,
+    )
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) gamepad.release()
     }
 
+    override fun onPause() {
+        super.onPause()
+        // Sign-ins must survive the app being stopped; WebView only writes cookies out now and then.
+        CookieManager.getInstance().flush()
+    }
+
     override fun onDestroy() {
-        session.close()
+        view.destroy()
         super.onDestroy()
     }
 
-    private fun runtime(): GeckoRuntime =
-        sharedRuntime ?: GeckoRuntime.create(
-            applicationContext,
-            // Page and extension console messages go to logcat (tag GeckoConsole) for diagnosis.
-            GeckoRuntimeSettings.Builder().consoleOutput(true).build(),
-        ).also { sharedRuntime = it }
-
-    /**
-     * Installs the two built-in extensions: ours (per-service ad rules and fixes, in
-     * assets/extensions/tv) and uBlock Origin (general ad blocking, unpacked into
-     * assets/extensions/ublock at build time).
-     */
-    private fun extensionsReady(): GeckoResult<WebExtension> =
-        extensions ?: runtime().webExtensionController.let { controller ->
-            controller.ensureBuiltIn("resource://android/assets/extensions/tv/", "tv@commercialbreakbreak.app")
-                .then { controller.ensureBuiltIn("resource://android/assets/extensions/ublock/", "uBlock0@raymondhill.net") }
-        }.also { extensions = it }
-
-    companion object {
-        // Page permissions GeckoView denies unless granted here. YouTube's TV app requires Widevine
-        // (EME) and otherwise reports "This video format is not supported". Autoplay is only granted
-        // to services that ask for it (see Service.autoplay): granting it makes Tubi start a movie on
-        // launch, and YouTube plays fine after a key press.
-        private val allowedPermissions = setOf(
-            PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS,
-        )
-        private val autoplayPermissions = setOf(
-            PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE,
-            PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE,
-        )
-
-        // GeckoRuntime is per-process and must only be created once.
-        private var sharedRuntime: GeckoRuntime? = null
-        private var extensions: GeckoResult<WebExtension>? = null
+    private companion object {
+        const val TAG = "CB2"
+        const val CONSOLE_TAG = "CB2Console"
     }
 }
