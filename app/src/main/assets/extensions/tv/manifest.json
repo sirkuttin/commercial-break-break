@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Commercial Break²",
-  "version": "0.14",
+  "version": "0.15",
   "browser_specific_settings": { "gecko": { "id": "tv@commercialbreakbreak.app" } },
   "permissions": ["webRequest", "webRequestBlocking", "<all_urls>"],
   "background": { "scripts": ["blocklist.js", "background.js", "pluto-ads.js"] },

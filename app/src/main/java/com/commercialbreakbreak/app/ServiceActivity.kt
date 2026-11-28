@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.WindowManager
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
@@ -17,13 +18,15 @@ import org.mozilla.geckoview.WebExtension
 
 /**
  * Shows one service's TV web app full-screen. The TV app does its own D-pad navigation;
- * this activity only translates the remote's Back button into the key the TV app expects.
+ * this activity only translates the remote's Back button into the key the TV app expects, and a
+ * game controller's buttons and sticks into the remote's keys (see [Gamepad]).
  */
 class ServiceActivity : Activity() {
 
     private lateinit var service: Service
     private lateinit var view: GeckoView
     private lateinit var session: GeckoSession
+    private lateinit var gamepad: Gamepad
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,6 +35,7 @@ class ServiceActivity : Activity() {
         // Launched through a per-service activity-alias whose meta-data names the service.
         val info = packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA)
         service = Service.byId(info.metaData?.getString("service"))
+        gamepad = Gamepad(service) { dispatchKeyEvent(it) }
 
         session = GeckoSession(
             GeckoSessionSettings.Builder()
@@ -62,7 +66,18 @@ class ServiceActivity : Activity() {
         extensionsReady().accept({ session.loadUri(start) }, { session.loadUri(start) })
     }
 
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        return gamepad.onMotion(event) || super.dispatchGenericMotionEvent(event)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // A game controller's buttons act as the remote's keys, then go through the same handling.
+        // Always consumed: if the page ignored the key, Android would otherwise send the button's
+        // fallback key (Start falls back to select, for instance).
+        gamepad.translate(event)?.let {
+            dispatchKeyEvent(it)
+            return true
+        }
         if (event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
         // Long-press Back leaves the app (the TV app's own "exit" needs its native shell).
         if (event.action == KeyEvent.ACTION_DOWN && event.isLongPress) {
@@ -73,6 +88,11 @@ class ServiceActivity : Activity() {
             view.dispatchKeyEvent(KeyEvent(event.action, service.backKey))
         }
         return true
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) gamepad.release()
     }
 
     override fun onDestroy() {
