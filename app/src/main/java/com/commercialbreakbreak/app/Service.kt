@@ -77,7 +77,9 @@ data class Service(
                     KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to KeyEvent.KEYCODE_F,
                     KeyEvent.KEYCODE_MEDIA_REWIND to KeyEvent.KEYCODE_S,
                 ),
-                pageAssets = listOf("pluto.css"),
+                // Sized for a 1280x720 window like Paramount+ (below): at 960x540 the guide, side menu,
+                // rows and title pages ran off the bottom and right of the screen.
+                layoutWidth = 1280,
             ),
             // Paramount+ runs on the same TV platform as Pluto (same code, version 7.8). Its builds
             // are on www.paramountplus.com under /smart-console-apps/<platform>/; the platform is
