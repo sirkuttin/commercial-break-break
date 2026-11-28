@@ -16,8 +16,17 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1"
-        // The Shield (and most Android TV boxes) are 64-bit ARM; GeckoView ships every ABI otherwise.
-        ndk { abiFilters += listOf("arm64-v8a") }
+    }
+
+    // One APK per CPU type rather than one with every ABI: GeckoView's native libraries are ~80 MB
+    // per ABI. 64-bit ARM covers the Shield; many cheaper TV boxes (e.g. onn 4K Pro) are 32-bit only.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
+        }
     }
 
     buildTypes {
