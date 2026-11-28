@@ -15,6 +15,8 @@ class YouTubeCB2 : ServiceActivity()
 
 class PlutoCB2 : ServiceActivity()
 
+class ParamountCB2 : ServiceActivity()
+
 /** A service as the picker shows it. */
 class Tile(val id: String, val name: String, val picture: Int, val activity: Class<out Activity>)
 
@@ -22,4 +24,5 @@ val tiles = listOf(
     Tile("tubi", "Tubi", R.drawable.tile_tubi, TubiCB2::class.java),
     Tile("youtube", "YouTube", R.drawable.tile_youtube, YouTubeCB2::class.java),
     Tile("pluto", "Pluto TV", R.drawable.tile_pluto, PlutoCB2::class.java),
+    Tile("paramount", "Paramount+", R.drawable.tile_paramount, ParamountCB2::class.java),
 )

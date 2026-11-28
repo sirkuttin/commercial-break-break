@@ -46,7 +46,7 @@ class PickerActivity : Activity() {
             val card = card(tile)
             cards[tile.id] = card
             row.addView(card, LinearLayout.LayoutParams(dp(TILE_WIDTH + 2 * OUTLINE), LinearLayout.LayoutParams.WRAP_CONTENT)
-                .apply { setMargins(dp(24), 0, dp(24), 0) })
+                .apply { setMargins(dp(16), 0, dp(16), 0) })
         }
 
         val title = TextView(this).apply {
@@ -180,7 +180,8 @@ class PickerActivity : Activity() {
     private companion object {
         const val LAST = "last"
         val selectKeys = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
-        const val TILE_WIDTH = 240 // dp; the pictures are 16:9
+        // dp; the pictures are 16:9. Sized so four cards and their gaps fit a 960 dp wide TV screen.
+        const val TILE_WIDTH = 192
         const val OUTLINE = 4 // dp
         val BACKGROUND = Color.rgb(0x10, 0x10, 0x16)
         val DIM_TEXT = Color.rgb(0xB0, 0xB0, 0xB8)

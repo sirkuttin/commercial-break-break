@@ -19,6 +19,11 @@ data class Service(
     val keyMap: Map<Int, Int> = emptyMap(),
     /** Page scripts and style sheets (in assets/page) added to the service's pages as they start. */
     val pageAssets: List<String> = emptyList(),
+    /**
+     * Width in CSS pixels to lay the pages out at, scaled to fit the screen, for TV apps designed for
+     * one screen size; null lays them out at the screen's own width (960 on a 1080p TV).
+     */
+    val layoutWidth: Int? = null,
 ) {
     /** The scheme and host of [url]: the pages [pageAssets] apply to. */
     val origin: String get() = url.substringBefore("://") + "://" + url.substringAfter("://").substringBefore("/")
@@ -73,6 +78,27 @@ data class Service(
                     KeyEvent.KEYCODE_MEDIA_REWIND to KeyEvent.KEYCODE_S,
                 ),
                 pageAssets = listOf("pluto.css"),
+            ),
+            // Paramount+ runs on the same TV platform as Pluto (same code, version 7.8). Its builds
+            // are on www.paramountplus.com under /smart-console-apps/<platform>/; the platform is
+            // detected in the page (window.PalmSystem for webOS), and in WebView it runs as an
+            // unknown device with the same keys as Pluto: Escape is Back, D, F and S play/pause,
+            // fast-forward and rewind.
+            Service(
+                id = "paramount",
+                url = "https://www.paramountplus.com/smart-console-apps/lg-webos/",
+                userAgent = "Mozilla/5.0 (Linux; Android 9; AFTKA) AppleWebKit/537.36 (KHTML, like Gecko) " +
+                    "Chrome/108.0.5359.160 Safari/537.36",
+                backKey = KeyEvent.KEYCODE_ESCAPE,
+                menuKey = KeyEvent.KEYCODE_ESCAPE,
+                keyMap = mapOf(
+                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to KeyEvent.KEYCODE_D,
+                    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to KeyEvent.KEYCODE_F,
+                    KeyEvent.KEYCODE_MEDIA_REWIND to KeyEvent.KEYCODE_S,
+                ),
+                // Its style sheet is sized for a 1280x720 window (the root font size is fixed from
+                // 700 to 1599 px wide); at 960x540 every screen ran a quarter past the bottom.
+                layoutWidth = 1280,
             ),
         ).associateBy { it.id }
 

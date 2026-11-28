@@ -54,6 +54,12 @@ abstract class ServiceActivity : Activity() {
             // movie on launch, and YouTube plays fine after a key press.
             mediaPlaybackRequiresUserGesture = !service.autoplay
             service.userAgent?.let { userAgentString = it }
+            // Lets the page's viewport tag (set to Service.layoutWidth in addPageAssets) choose the
+            // layout width, and scales that width to fit the screen.
+            if (service.layoutWidth != null) {
+                useWideViewPort = true
+                loadWithOverviewMode = true
+            }
         }
         // Sign-ins can go through the service's other domains.
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
@@ -111,8 +117,7 @@ abstract class ServiceActivity : Activity() {
      * run, so they can hook what they need to (YouTube's ad filters patch JSON.parse).
      */
     private fun addPageAssets() {
-        if (service.pageAssets.isEmpty()) return
-        val script = service.pageAssets.joinToString("\n") { name ->
+        val scripts = service.pageAssets.map { name ->
             val source = assets.open("page/$name").use { it.readBytes().decodeToString() }
             if (name.endsWith(".css")) {
                 // A constructed style sheet: pages with a strict style-src (YouTube) refuse <style> elements.
@@ -122,9 +127,13 @@ abstract class ServiceActivity : Activity() {
                 // Each script in its own scope, so they can't clash with each other or the page.
                 "(() => {\n$source\n})();"
             }
-        }
+        } + listOfNotNull(service.layoutWidth?.let { width ->
+            val source = assets.open("page/layout-width.js").use { it.readBytes().decodeToString() }
+            "(() => {\nconst layoutWidth = $width;\n$source\n})();"
+        })
+        if (scripts.isEmpty()) return
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(view, script, setOf(service.origin))
+            WebViewCompat.addDocumentStartJavaScript(view, scripts.joinToString("\n"), setOf(service.origin))
         } else {
             Log.w(TAG, "this WebView can't add page scripts; ad filters and fixes are off")
         }
