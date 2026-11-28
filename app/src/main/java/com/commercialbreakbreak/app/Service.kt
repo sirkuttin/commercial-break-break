@@ -50,7 +50,7 @@ data class Service(
                 backKey = KeyEvent.KEYCODE_ESCAPE,
                 // Opens search with the sidebar menu (youtube-keys.js gives it the keyCode YouTube expects).
                 menuKey = KeyEvent.KEYCODE_SEARCH,
-                pageAssets = listOf("youtube-ads.js", "youtube-keys.js", "youtube.js"),
+                pageAssets = listOf("youtube-ads.js", "youtube-keys.js", "youtube.js", "viewport.js"),
             ),
             // Pluto's current TV app (the LG webOS build) is served to a Fire TV user agent; desktop
             // agents get an outdated build that asks to update. With a webOS agent the page's video
