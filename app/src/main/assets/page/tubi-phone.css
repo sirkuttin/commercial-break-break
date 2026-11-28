@@ -1,0 +1,39 @@
+/* Tubi's desktop site (which phones get, see Service.kt) on a phone-sized screen. It is responsive,
+   but a little too wide for a phone: its header ran off the right edge (the help button was cut in
+   half), and movie pages indented everything below the player by a desktop-sized 48 px.
+   Hooked on attributes and links rather than Tubi's hashed class names, which change with each build. */
+
+@media (max-width: 599px) {
+  /* Header: [menu][logo] ... [search][Register][Sign In][help] needed 440 px. Narrower page margins
+     (the 20 px of the rest of the site), smaller gaps and button paddings make it fit in 390 px. */
+  #app nav > div:has(a[aria-label="Search"]) {
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+  }
+  #app nav div:has(> a[aria-label="Search"]) {
+    margin-right: 8px !important;
+  }
+  #app nav a[href^="/signup"],
+  #app nav a[href^="/login"] {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+  #app nav a[href^="/login"] {
+    margin-left: 4px !important;
+    margin-right: 4px !important;
+  }
+
+  /* A movie's page (the one with the player at the top): the title, buttons and "You May Also Like"
+     line up with the player's 20 px margins instead of 48 px. */
+  main article > div:has(> div > [data-component="PlayerArea"]) > div:has([data-test-id="web-ui-grid-container"]) {
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+  }
+}
+
+/* Narrower phones still don't fit Register: it goes (Sign In's page links to it). */
+@media (max-width: 389px) {
+  #app nav a[href^="/signup"] {
+    display: none !important;
+  }
+}

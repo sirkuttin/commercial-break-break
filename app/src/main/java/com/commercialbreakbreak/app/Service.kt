@@ -80,8 +80,9 @@ data class Service(
                 // Sent straight as Escape, so holding Y never leaves the app the way holding Back does.
                 menuKey = KeyEvent.KEYCODE_ESCAPE,
                 pageAssets = listOf("tubi.js"),
-                // Tubi's mobile site only offers "Play in the App"; its desktop site plays in the page.
-                phone = Phone(url = "https://tubitv.com/", pageAssets = listOf("widevine-web.js"), desktopSite = true, domains = listOf("tubitv.com", "tubi.io", "tubi.video")),
+                // Tubi's mobile site only offers "Play in the App"; its desktop site plays in the page,
+                // and tubi-phone.css narrows its margins to fit a phone.
+                phone = Phone(url = "https://tubitv.com/", pageAssets = listOf("widevine-web.js", "tubi-phone.css"), desktopSite = true, domains = listOf("tubitv.com", "tubi.io", "tubi.video")),
             ),
             // youtube.com/tv serves YouTube's TV interface only to browsers that identify as a TV
             // (otherwise it redirects to the desktop site); this is a YouTube-on-TV (Cobalt) user agent.

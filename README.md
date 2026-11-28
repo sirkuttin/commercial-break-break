@@ -46,7 +46,7 @@ The same APK also runs on Android phones and tablets. It notices it isn't on a T
 | Service | Site | Ads |
 |---|---|---|
 | **YouTube** | m.youtube.com | Video ads and the feed's "Sponsored" items are removed from YouTube's data; SponsorBlock skips sponsor segments. |
-| **Tubi** | tubitv.com (desktop version: the mobile site only offers "Play in the App") | Tubi's ad server is blocked, as on TV: movies start without a pre-roll and play on with no breaks. |
+| **Tubi** | tubitv.com (desktop version, its margins narrowed to fit a phone: the mobile site only offers "Play in the App") | Tubi's ad server is blocked, as on TV: movies start without a pre-roll and play on with no breaks. |
 | **Pluto TV** | pluto.tv (desktop version: the mobile site covers the page with "Download App") | Ad breaks are removed from movies and episodes, as on TV, which then show their real running time. The ad picture shown over a paused movie is blocked. Live channels keep their ads. |
 | **Paramount+** | paramountplus.com (desktop version: the mobile site sends phones to Google Play) | **Live channels only.** Sign-in, browsing and live TV work (full-screen, 1080p). Movies and episodes don't play ("error code: 3304"): Paramount+'s license server refuses its website's licenses to Android's Widevine, which can't prove a verified platform. On-demand ads therefore not worked out; live channels keep their ads. |
 
