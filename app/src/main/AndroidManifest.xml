@@ -49,5 +49,20 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <activity-alias
+            android:name=".PlutoCB2"
+            android:targetActivity=".ServiceActivity"
+            android:label="Pluto TV CB²"
+            android:banner="@drawable/tile_pluto"
+            android:icon="@drawable/tile_pluto"
+            android:taskAffinity="com.commercialbreakbreak.app.pluto"
+            android:exported="true">
+            <meta-data android:name="service" android:value="pluto" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

@@ -1,13 +1,13 @@
 {
   "manifest_version": 2,
   "name": "Commercial Break²",
-  "version": "0.12",
+  "version": "0.13",
   "browser_specific_settings": { "gecko": { "id": "tv@commercialbreakbreak.app" } },
   "permissions": ["webRequest", "webRequestBlocking", "<all_urls>"],
   "background": { "scripts": ["blocklist.js", "background.js"] },
   "content_scripts": [
     {
-      "matches": ["https://ott-firetv-hyb.tubitv.com/*", "https://www.youtube.com/tv*"],
+      "matches": ["https://ott-firetv-hyb.tubitv.com/*", "https://www.youtube.com/tv*", "https://app-lgwebos.pluto.tv/*"],
       "js": ["tv-keys.js"],
       "run_at": "document_start"
     },
@@ -15,6 +15,10 @@
       "matches": ["https://ott-firetv-hyb.tubitv.com/*"],
       "js": ["tubi.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://app-lgwebos.pluto.tv/*"],
+      "css": ["pluto.css"]
     },
     {
       "matches": ["https://www.youtube.com/tv*"],

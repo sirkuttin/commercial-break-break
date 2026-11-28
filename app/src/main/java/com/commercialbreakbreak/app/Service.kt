@@ -11,6 +11,8 @@ data class Service(
     val userAgent: String? = null,
     /** Android key the remote's Back button is translated to, i.e. the key the TV app treats as Back. */
     val backKey: Int,
+    /** Lets pages start video without a key press, for TV apps that play as soon as a screen opens. */
+    val autoplay: Boolean = false,
 ) {
     companion object {
         private val all = listOf(
@@ -28,6 +30,18 @@ data class Service(
                 userAgent = "Mozilla/5.0 (Linux; Android 11) Cobalt/25.lts.30.1034943-gold (unlike Gecko) " +
                     "v8/8.8.278.17-jit gles Starboard/15, NVIDIA_SHIELD_Android_TV_2017/11 (NVIDIA, SHIELD Android TV, Wired)",
                 backKey = KeyEvent.KEYCODE_ESCAPE,
+            ),
+            // Pluto's current TV app (the LG webOS build) is served to a Fire TV user agent; desktop
+            // agents get an outdated build that asks to update. With a webOS agent the page's video
+            // player waits forever for webOS system services. The app treats Escape as Back, and it
+            // starts the live channel on launch and on every channel change, so it needs autoplay.
+            Service(
+                id = "pluto",
+                url = "https://app-lgwebos.pluto.tv/",
+                userAgent = "Mozilla/5.0 (Linux; Android 9; AFTKA) AppleWebKit/537.36 (KHTML, like Gecko) " +
+                    "Chrome/108.0.5359.160 Safari/537.36",
+                backKey = KeyEvent.KEYCODE_ESCAPE,
+                autoplay = true,
             ),
         ).associateBy { it.id }
 

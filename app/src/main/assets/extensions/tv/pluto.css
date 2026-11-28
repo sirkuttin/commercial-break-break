@@ -1,0 +1,5 @@
+/* Pluto's "Stream now. Pay never." sign-up screen runs 4.5rem past the bottom of the screen in
+   Gecko, which hides its "Not Now" button (the way in without an account). Start it higher. */
+[class*="PageLayout_positionContentTop"]:has([data-testid="homepage-button"]) {
+  top: 1.5rem !important;
+}

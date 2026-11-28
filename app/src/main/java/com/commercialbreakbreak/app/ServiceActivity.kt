@@ -41,7 +41,11 @@ class ServiceActivity : Activity() {
         session.permissionDelegate = object : PermissionDelegate {
             override fun onContentPermissionRequest(session: GeckoSession, perm: ContentPermission): GeckoResult<Int> =
                 GeckoResult.fromValue(
-                    if (perm.permission in allowedPermissions) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY
+                    if (perm.permission in allowedPermissions || (service.autoplay && perm.permission in autoplayPermissions)) {
+                        ContentPermission.VALUE_ALLOW
+                    } else {
+                        ContentPermission.VALUE_DENY
+                    }
                 )
         }
         session.open(runtime())
@@ -96,10 +100,15 @@ class ServiceActivity : Activity() {
 
     companion object {
         // Page permissions GeckoView denies unless granted here. YouTube's TV app requires Widevine
-        // (EME) and otherwise reports "This video format is not supported". Autoplay stays denied:
-        // granting it makes Tubi start a movie on launch, and YouTube plays fine after a key press.
+        // (EME) and otherwise reports "This video format is not supported". Autoplay is only granted
+        // to services that ask for it (see Service.autoplay): granting it makes Tubi start a movie on
+        // launch, and YouTube plays fine after a key press.
         private val allowedPermissions = setOf(
             PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS,
+        )
+        private val autoplayPermissions = setOf(
+            PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE,
+            PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE,
         )
 
         // GeckoRuntime is per-process and must only be created once.
