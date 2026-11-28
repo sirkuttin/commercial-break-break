@@ -1,0 +1,5633 @@
+{
+  "format": "aibdoc",
+  "version": 1,
+  "title": "braveTV plan: ad-free streaming apps on the Shield",
+  "pages": [
+    {
+      "title": "Page 1",
+      "id": "p1",
+      "content": [
+        {
+          "id": "2889862433.4",
+          "type": "heading",
+          "attrs": {
+            "align": null,
+            "level": 1
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "braveTV plan: ad-free streaming apps on the Shield"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.5",
+          "type": "heading",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "1. Goal"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.6",
+          "type": "paragraph",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Streaming services (Tubi, YouTube, and others) on the NVIDIA Shield TV (2017), each with its own tile on the home screen, that:"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.7",
+          "type": "orderedList",
+          "attrs": {
+            "type": null,
+            "start": 1
+          },
+          "content": [
+            {
+              "id": "2889862433.227",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.228",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Work properly with the TV remote.",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " This is the main goal."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.288",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.289",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Show no ads",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": ", wherever that's technically possible."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.8",
+          "type": "heading",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "2. The plan in one paragraph"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.9",
+          "type": "paragraph",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Build ",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "one Android TV app",
+              "marks": [
+                {
+                  "type": "bold"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " of our own. Every service, YouTube included, runs inside it in GeckoView (Firefox's browser engine) with uBlock Origin blocking ads. For each service, the app loads the best available version of it, in this order:",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.10",
+          "type": "orderedList",
+          "attrs": {
+            "type": null,
+            "start": 1
+          },
+          "content": [
+            {
+              "id": "2889862433.650",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.651",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "The service's "
+                    },
+                    {
+                      "type": "text",
+                      "text": "LG/Samsung smart-TV app",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": ", which is JavaScript and already built for a remote."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.745",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.746",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "If none is available, the "
+                    },
+                    {
+                      "type": "text",
+                      "text": "normal website",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " plus a navigation script we write."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.11",
+          "type": "heading",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "3. What we are not doing: forking Brave"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.12",
+          "type": "bulletList",
+          "content": [
+            {
+              "id": "2889862433.866",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.867",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Building Brave for Android needs a Linux machine, about 100 GB of source and hours per build, and every monthly Brave release means redoing it."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.1012",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.1013",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Brave for Android can't run extensions, so all remote-navigation code would have to be patched into the browser itself."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.1134",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.1135",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Its \"add to home screen\" shortcuts don't appear on the Android TV home screen anyway."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.1222",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.1223",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "GeckoView gets the same result (a browser with full ad blocking) and lets us add navigation as a simple extension bundled in our app."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.13",
+          "type": "heading",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "4. YouTube"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.14",
+          "type": "paragraph",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "SmartTube was considered and rejected because its interface is poor. YouTube goes through our app like every other service, after Tubi. YouTube serves its own TV interface at ",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "youtube.com/tv",
+              "marks": [
+                {
+                  "type": "code"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " to browsers that identify as a TV, so it's a path A1 service.",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.15",
+          "type": "heading",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "5. The app we build"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.16",
+          "type": "table",
+          "content": [
+            {
+              "id": "2889862433.1579",
+              "type": "tableRow",
+              "content": [
+                {
+                  "id": "2889862433.1580",
+                  "type": "tableHeader",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.1581",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Part"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.1589",
+                  "type": "tableHeader",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.1590",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "What it does"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.1606",
+              "type": "tableRow",
+              "content": [
+                {
+                  "id": "2889862433.1607",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.1608",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Android TV app (Kotlin)",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.1637",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.1638",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "One app with one home-screen tile per service. Handles Back, play/pause, fast-forward, rewind and the mic button."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.1755",
+              "type": "tableRow",
+              "content": [
+                {
+                  "id": "2889862433.1756",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.1757",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "GeckoView",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.1772",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.1773",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "The browser engine that shows each service."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.1820",
+              "type": "tableRow",
+              "content": [
+                {
+                  "id": "2889862433.1821",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.1822",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "uBlock Origin",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.1841",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.1842",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Blocks ad requests and strips ad data out of responses. Runs inside GeckoView."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.1924",
+              "type": "tableRow",
+              "content": [
+                {
+                  "id": "2889862433.1925",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.1926",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Our extension (bundled in the app)",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.1966",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.1967",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "A script that runs on every page. Depending on the service, it either translates remote keys for a TV app (path A) or does the navigating itself (path B)."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.2125",
+              "type": "tableRow",
+              "content": [
+                {
+                  "id": "2889862433.2126",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.2127",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Per-service settings",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.2153",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.2154",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Which address to load, which user-agent to send (what the browser claims to be), which path it uses, page zoom, and any site-specific fixes."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.17",
+          "type": "heading",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "6. How each service gets remote navigation"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.18",
+          "type": "paragraph",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "We check each service and use the first path that works."
+            }
+          ]
+        },
+        {
+          "id": "2889862433.19",
+          "type": "heading",
+          "attrs": {
+            "align": null,
+            "level": 3
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Path A: run the service's LG/Samsung TV app (preferred)"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.20",
+          "type": "paragraph",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "The streaming apps on LG and Samsung TVs are JavaScript web apps, built to be used with a TV remote. Their D-pad navigation already exists, written by the service's own developers."
+            }
+          ]
+        },
+        {
+          "id": "2889862433.21",
+          "type": "bulletList",
+          "content": [
+            {
+              "id": "2889862433.2637",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.2638",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A1, hosted TV app:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " the \"app\" is just a web address the TV opens. We open that address in GeckoView and claim to be an LG TV, so the site serves its TV version."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.2801",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.2802",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A2, packaged TV app:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " the JavaScript comes inside the app package (",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": ".ipk",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " on LG, ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": ".wgt",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " on Samsung). We'd extract it and ship it inside our Android app. ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "Mostly ruled out:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " we have no LG or Samsung TV to extract packages from.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.22",
+          "type": "paragraph",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "What our script does in path A:",
+              "marks": [
+                {
+                  "type": "bold"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " it doesn't move focus; the TV app does that. Our script makes the Shield act like an LG TV:"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.23",
+          "type": "bulletList",
+          "content": [
+            {
+              "id": "2889862433.3102",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.3103",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "It turns the Shield's Back button into LG's Back key (key code 461)."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.3173",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.3174",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "It provides stand-ins for the LG system functions the app calls (device info, exit app, and similar)."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.3277",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.3278",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "It passes play/pause and the other media keys to the app."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.24",
+          "type": "paragraph",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Ads in path A:",
+              "marks": [
+                {
+                  "type": "bold"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " all of the TV app's traffic goes through our engine, so uBlock Origin can block its ad requests. If the app gets ads from its own servers, we add rules for that service."
+            }
+          ]
+        },
+        {
+          "id": "2889862433.25",
+          "type": "paragraph",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Poor fit:",
+              "marks": [
+                {
+                  "type": "bold"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " packaged apps that play video through Samsung's own player interface (AVPlay) instead of standard web video. Supporting them means rebuilding that player interface ourselves."
+            }
+          ]
+        },
+        {
+          "id": "2889862433.26",
+          "type": "heading",
+          "attrs": {
+            "align": null,
+            "level": 3
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Path B: the normal website plus our navigation script (fallback)"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.27",
+          "type": "paragraph",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Used when a service has no usable TV app. Our script does the navigating:"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.28",
+          "type": "bulletList",
+          "content": [
+            {
+              "id": "2889862433.3851",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.3852",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "It catches the arrow keys before the site does, so they no longer scroll the page."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.3936",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.3937",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "On each arrow press, it finds the nearest clickable item in that direction, focuses it, scrolls it into view and draws a large, visible focus highlight."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.4091",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.4092",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "The center button clicks the focused item."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.4136",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.4137",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Player mode:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " while a video plays, left/right seek, center pauses and up/down show the controls."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.4236",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.4237",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Per-site rules",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " are added where the generic logic struggles, for example \"these tiles form a row\" or \"this button opens the menu.\""
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.4370",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.4371",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Pointer mode",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " is a last resort: a virtual mouse pointer moved with the D-pad, for any page nothing else handles."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.29",
+          "type": "heading",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "7. Remote buttons, the same on every service"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.30",
+          "type": "table",
+          "content": [
+            {
+              "id": "2889862433.4532",
+              "type": "tableRow",
+              "content": [
+                {
+                  "id": "2889862433.4533",
+                  "type": "tableHeader",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.4534",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Button"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.4544",
+                  "type": "tableHeader",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.4545",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "What it does"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.4561",
+              "type": "tableRow",
+              "content": [
+                {
+                  "id": "2889862433.4562",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.4563",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "D-pad"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.4572",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.4573",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Path A: passed to the TV app. Path B: moves focus."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.4627",
+              "type": "tableRow",
+              "content": [
+                {
+                  "id": "2889862433.4628",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.4629",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Center"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.4639",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.4640",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Path A: passed to the TV app. Path B: clicks the focused item."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.4706",
+              "type": "tableRow",
+              "content": [
+                {
+                  "id": "2889862433.4707",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.4708",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Back"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.4716",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.4717",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "In order: close the pop-up, leave fullscreen, go back a page, exit to the home screen."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.4807",
+              "type": "tableRow",
+              "content": [
+                {
+                  "id": "2889862433.4808",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.4809",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Play/pause, fast-forward, rewind"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.4845",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.4846",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Control the video."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.4868",
+              "type": "tableRow",
+              "content": [
+                {
+                  "id": "2889862433.4869",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.4870",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Mic"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.4877",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.4878",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Voice search: Android speech recognition types the result into the search box."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.4960",
+              "type": "tableRow",
+              "content": [
+                {
+                  "id": "2889862433.4961",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.4962",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Text boxes"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.4976",
+                  "type": "tableCell",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.4977",
+                      "type": "paragraph",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "The Android TV on-screen keyboard appears automatically."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.31",
+          "type": "heading",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "8. Known limits"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.32",
+          "type": "bulletList",
+          "content": [
+            {
+              "id": "2889862433.5054",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.5055",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Ads spliced into the video stream",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " on the service's servers can't be removed by any app. Navigation still works on those services."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.5188",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.5189",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Packaged TV apps (path A2)",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " have to be extracted again after each service update. The packages may be encrypted, and extraction is easiest from a real LG/Samsung TV in developer mode."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.5375",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.5376",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Personal use only.",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Running extracted TV apps on your own device is a grey area; sharing them is not allowed."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.5488",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.5489",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Sites change.",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Path B rules and ad-blocking rules will need fixing from time to time."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.6973",
+          "type": "heading",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "9a. Tubi: findings so far (2026-11-27)",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.6974",
+          "type": "bulletList",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "content": [
+            {
+              "id": "2889862433.7019",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.7020",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Tubi has hosted TV apps (path A1), so no LG TV is needed.",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Tubi builds one React web app for all its TV platforms. Public DNS data shows a separate address per platform: ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "ott-androidtv.tubitv.com",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": ", ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "ott-firetv-hyb.tubitv.com",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": ", ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "ott-lgtv.tubitv.com",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": ", ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "ott-samsung.tubitv.com",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": ", ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "ott-vizio.tubitv.com",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": ", ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "ott-xboxone.tubitv.com",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": ".",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.7376",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.7377",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "The official Tubi apps on Android TV and Fire TV are probably this same web app inside a native shell",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " (\"hyb\" = hybrid). Tubi's engineering blog says Fire TV plays video with the standard HTML5 player, which suits GeckoView.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.7608",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.7609",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Ads:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " several sources say Tubi splices at least some ads into the stream on its servers. If so, those can't be blocked. Navigation is the priority, so this doesn't stop the project.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.7797",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.7798",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Not yet confirmed:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " what each ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "ott-",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " address actually serves, and which functions the official app's native shell provides to the web app. Confirming that needs the two checks below.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.6975",
+          "type": "paragraph",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Next checks:",
+              "marks": [
+                {
+                  "type": "bold"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.6976",
+          "type": "orderedList",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "type": null,
+            "start": 1
+          },
+          "content": [
+            {
+              "id": "2889862433.8009",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.8010",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Open the ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "ott-androidtv",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": ", ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "ott-firetv-hyb",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " and ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "ott-lgtv",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " addresses from the PC and see which one serves a working TV interface.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.8154",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.8155",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Copy the official Tubi app off the Shield (over ADB) and read how it loads the web app: which address it opens, and which functions its native shell provides to the web app. Our app has to provide the same ones.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.8370",
+          "type": "heading",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "9b. Other services with TV web addresses (2026-11-27, not yet opened)",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.8371",
+          "type": "paragraph",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "From Netify's public hostname lists, which only show a sample for each service.",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.8372",
+          "type": "table",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "content": [
+            {
+              "id": "2889862433.8528",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.8529",
+                  "type": "tableHeader",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.8530",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Service",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.8543",
+                  "type": "tableHeader",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.8544",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "TV addresses found",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.8568",
+                  "type": "tableHeader",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.8569",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Notes",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.8580",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.8581",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.8582",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "YouTube",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.8595",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.8596",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "youtube.com/tv",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.8618",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.8619",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Well known. Served to browsers that identify as a TV.",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.8678",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.8679",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.8680",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Max (HBO)",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.8695",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.8696",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "webos.play.max.com",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", ",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "vizio.play.max.com",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", ",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "ps4.play.max.com",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", ",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "sky-glass.play.max.com",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.8802",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.8803",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Same pattern as Tubi. Paid, copy-protected video: needs testing in GeckoView.",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.8886",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.8887",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.8888",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Pluto TV",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.8902",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.8903",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "app-lgwebos.pluto.tv",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.8931",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.8932",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "LG version. Free, like Tubi.",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.8966",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.8967",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.8968",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Xumo",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.8978",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.8979",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "xfinity-kabletown-app.xumo.com",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9017",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9018",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Possibly the Xfinity TV app. The other Xumo TV addresses look like data feeds, not apps.",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.9112",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.9113",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9114",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Sling",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9125",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9126",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "qadevice.sling.com",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9152",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9153",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Probably an internal test address. Unlikely to be usable.",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.9216",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.9217",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9218",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Netflix, Prime Video",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9244",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9245",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "none",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9255",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9256",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Their TV apps are native, not web. Path B or nothing.",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.9315",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.9316",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9317",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Peacock, Paramount+, Disney+, Hulu, Plex, Roku Channel, Crunchyroll, Twitch",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9398",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9399",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "none in the sample",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9423",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9424",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Not ruled out: the lists are partial.",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.9467",
+          "type": "heading",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "9c. Test results on the Shield in Brave (2026-11-27)",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.9468",
+          "type": "paragraph",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Tested in Brave 1.100 on the Shield, driven over ADB with simulated remote presses.",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.9469",
+          "type": "table",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "content": [
+            {
+              "id": "2889862433.9614",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.9615",
+                  "type": "tableHeader",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9616",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Address",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9629",
+                  "type": "tableHeader",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9630",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Interface",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9645",
+                  "type": "tableHeader",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9646",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Remote",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9658",
+                  "type": "tableHeader",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9659",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Playback",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9673",
+                  "type": "tableHeader",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9674",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Verdict",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.9687",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.9688",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9689",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "ott-androidtv.tubitv.com",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9721",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9722",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Full Tubi TV interface",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9750",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9751",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Works: rows, tiles, details page",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9789",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9790",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Black screen.",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " It hands playback to the official app's native player, which Brave doesn't have.",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9894",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9895",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Not usable alone",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.9917",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.9918",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9919",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "ott-firetv-hyb.tubitv.com",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9952",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9953",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Full Tubi TV interface",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.9981",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.9982",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Works, including skip-ahead in the player and Back to the details page",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.10058",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10059",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Plays",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " in the page (standard web video). Full 1 h 58 min film.",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.10130",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10131",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Use this one for Tubi",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.10160",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.10161",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10162",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "app-lgwebos.pluto.tv",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.10190",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10191",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "\"Time to update\" screen only",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.10225",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10226",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "n/a",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.10235",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10236",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "n/a",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.10245",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10246",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Retired. Need Pluto's current TV address.",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.10293",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.10294",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10295",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "webos.play.max.com",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.10321",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10322",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Black. The app draws on a canvas and never gets past its consent screen.",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.10400",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10401",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "n/a",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.10410",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10411",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "n/a",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.10420",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10421",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Probably needs LG system stand-ins. Later.",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.10469",
+              "type": "tableRow",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.10470",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10471",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "youtube.com/tv",
+                          "marks": [
+                            {
+                              "type": "code"
+                            },
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " with a TV user-agent",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.10516",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10517",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Full YouTube TV interface (sign-in screen)",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.10565",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10566",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Works: focus moves, select opens items",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.10610",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10611",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Not tested (needs sign-in)",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2889862433.10643",
+                  "type": "tableCell",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null,
+                    "colspan": 1,
+                    "colwidth": null,
+                    "rowspan": 1
+                  },
+                  "content": [
+                    {
+                      "id": "2889862433.10644",
+                      "type": "paragraph",
+                      "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                      "attrs": {
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Good candidate",
+                          "marks": [
+                            {
+                              "type": "agentEdit",
+                              "attrs": {
+                                "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.9470",
+          "type": "paragraph",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Tubi ads:",
+              "marks": [
+                {
+                  "type": "bold"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " the page loaded requests from Amazon's and Google's ad servers, so Brave's default blocking doesn't stop them. The video's length equals the film's runtime, so the ads are ",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "not",
+              "marks": [
+                {
+                  "type": "bold"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " spliced into the stream: they come as separate requests and are blockable with the right rules.",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.9471",
+          "type": "paragraph",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Note:",
+              "marks": [
+                {
+                  "type": "bold"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " Brave on the Shield already has a flags file with ",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "--enable-spatial-navigation",
+              "marks": [
+                {
+                  "type": "code"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ". Tubi and YouTube handle the remote themselves, and no conflict was seen.",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.11128",
+          "type": "heading",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "9d. The app, version 0.1 (2026-11-27)",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.11129",
+          "type": "paragraph",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Built and installed on the Shield. Code is in this repo (",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "app/",
+              "marks": [
+                {
+                  "type": "code"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ").",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.11130",
+          "type": "bulletList",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "content": [
+            {
+              "id": "2889862433.11246",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.11247",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Tubi tile",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " on the home screen. It opens ",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "ott-firetv-hyb.tubitv.com",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " full-screen in GeckoView, with no address bar.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.11372",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.11373",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Watch as Guest is chosen automatically",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " on Tubi's welcome screen. Sign in afterwards from Tubi's menu (Sign In, then tubi.tv/activate on your phone).",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.11529",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.11530",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Ads blocked.",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Tubi's ad server (",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "rainmaker*.production-public.tubi.io",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "), its ad videos (",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "ark.tubi.video",
+                      "marks": [
+                        {
+                          "type": "code"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "), and Amazon/Google ad servers. Tested: Play starts the movie at once, with no ad.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.11732",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.11733",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Remote:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " D-pad and select are handled by Tubi itself. Back is translated to Tubi's Back key (Escape). Play/pause, fast-forward and rewind are re-sent with the key codes Tubi's Fire TV build expects. All tested.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.11950",
+              "type": "listItem",
+              "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+              "content": [
+                {
+                  "id": "2889862433.11951",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Leaving the app:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " press Home, or hold Back.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.11131",
+          "type": "paragraph",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Not yet verified:",
+              "marks": [
+                {
+                  "type": "bold"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " mid-movie ad breaks (they use the same blocked ad server, so they should be skipped); whether sign-in stays after the app restarts.",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.11132",
+          "type": "paragraph",
+          "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+          "attrs": {
+            "align": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Built-in extension:",
+              "marks": [
+                {
+                  "type": "bold"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " ",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "app/src/main/assets/extensions/tv/",
+              "marks": [
+                {
+                  "type": "code"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ", with the blocklist in ",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "blocklist.js",
+              "marks": [
+                {
+                  "type": "code"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " and Tubi fixes in ",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "tubi.js",
+              "marks": [
+                {
+                  "type": "code"
+                },
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": ".",
+              "marks": [
+                {
+                  "type": "agentEdit",
+                  "attrs": {
+                    "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.33",
+          "type": "heading",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "9. Steps"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.34",
+          "type": "orderedList",
+          "attrs": {
+            "type": null,
+            "start": 1
+          },
+          "content": [
+            {
+              "id": "2889862433.5588",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.5589",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Install SmartTube on the Shield.",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "strike"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Dropped: SmartTube's interface is poor.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.5646",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.5647",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Research each service:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " does it have a hosted TV app (A1) or a packaged one (A2), and are its ads blockable or spliced into the stream? Result: one row per service with its path and difficulty. Start with Tubi."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.5860",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.5861",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Build the base app:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " an Android TV app with GeckoView, uBlock Origin, our extension and one tile. Back and media-key handling go in here."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.6001",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.6002",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Add Tubi",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " using whichever path step 2 found."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.6049",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.6050",
+                  "type": "paragraph",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Add the remaining services",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " one at a time."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2889862433.35",
+          "type": "heading",
+          "attrs": {
+            "align": null,
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "10. What I need from you"
+            }
+          ]
+        },
+        {
+          "id": "2889862433.36",
+          "type": "orderedList",
+          "attrs": {
+            "type": null,
+            "start": 1
+          },
+          "content": [
+            {
+              "id": "2889862433.6122",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.6123",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "The full list of services you want,",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " besides Tubi and YouTube."
+                    },
+                    {
+                      "type": "text",
+                      "text": " (Later. Tubi comes first.)",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2889862433.6188",
+              "type": "listItem",
+              "content": [
+                {
+                  "id": "2889862433.6189",
+                  "type": "paragraph",
+                  "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423",
+                  "attrs": {
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Whether you have access to an LG or Samsung smart TV.",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        },
+                        {
+                          "type": "strike"
+                        },
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Answered: no, only the Shield. Path A2 is mostly out; path A1 needs no TV.",
+                      "marks": [
+                        {
+                          "type": "agentEdit",
+                          "attrs": {
+                            "by": "claude:ef0e2c96-251c-4086-bcfc-e5f02e43f423"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "comments": [],
+  "drawings": []
+}
