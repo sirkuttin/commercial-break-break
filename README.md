@@ -22,6 +22,7 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 ### On a TV
 
 - **One app, one tile.** It opens a service picker. Hold **OK** (or **A** on a controller) on a service to add its own tile to the home screen.
+- **Only the services you use.** On first launch the picker asks which services you use, shows only those, and can add a home-screen tile for each in one go (Projectivy adds them straight away; launchers that don't take shortcuts say so). Change the choice any time with **Choose services** below the picker (or **Y** on a controller). Updating from an earlier version keeps every service and doesn't ask.
 - **Each service keeps its own window**, so you can switch from YouTube to Pluto and back without losing your place.
 - **Remote:** D-pad, select, Back and media keys behave as in the official apps. Hold **Back** to return to the picker.
 - **Game controllers** (e.g. the Shield controller):
@@ -32,8 +33,10 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
   | A | Select |
   | B | Back (hold: back to the picker) |
   | X, Start | Play / pause |
-  | Y | Menu |
+  | Y | Menu (YouTube: search; in the picker: choose services) |
   | L1 / R1 | Rewind / fast-forward |
+
+  While a controller is in use, a bar along the bottom of the screen shows its buttons and what they do in the current service (or the picker). It fades 4 seconds after the last controller input, disappears as soon as the remote is used, and keeps out of the first seconds of a video unless a button is pressed.
 
 ### On a phone or tablet
 
@@ -71,7 +74,7 @@ Tested on an NVIDIA Shield TV (2017, Android 11), an onn 4K Pro (Google TV, Andr
 - **[`ServiceActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/ServiceActivity.kt)** shows a service full-screen in a WebView, translates the remote's Back button and other keys into what that TV app expects, and grants only Widevine (DRM) to pages.
 - **[`Requests.kt`](app/src/main/java/com/commercialbreakbreak/app/Requests.kt)** blocks ad requests (e.g. Tubi's ad server, which makes Tubi skip the break). **[`PlutoAds.kt`](app/src/main/java/com/commercialbreakbreak/app/PlutoAds.kt)** rewrites Pluto's on-demand video playlists to keep only the programme itself.
 - **[`assets/page/`](app/src/main/assets/page)** holds scripts added to each service's pages: Tubi's guest skip, YouTube ad-data removal, SponsorBlock and video quality support (answered from [`VideoDecoders.kt`](app/src/main/java/com/commercialbreakbreak/app/VideoDecoders.kt)), Paramount+'s Widevine setup and ad removal, and layout fixes.
-- **[`Gamepad.kt`](app/src/main/java/com/commercialbreakbreak/app/Gamepad.kt)** turns controller buttons and sticks into remote keys. **[`PickerActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/PickerActivity.kt)** is the service picker.
+- **[`Gamepad.kt`](app/src/main/java/com/commercialbreakbreak/app/Gamepad.kt)** turns controller buttons and sticks into remote keys, and **[`ButtonHints.kt`](app/src/main/java/com/commercialbreakbreak/app/ButtonHints.kt)** draws the controller's button bar (`assets/page/playback.js` tells it when a video starts). **[`PickerActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/PickerActivity.kt)** is the service picker and its "Which services do you use?" checklist.
 
 ### Adding a service
 

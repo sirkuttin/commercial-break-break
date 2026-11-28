@@ -21,6 +21,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -41,6 +42,10 @@ abstract class ServiceActivity : Activity() {
     private var tv = true
     private lateinit var phone: PhoneScreen
     private var phoneRequests: Requests? = null
+    /** TVs only: which controller button does what, shown while a controller is in use. */
+    private var hints: ButtonHints? = null
+    /** True while a key made from controller input is handled, so the hints don't take it for the remote. */
+    private var replaying = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,7 +69,7 @@ abstract class ServiceActivity : Activity() {
             return
         }
         service = if (tv) base else base.forPhone()
-        gamepad = Gamepad(service.menuKey) { dispatchKeyEvent(it) }
+        gamepad = Gamepad(service.menuKey) { replay(it) }
 
         // Debug builds can be inspected over adb (chrome://inspect).
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
@@ -145,7 +150,17 @@ abstract class ServiceActivity : Activity() {
         }
         addPageAssets()
 
-        setContentView(if (tv) view else phone.root)
+        if (tv) {
+            val hints = ButtonHints(this).apply { setHints(controllerHints()) }
+            this.hints = hints
+            watchPlayback()
+            setContentView(FrameLayout(this).apply {
+                addView(view)
+                addView(hints, ButtonHints.overlayParams(context))
+            })
+        } else {
+            setContentView(phone.root)
+        }
         view.requestFocus()
 
         // A launch can name a page within the service (e.g. a YouTube video); anything else opens its home.
@@ -173,6 +188,11 @@ abstract class ServiceActivity : Activity() {
         } + listOfNotNull(service.layoutWidth?.let { width ->
             val source = assets.open("page/layout-width.js").use { it.readBytes().decodeToString() }
             "(() => {\nconst layoutWidth = $width;\n$source\n})();"
+        }, if (tv) {
+            // Every TV service: tells the controller hints when a video starts (see watchPlayback).
+            "(() => {\n${assets.open("page/playback.js").use { it.readBytes().decodeToString() }}\n})();"
+        } else {
+            null
         })
         if (scripts.isEmpty()) return
         val origins = setOf(service.origin) + if (service.onPhone) service.phone!!.otherOrigins else emptyList()
@@ -183,8 +203,42 @@ abstract class ServiceActivity : Activity() {
         }
     }
 
+    /** What a game controller's buttons do in this service (see [Gamepad]), for [ButtonHints]. */
+    private fun controllerHints() = listOfNotNull(
+        ButtonHints.Hint(listOf("A"), "Select"),
+        ButtonHints.Hint(listOf("B"), "Back"),
+        ButtonHints.Hint(listOf("X"), "Play/Pause"),
+        // YouTube's menu key opens search; the others' is a Back step towards their side menu.
+        service.menuKey?.let { ButtonHints.Hint(listOf("Y"), if (it == KeyEvent.KEYCODE_SEARCH) "Search" else "Menu") },
+        ButtonHints.Hint(listOf("L1", "R1"), "Rewind / Forward"),
+    )
+
+    /**
+     * Lets the hints keep out of a video's first seconds: playback.js reports each start or resume
+     * of a video here. (The app's audio can't tell: WebView keeps its audio stream running through
+     * pauses.) Only the service's own pages get the reporting object.
+     */
+    private fun watchPlayback() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        WebViewCompat.addWebMessageListener(view, "cb2Playback", setOf(service.origin)) { _, _, _, _, _ ->
+            hints?.playbackStarted()
+        }
+    }
+
+    /** Sends a key made from controller input through the usual handling, as the remote's. */
+    private fun replay(event: KeyEvent) {
+        replaying = true
+        try {
+            dispatchKeyEvent(event)
+        } finally {
+            replaying = false
+        }
+    }
+
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        return (::view.isInitialized && gamepad.onMotion(event)) || super.dispatchGenericMotionEvent(event)
+        if (!::view.isInitialized) return super.dispatchGenericMotionEvent(event)
+        hints?.onMotion(event)
+        return gamepad.onMotion(event) || super.dispatchGenericMotionEvent(event)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -198,11 +252,12 @@ abstract class ServiceActivity : Activity() {
         }
         // Phones and tablets are touch only: other keys (a keyboard's) are left to Android and the page.
         if (!tv || !::view.isInitialized) return super.dispatchKeyEvent(event)
+        if (!replaying) hints?.onKey(event)
         // A game controller's buttons act as the remote's keys, then go through the same handling.
         // Always consumed: if the page ignored the key, Android would otherwise send the button's
         // fallback key (Start falls back to select, for instance).
         gamepad.translate(event)?.let {
-            dispatchKeyEvent(it)
+            replay(it)
             return true
         }
         service.keyMap[event.keyCode]?.let {
