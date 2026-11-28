@@ -23,7 +23,7 @@
         <activity-alias
             android:name=".Tubi"
             android:targetActivity=".ServiceActivity"
-            android:label="Tubi"
+            android:label="Tubi CB²"
             android:banner="@drawable/banner_tubi"
             android:icon="@drawable/banner_tubi"
             android:taskAffinity="com.commercialbreaksquared.app.tubi"
