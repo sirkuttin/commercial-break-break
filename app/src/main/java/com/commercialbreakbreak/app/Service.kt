@@ -90,6 +90,7 @@ data class Service(
                 userAgent = "Mozilla/5.0 (Linux; Android 9; AFTKA) AppleWebKit/537.36 (KHTML, like Gecko) " +
                     "Chrome/108.0.5359.160 Safari/537.36",
                 backKey = KeyEvent.KEYCODE_ESCAPE,
+                // No menu key; one Back step from a row opens the side menu (search, Live TV, ...).
                 menuKey = KeyEvent.KEYCODE_ESCAPE,
                 keyMap = mapOf(
                     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to KeyEvent.KEYCODE_D,
@@ -99,6 +100,9 @@ data class Service(
                 // Its style sheet is sized for a 1280x720 window (the root font size is fixed from
                 // 700 to 1599 px wide); at 960x540 every screen ran a quarter past the bottom.
                 layoutWidth = 1280,
+                // Makes playback use Widevine (the TV builds only set up PlayReady) and removes the
+                // ads from on-demand titles.
+                pageAssets = listOf("paramount.js"),
             ),
         ).associateBy { it.id }
 

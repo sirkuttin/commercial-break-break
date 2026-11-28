@@ -13,6 +13,7 @@ Commercial Break² runs each streaming service's own smart-TV interface (the web
 | **Tubi** | Tubi's TV interface. Ad breaks are skipped, and the welcome screen goes straight to "Watch as Guest" (sign in any time from Tubi's menu via tubi.tv/activate). |
 | **YouTube** | YouTube's real TV interface (not a re-skin). Ad data and the home page's "Sponsored" banner and tiles are removed, and sponsor segments are skipped with [SponsorBlock](https://sponsor.ajay.app). |
 | **Pluto TV** | Pluto's TV interface. Ad breaks are removed from movies and episodes. Ads on live channels are part of the broadcast and stay. |
+| **Paramount+** | Paramount+'s TV interface (sign in with a code at paramountplus.com). On ad-supported plans, ad breaks are removed from movies and episodes; ads on live channels stay. |
 
 ![Tubi's TV interface in Commercial Break²](docs/screenshots/tubi.png)
 
@@ -54,7 +55,7 @@ Tested on an NVIDIA Shield TV (2017, Android 11) and an onn 4K Pro (Google TV, A
 - **[`Service.kt`](app/src/main/java/com/commercialbreakbreak/app/Service.kt)** lists the services: the address of each one's TV web app, the user agent it needs, which key it treats as Back, and per-service key and script settings.
 - **[`ServiceActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/ServiceActivity.kt)** shows a service full-screen in a WebView, translates the remote's Back button and other keys into what that TV app expects, and grants only Widevine (DRM) to pages.
 - **[`Requests.kt`](app/src/main/java/com/commercialbreakbreak/app/Requests.kt)** blocks ad requests (e.g. Tubi's ad server, which makes Tubi skip the break). **[`PlutoAds.kt`](app/src/main/java/com/commercialbreakbreak/app/PlutoAds.kt)** rewrites Pluto's on-demand video playlists to keep only the programme itself.
-- **[`assets/page/`](app/src/main/assets/page)** holds scripts added to each service's pages: Tubi's guest skip, YouTube ad-data removal and SponsorBlock, and layout fixes.
+- **[`assets/page/`](app/src/main/assets/page)** holds scripts added to each service's pages: Tubi's guest skip, YouTube ad-data removal and SponsorBlock, Paramount+'s Widevine setup and ad removal, and layout fixes.
 - **[`Gamepad.kt`](app/src/main/java/com/commercialbreakbreak/app/Gamepad.kt)** turns controller buttons and sticks into remote keys. **[`PickerActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/PickerActivity.kt)** is the service picker.
 
 ### Adding a service
@@ -73,6 +74,7 @@ The APK is written to `app/build/outputs/apk/release/`.
 
 ## Limitations
 
+- Paramount+ plays in Widevine's software-secure mode in WebView (1080p on the Shield; no 4K or HDR).
 - YouTube's ad removal hasn't yet been seen against a real ad: YouTube served the test devices no ads at all during testing.
 - Some launchers (e.g. Projectivy) cache an app's tile picture from an earlier install.
 - Release APKs are currently signed with a development key; a future release may need an uninstall first.
