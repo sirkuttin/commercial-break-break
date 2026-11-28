@@ -43,7 +43,7 @@ Commercial Break² is sideload-only (Google Play doesn't allow ad-blocking apps)
 2. Install it with ADB:
 
    ```
-   adb install commercial-break-break-v0.1.0.apk
+   adb install -r commercial-break-break-<version>.apk
    ```
 
    or copy it to the TV and open it with a file manager (allow installing from unknown sources).
