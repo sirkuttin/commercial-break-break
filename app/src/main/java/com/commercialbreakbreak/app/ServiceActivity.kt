@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
@@ -117,6 +118,9 @@ abstract class ServiceActivity : Activity() {
      * run, so they can hook what they need to (YouTube's ad filters patch JSON.parse).
      */
     private fun addPageAssets() {
+        @Suppress("DEPRECATION") // Activity.getDisplay is API 30
+        val screen = if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay
+        val decoders = if (service.videoDecoders) "const videoDecoders = ${VideoDecoders.json(screen)};\n" else ""
         val scripts = service.pageAssets.map { name ->
             val source = assets.open("page/$name").use { it.readBytes().decodeToString() }
             if (name.endsWith(".css")) {
@@ -125,7 +129,7 @@ abstract class ServiceActivity : Activity() {
                     "document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; })();"
             } else {
                 // Each script in its own scope, so they can't clash with each other or the page.
-                "(() => {\n$source\n})();"
+                "(() => {\n$decoders$source\n})();"
             }
         } + listOfNotNull(service.layoutWidth?.let { width ->
             val source = assets.open("page/layout-width.js").use { it.readBytes().decodeToString() }
