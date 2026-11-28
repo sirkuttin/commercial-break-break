@@ -33,6 +33,8 @@ class PickerActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The picker is the TV's way in: TVs show only it, not the phone icons.
+        if (Device.isTv(this)) Device.hidePhoneIcons(this)
         // A controller's A/B and stick act as the remote's select/Back and D-pad here too, the same
         // way as in the services (the virtual controller adb uses has no fallback keys of its own).
         gamepad = Gamepad(null) { dispatchKeyEvent(it) }

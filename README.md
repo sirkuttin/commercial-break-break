@@ -1,23 +1,25 @@
 # Commercial Break²
 
-**Streaming apps for Android TV / Google TV that work properly with the remote, and skip the ads.**
+**Streaming apps for Android TV / Google TV that work properly with the remote, and skip the ads. The same app also runs on Android phones and tablets.**
 
-Commercial Break² runs each streaming service's own smart-TV interface (the web app it ships to LG, Samsung and Fire TV) full-screen on Android TV. Those interfaces are built for a D-pad, so navigation feels like the official app. The app then removes their ads where it can.
+On a TV, Commercial Break² runs each streaming service's own smart-TV interface (the web app it ships to LG, Samsung and Fire TV) full-screen. Those interfaces are built for a D-pad, so navigation feels like the official app. On a phone or tablet it shows each service's website instead, driven by touch. Either way it then removes the ads where it can.
 
 ![The Commercial Break² service picker](docs/screenshots/picker.png)
 
 ## Services
 
-| Service | What you get |
-|---|---|
-| **Tubi** | Tubi's TV interface. Ad breaks are skipped, and the welcome screen goes straight to "Watch as Guest" (sign in any time from Tubi's menu via tubi.tv/activate). |
-| **YouTube** | YouTube's real TV interface (not a re-skin). Ad data and the home page's "Sponsored" banner and tiles are removed, and sponsor segments are skipped with [SponsorBlock](https://sponsor.ajay.app). |
-| **Pluto TV** | Pluto's TV interface. Ad breaks are removed from movies and episodes. Ads on live channels are part of the broadcast and stay. |
-| **Paramount+** | Paramount+'s TV interface (sign in with a code at paramountplus.com). On ad-supported plans, ad breaks are removed from movies and episodes; ads on live channels stay. |
+| Service | On a TV | On a phone or tablet |
+|---|---|---|
+| **Tubi** | Tubi's TV interface. Ad breaks are skipped, and the welcome screen goes straight to "Watch as Guest" (sign in any time from Tubi's menu via tubi.tv/activate). | tubitv.com (desktop version, its margins narrowed to fit a phone: the mobile site only offers "Play in the App"). Tubi's ad server is blocked as on TV, so movies start without a pre-roll and play on with no breaks. |
+| **YouTube** | YouTube's real TV interface (not a re-skin), offering the qualities the device's hardware decoders handle (up to 2160p60 on the Shield). Ad data and the home page's "Sponsored" banner and tiles are removed, and sponsor segments are skipped with [SponsorBlock](https://sponsor.ajay.app). | m.youtube.com. Video ads and the feed's "Sponsored" items are removed from YouTube's data; SponsorBlock skips sponsor segments. |
+| **Pluto TV** | Pluto's TV interface. Ad breaks are removed from movies and episodes. Ads on live channels are part of the broadcast and stay. | pluto.tv (desktop version: the mobile site covers the page with "Download App"). Ad breaks are removed from movies and episodes, as on TV, and the ad picture shown over a paused movie is blocked. Live channels keep their ads. |
+| **Paramount+** | Paramount+'s TV interface (sign in with a code at paramountplus.com). On ad-supported plans, ad breaks are removed from movies and episodes; ads on live channels stay. | paramountplus.com (desktop version: the mobile site sends phones to Google Play). **Live channels only:** sign-in, browsing and live TV work (1080p). Movies and episodes don't play ("error code: 3304"): Paramount+'s license server refuses its website's licenses to Android's Widevine, which can't prove a verified platform. Live channels keep their ads. |
 
 ![Tubi's TV interface in Commercial Break²](docs/screenshots/tubi.png)
 
 ## Features
+
+### On a TV
 
 - **One app, one tile.** It opens a service picker. Hold **OK** (or **A** on a controller) on a service to add its own tile to the home screen.
 - **Each service keeps its own window**, so you can switch from YouTube to Pluto and back without losing your place.
@@ -33,7 +35,19 @@ Commercial Break² runs each streaming service's own smart-TV interface (the web
   | Y | Menu |
   | L1 / R1 | Rewind / fast-forward |
 
-- **Tiny:** about 1 MB. It uses the Android System WebView already on the device, and one APK runs on both 64-bit and 32-bit ARM boxes.
+### On a phone or tablet
+
+The app notices it isn't on a TV (no TV mode, no TV "leanback" feature) and shows each service's website, since the TV interfaces only respond to a remote.
+
+- **One launcher icon per service** (Tubi CB², YouTube CB², Pluto TV CB², Paramount+ CB²); there is no picker. TVs hide these icons and keep their one tile.
+- Full-screen, with no browser bars. The Back gesture goes back through the site, then closes the service. A video's full-screen button fills the screen in landscape.
+- Sign-ins are kept per service.
+- Links to app stores and to other apps are ignored, so a service never hands you over to its official app or to Google Play.
+
+### Everywhere
+
+- **Tiny:** about 1 MB. It uses the Android System WebView already on the device, and one APK runs on both 64-bit and 32-bit ARM devices, TVs and phones alike.
+
 
 ## Install
 
@@ -46,13 +60,14 @@ Commercial Break² is sideload-only (Google Play doesn't allow ad-blocking apps)
    adb install -r commercial-break-break-<version>.apk
    ```
 
-   or copy it to the TV and open it with a file manager (allow installing from unknown sources).
+   or copy it to the TV or phone and open it with a file manager (allow installing from unknown sources).
 
-Tested on an NVIDIA Shield TV (2017, Android 11) and an onn 4K Pro (Google TV, Android 14).
+Tested on an NVIDIA Shield TV (2017, Android 11), an onn 4K Pro (Google TV, Android 14) and a vivo phone (Android 17).
 
 ## How it works
 
-- **[`Service.kt`](app/src/main/java/com/commercialbreakbreak/app/Service.kt)** lists the services: the address of each one's TV web app, the user agent it needs, which key it treats as Back, and per-service key and script settings.
+- **[`Service.kt`](app/src/main/java/com/commercialbreakbreak/app/Service.kt)** lists the services: the address of each one's TV web app, the user agent it needs, which key it treats as Back, and per-service key and script settings, plus each one's website for phones.
+- **[`Device.kt`](app/src/main/java/com/commercialbreakbreak/app/Device.kt)** tells a TV from a phone or tablet (the system's TV mode or the TV "leanback" feature). **[`PhoneScreen.kt`](app/src/main/java/com/commercialbreakbreak/app/PhoneScreen.kt)** is the phone side of a service: the site's user agent, the system bars, Back, and full-screen video. Phone icons are drawn with `tools/icon.ps1`.
 - **[`ServiceActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/ServiceActivity.kt)** shows a service full-screen in a WebView, translates the remote's Back button and other keys into what that TV app expects, and grants only Widevine (DRM) to pages.
 - **[`Requests.kt`](app/src/main/java/com/commercialbreakbreak/app/Requests.kt)** blocks ad requests (e.g. Tubi's ad server, which makes Tubi skip the break). **[`PlutoAds.kt`](app/src/main/java/com/commercialbreakbreak/app/PlutoAds.kt)** rewrites Pluto's on-demand video playlists to keep only the programme itself.
 - **[`assets/page/`](app/src/main/assets/page)** holds scripts added to each service's pages: Tubi's guest skip, YouTube ad-data removal, SponsorBlock and video quality support (answered from [`VideoDecoders.kt`](app/src/main/java/com/commercialbreakbreak/app/VideoDecoders.kt)), Paramount+'s Widevine setup and ad removal, and layout fixes.
@@ -77,6 +92,7 @@ The APK is written to `app/build/outputs/apk/release/`.
 - Paramount+ plays in Widevine's software-secure mode in WebView (1080p on the Shield; no 4K or HDR).
 - YouTube offers the qualities the box's hardware decoders handle (up to 2160p60 on the Shield). WebView draws video itself, and on a weak GPU it can't show every stream the decoder can: on the onn 4K Pro 2160p60 dropped half its frames. When a video drops more than 5% of its frames, qualities that fast are no longer offered from the next video on (for 30 days); the onn settles at 1080p60 and 2160p up to 24 fps.
 - HDR is only offered on an HDR display; it hasn't been tested yet.
+- On phones the websites' players are made to accept WebView's software Widevine (DRM) level, which they don't ask for by themselves, so streams top out at what that level is licensed for. YouTube's website picks its own qualities there (the TV-side decoder answers above are TV only).
 - YouTube's ad removal hasn't yet been seen against a real ad: YouTube served the test devices no ads at all during testing.
 - Some launchers (e.g. Projectivy) cache an app's tile picture from an earlier install.
 - Release APKs are currently signed with a development key; a future release may need an uninstall first.

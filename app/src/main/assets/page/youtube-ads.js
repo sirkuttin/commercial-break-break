@@ -18,7 +18,13 @@ function isAd(item) {
   return Boolean(
     item.adSlotRenderer ||
       item.tvMastheadRenderer || // older home pages sent the banner without an ad-slot wrapper
-      item.command?.reelWatchEndpoint?.adClientParams?.isAd // an ad between Shorts
+      item.command?.reelWatchEndpoint?.adClientParams?.isAd || // an ad between Shorts
+      // The mobile site (phones and tablets): feed items wrapping an ad slot, and older ad renderers.
+      item.richItemRenderer?.content?.adSlotRenderer ||
+      item.promotedSparklesWebRenderer ||
+      item.compactPromotedVideoRenderer ||
+      item.promotedVideoRenderer ||
+      item.searchPyvRenderer
   );
 }
 
@@ -68,3 +74,18 @@ const json = Response.prototype.json;
 Response.prototype.json = async function (...args) {
   return filter(await json.apply(this, args));
 };
+
+// The mobile site's watch pages carry the first video's player response in the HTML, as a script
+// that assigns an object (var ytInitialPlayerResponse = {...}), so JSON.parse never sees it. A setter
+// on the global filters it as it is assigned. (The TV interface doesn't use these globals.)
+for (const name of ["ytInitialPlayerResponse", "ytInitialData", "ytInitialReelWatchSequenceResponse"]) {
+  let value;
+  Object.defineProperty(window, name, {
+    configurable: true,
+    enumerable: true,
+    get: () => value,
+    set: (next) => {
+      value = filter(next);
+    },
+  });
+}

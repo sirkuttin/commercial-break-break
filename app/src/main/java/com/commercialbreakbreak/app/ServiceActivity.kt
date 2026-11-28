@@ -2,6 +2,7 @@ package com.commercialbreakbreak.app
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -10,6 +11,7 @@ import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
@@ -19,6 +21,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONObject
@@ -34,14 +37,33 @@ abstract class ServiceActivity : Activity() {
     private lateinit var service: Service
     private lateinit var view: WebView
     private lateinit var gamepad: Gamepad
+    /** False on phones and tablets, which get the service's mobile website, driven by touch. */
+    private var tv = true
+    private lateinit var phone: PhoneScreen
+    private var phoneRequests: Requests? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        tv = Device.isTv(this)
+        if (tv) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            Device.hidePhoneIcons(this)
+        }
 
         // Each service's activity (see Tiles.kt) names its service in the manifest's meta-data.
-        val info = packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA)
-        service = Service.byId(info.metaData?.getString("service"))
+        // The activity class is the fallback, should the meta-data be missing.
+        val info = runCatching { packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA) }.getOrNull()
+        val id = info?.metaData?.getString("service") ?: tiles.firstOrNull { it.activity == javaClass }?.id
+        val base = Service.byId(id)
+        if (base == null) {
+            // Not worth a crash (an old launcher shortcut, say): say so and close.
+            Log.w(TAG, "no service for $componentName")
+            Toast.makeText(this, "Commercial Break²: unknown service, please reinstall", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+        service = if (tv) base else base.forPhone()
         gamepad = Gamepad(service.menuKey) { dispatchKeyEvent(it) }
 
         // Debug builds can be inspected over adb (chrome://inspect).
@@ -64,10 +86,18 @@ abstract class ServiceActivity : Activity() {
         }
         // Sign-ins can go through the service's other domains.
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
+        if (!tv) phone = PhoneScreen(this, view, service.phone?.desktopSite == true)
 
         val requests = Requests(service, view.settings.userAgentString)
+        if (!tv) {
+            Requests.watchServiceWorkers(requests)
+            phoneRequests = requests
+        }
         view.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = requests.intercept(request)
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
+                !tv && phone.overrideLoading(request)
 
             // A TV app's own "exit" (Pluto's "exit Pluto TV?" dialog) closes the window, which WebView
             // turns into a blank page: return to the picker instead.
@@ -98,6 +128,15 @@ abstract class ServiceActivity : Activity() {
             // WebView draws a grey play button over videos without a poster; show nothing instead.
             override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
 
+            // The mobile sites' video full-screen button (the TV apps are full-screen already).
+            override fun onShowCustomView(custom: View, callback: CustomViewCallback) {
+                if (tv) super.onShowCustomView(custom, callback) else phone.showVideo(custom, callback)
+            }
+
+            override fun onHideCustomView() {
+                if (tv) super.onHideCustomView() else phone.hideVideo()
+            }
+
             // Page console messages go to logcat for diagnosis.
             override fun onConsoleMessage(message: ConsoleMessage): Boolean {
                 Log.i(CONSOLE_TAG, message.message())
@@ -106,7 +145,7 @@ abstract class ServiceActivity : Activity() {
         }
         addPageAssets()
 
-        setContentView(view)
+        setContentView(if (tv) view else phone.root)
         view.requestFocus()
 
         // A launch can name a page within the service (e.g. a YouTube video); anything else opens its home.
@@ -136,18 +175,29 @@ abstract class ServiceActivity : Activity() {
             "(() => {\nconst layoutWidth = $width;\n$source\n})();"
         })
         if (scripts.isEmpty()) return
+        val origins = setOf(service.origin) + if (service.onPhone) service.phone!!.otherOrigins else emptyList()
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(view, scripts.joinToString("\n"), setOf(service.origin))
+            WebViewCompat.addDocumentStartJavaScript(view, scripts.joinToString("\n"), origins)
         } else {
             Log.w(TAG, "this WebView can't add page scripts; ad filters and fixes are off")
         }
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        return gamepad.onMotion(event) || super.dispatchGenericMotionEvent(event)
+        return (::view.isInitialized && gamepad.onMotion(event)) || super.dispatchGenericMotionEvent(event)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // A phone's Back gesture or button (see PhoneScreen.back). Taken here, before the page or a
+        // full-screen video's view: left to Android, Back closed the service even with pages to go
+        // back to (on Android 17; the app doesn't opt in to predictive Back, which would turn off
+        // the Back key events TVs rely on).
+        if (!tv && ::phone.isInitialized && event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) phone.back()
+            return true
+        }
+        // Phones and tablets are touch only: other keys (a keyboard's) are left to Android and the page.
+        if (!tv || !::view.isInitialized) return super.dispatchKeyEvent(event)
         // A game controller's buttons act as the remote's keys, then go through the same handling.
         // Always consumed: if the page ignored the key, Android would otherwise send the button's
         // fallback key (Start falls back to select, for instance).
@@ -174,6 +224,7 @@ abstract class ServiceActivity : Activity() {
 
     /** Closes the service (stopping playback; Home leaves it running instead) and shows the picker. */
     private fun leave() {
+        if (!tv) return finish() // phones have no picker
         startActivity(Intent(this, PickerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
     }
@@ -185,7 +236,7 @@ abstract class ServiceActivity : Activity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus) gamepad.release()
+        if (!hasFocus && ::gamepad.isInitialized) gamepad.release()
     }
 
     override fun onPause() {
@@ -195,7 +246,8 @@ abstract class ServiceActivity : Activity() {
     }
 
     override fun onDestroy() {
-        view.destroy()
+        phoneRequests?.let { Requests.forget(it) }
+        if (::view.isInitialized) view.destroy() // not when onCreate found no service
         super.onDestroy()
     }
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phone icon backgrounds: the TV tiles' colours (tools/banner.ps1). -->
+    <color name="icon_tubi">#4A0AA8</color>
+    <color name="icon_youtube">#FF0033</color>
+    <color name="icon_pluto">#000000</color>
+    <color name="icon_paramount">#0064FF</color>
+</resources>
