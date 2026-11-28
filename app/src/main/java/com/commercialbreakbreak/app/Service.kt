@@ -158,6 +158,6 @@ data class Service(
             ),
         ).associateBy { it.id }
 
-        fun byId(id: String?): Service = all[id] ?: error("Unknown service: $id")
+        fun byId(id: String?): Service? = all[id]
     }
 }

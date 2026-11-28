@@ -20,6 +20,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONObject
@@ -50,8 +51,17 @@ abstract class ServiceActivity : Activity() {
         }
 
         // Each service's activity (see Tiles.kt) names its service in the manifest's meta-data.
-        val info = packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA)
-        val base = Service.byId(info.metaData?.getString("service"))
+        // The activity class is the fallback, should the meta-data be missing.
+        val info = runCatching { packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA) }.getOrNull()
+        val id = info?.metaData?.getString("service") ?: tiles.firstOrNull { it.activity == javaClass }?.id
+        val base = Service.byId(id)
+        if (base == null) {
+            // Not worth a crash (an old launcher shortcut, say): say so and close.
+            Log.w(TAG, "no service for $componentName")
+            Toast.makeText(this, "Commercial Break²: unknown service, please reinstall", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         service = if (tv) base else base.forPhone()
         gamepad = Gamepad(service.menuKey) { dispatchKeyEvent(it) }
 
@@ -170,12 +180,12 @@ abstract class ServiceActivity : Activity() {
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        return gamepad.onMotion(event) || super.dispatchGenericMotionEvent(event)
+        return (::view.isInitialized && gamepad.onMotion(event)) || super.dispatchGenericMotionEvent(event)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Phones and tablets are touch only: keys (a keyboard's, Back) are left to Android and the page.
-        if (!tv) return super.dispatchKeyEvent(event)
+        if (!tv || !::view.isInitialized) return super.dispatchKeyEvent(event)
         // A game controller's buttons act as the remote's keys, then go through the same handling.
         // Always consumed: if the page ignored the key, Android would otherwise send the button's
         // fallback key (Start falls back to select, for instance).
@@ -215,12 +225,12 @@ abstract class ServiceActivity : Activity() {
     // Phones before Android 13 (see PhoneScreen.back); a TV's Back key never gets here (dispatchKeyEvent).
     @Deprecated("Android 13+ uses the OnBackInvokedCallback that PhoneScreen registers")
     override fun onBackPressed() {
-        if (tv) super.onBackPressed() else phone.back()
+        if (tv || !::phone.isInitialized) super.onBackPressed() else phone.back()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus) gamepad.release()
+        if (!hasFocus && ::gamepad.isInitialized) gamepad.release()
     }
 
     override fun onPause() {
@@ -231,7 +241,7 @@ abstract class ServiceActivity : Activity() {
 
     override fun onDestroy() {
         phoneRequests?.let { Requests.forget(it) }
-        view.destroy()
+        if (::view.isInitialized) view.destroy() // not when onCreate found no service
         super.onDestroy()
     }
 
