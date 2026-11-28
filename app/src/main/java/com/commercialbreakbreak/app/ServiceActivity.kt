@@ -21,7 +21,7 @@ import org.mozilla.geckoview.WebExtension
  * this activity only translates the remote's Back button into the key the TV app expects, and a
  * game controller's buttons and sticks into the remote's keys (see [Gamepad]).
  */
-class ServiceActivity : Activity() {
+abstract class ServiceActivity : Activity() {
 
     private lateinit var service: Service
     private lateinit var view: GeckoView

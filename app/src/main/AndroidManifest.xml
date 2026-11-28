@@ -13,56 +13,57 @@
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
         android:usesCleartextTraffic="false">
 
-        <!-- One activity hosts every service; each home-screen tile is an alias naming its service. -->
+        <!-- One activity per service tile (see Tiles.kt), each in its own task so services don't
+             replace each other; singleTask so reopening a tile returns to that service as it was. -->
         <activity
-            android:name=".ServiceActivity"
-            android:exported="false"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
-            android:screenOrientation="landscape" />
-
-        <activity-alias
             android:name=".TubiCB2"
-            android:targetActivity=".ServiceActivity"
             android:label="Tubi CB²"
             android:banner="@drawable/tile_tubi"
             android:icon="@drawable/tile_tubi"
             android:taskAffinity="com.commercialbreakbreak.app.tubi"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:screenOrientation="landscape"
             android:exported="true">
             <meta-data android:name="service" android:value="tubi" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-        </activity-alias>
+        </activity>
 
-        <activity-alias
+        <activity
             android:name=".YouTubeCB2"
-            android:targetActivity=".ServiceActivity"
             android:label="YouTube CB²"
             android:banner="@drawable/tile_youtube"
             android:icon="@drawable/tile_youtube"
             android:taskAffinity="com.commercialbreakbreak.app.youtube"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:screenOrientation="landscape"
             android:exported="true">
             <meta-data android:name="service" android:value="youtube" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-        </activity-alias>
+        </activity>
 
-        <activity-alias
+        <activity
             android:name=".PlutoCB2"
-            android:targetActivity=".ServiceActivity"
             android:label="Pluto TV CB²"
             android:banner="@drawable/tile_pluto"
             android:icon="@drawable/tile_pluto"
             android:taskAffinity="com.commercialbreakbreak.app.pluto"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:screenOrientation="landscape"
             android:exported="true">
             <meta-data android:name="service" android:value="pluto" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-        </activity-alias>
+        </activity>
     </application>
 </manifest>
