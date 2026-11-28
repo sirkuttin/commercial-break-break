@@ -35,27 +35,6 @@ function chooseGuest() {
   return true;
 }
 
-// Diagnostics: report what the player is playing (ad videos come from ark.tubi.video).
-setInterval(() => {
-  for (const v of document.querySelectorAll("video")) {
-    if (!v.paused) console.log(`CB2 video t=${Math.round(v.currentTime)}/${Math.round(v.duration)} src=${v.currentSrc.slice(0, 60)}`);
-  }
-}, 10000);
-
-// GeckoView delivers the remote's media keys with keyCode 0, but Tubi's Fire TV build
-// recognizes them only by the keyCodes a Fire TV sends. Re-send them with those codes.
-const MEDIA_KEY_CODES = { MediaPlayPause: 179, MediaFastForward: 228, MediaRewind: 227 };
-
-for (const type of ["keydown", "keyup"]) {
-  window.addEventListener(type, (e) => {
-    const keyCode = MEDIA_KEY_CODES[e.key];
-    if (!keyCode || e.keyCode !== 0) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    e.target.dispatchEvent(new KeyboardEvent(type, { key: e.key, keyCode, which: keyCode, bubbles: true, cancelable: true }));
-  }, true);
-}
-
 // The welcome screen is drawn after the app starts, so watch for it for a short while.
 const observer = new MutationObserver(() => {
   if (chooseGuest()) observer.disconnect();

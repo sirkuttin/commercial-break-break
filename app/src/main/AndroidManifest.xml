@@ -34,5 +34,20 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <activity-alias
+            android:name=".YouTubeCB2"
+            android:targetActivity=".ServiceActivity"
+            android:label="YouTube CB²"
+            android:banner="@drawable/tile_youtube"
+            android:icon="@drawable/tile_youtube"
+            android:taskAffinity="com.commercialbreakbreak.app.youtube"
+            android:exported="true">
+            <meta-data android:name="service" android:value="youtube" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

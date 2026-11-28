@@ -18,6 +18,17 @@ data class Service(
             // to the official app's native player and shows a black screen without it.
             // Its key map treats Escape (DOM keyCode 27) as Back.
             Service(id = "tubi", url = "https://ott-firetv-hyb.tubitv.com/", backKey = KeyEvent.KEYCODE_ESCAPE),
+            // youtube.com/tv serves YouTube's TV interface only to browsers that identify as a TV
+            // (otherwise it redirects to the desktop site); this is a YouTube-on-TV (Cobalt) user agent.
+            // Tested alternatives fail: webOS, PS4 and Xbox agents get "Sign in to confirm you're not
+            // a bot" before every video, and a Chromecast agent gets the bare Cast player with no menus.
+            Service(
+                id = "youtube",
+                url = "https://www.youtube.com/tv",
+                userAgent = "Mozilla/5.0 (Linux; Android 11) Cobalt/25.lts.30.1034943-gold (unlike Gecko) " +
+                    "v8/8.8.278.17-jit gles Starboard/15, NVIDIA_SHIELD_Android_TV_2017/11 (NVIDIA, SHIELD Android TV, Wired)",
+                backKey = KeyEvent.KEYCODE_ESCAPE,
+            ),
         ).associateBy { it.id }
 
         fun byId(id: String?): Service = all[id] ?: error("Unknown service: $id")

@@ -9,6 +9,8 @@ import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.WebExtension
@@ -36,6 +38,12 @@ class ServiceActivity : Activity() {
                 .apply { service.userAgent?.let { userAgentOverride(it) } }
                 .build()
         )
+        session.permissionDelegate = object : PermissionDelegate {
+            override fun onContentPermissionRequest(session: GeckoSession, perm: ContentPermission): GeckoResult<Int> =
+                GeckoResult.fromValue(
+                    if (perm.permission in allowedPermissions) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY
+                )
+        }
         session.open(runtime())
 
         view = GeckoView(this)
@@ -43,9 +51,11 @@ class ServiceActivity : Activity() {
         setContentView(view)
         view.requestFocus()
 
-        // Load only once the built-in extension (ad blocking, per-site fixes) is active,
+        // Load only once the built-in extensions (ad blocking, per-site fixes) are active,
         // so the first page's ad requests are blocked too.
-        extensionReady().accept({ session.loadUri(service.url) }, { session.loadUri(service.url) })
+        // A launch can name a page within the service (e.g. a YouTube video); anything else opens its home.
+        val start = intent.dataString?.takeIf { it.startsWith(service.url) } ?: service.url
+        extensionsReady().accept({ session.loadUri(start) }, { session.loadUri(start) })
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -73,14 +83,27 @@ class ServiceActivity : Activity() {
             GeckoRuntimeSettings.Builder().consoleOutput(true).build(),
         ).also { sharedRuntime = it }
 
-    private fun extensionReady(): GeckoResult<WebExtension> =
-        extension ?: runtime().webExtensionController
-            .ensureBuiltIn("resource://android/assets/extensions/tv/", "tv@commercialbreakbreak.app")
-            .also { extension = it }
+    /**
+     * Installs the two built-in extensions: ours (per-service ad rules and fixes, in
+     * assets/extensions/tv) and uBlock Origin (general ad blocking, unpacked into
+     * assets/extensions/ublock at build time).
+     */
+    private fun extensionsReady(): GeckoResult<WebExtension> =
+        extensions ?: runtime().webExtensionController.let { controller ->
+            controller.ensureBuiltIn("resource://android/assets/extensions/tv/", "tv@commercialbreakbreak.app")
+                .then { controller.ensureBuiltIn("resource://android/assets/extensions/ublock/", "uBlock0@raymondhill.net") }
+        }.also { extensions = it }
 
     companion object {
+        // Page permissions GeckoView denies unless granted here. YouTube's TV app requires Widevine
+        // (EME) and otherwise reports "This video format is not supported". Autoplay stays denied:
+        // granting it makes Tubi start a movie on launch, and YouTube plays fine after a key press.
+        private val allowedPermissions = setOf(
+            PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS,
+        )
+
         // GeckoRuntime is per-process and must only be created once.
         private var sharedRuntime: GeckoRuntime? = null
-        private var extension: GeckoResult<WebExtension>? = null
+        private var extensions: GeckoResult<WebExtension>? = null
     }
 }
