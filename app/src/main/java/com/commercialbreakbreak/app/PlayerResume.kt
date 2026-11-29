@@ -4,17 +4,17 @@ import android.content.Context
 import org.json.JSONObject
 
 /**
- * Where to start a Pluto title in the native player, and where it was left (on this device only:
- * the native player's position isn't sent to Pluto, see docs/development.md).
+ * Where to start a title in the app's own player, and where it was left: per service, on this
+ * device only (the player's position isn't sent to the service, see docs/development.md).
  *
- * The page knows a start position too (Pluto's own "keep watching" time, which its play request
- * carries). It wins when it moved since the native player last saved its place (the title was
+ * The page knows a start position too (the service's own "keep watching" time, which its play
+ * request carries). It wins when it moved since the player last saved its place (the title was
  * watched on another device, or in the page's player); otherwise the place saved here is the later
  * one.
  */
-object PlutoResume {
+object PlayerResume {
 
-    /** A place saved by the native player: [position] and [duration] in ms, and the page's start position (s) at the time. */
+    /** A place saved by the player: [position] and [duration] in ms, and the page's start position (s) at the time. */
     data class Saved(val position: Long, val duration: Long, val pageStart: Long?, val savedAt: Long)
 
     /**
@@ -36,16 +36,18 @@ object PlutoResume {
     const val MIN_MS = 30_000L
     /** Within this of the end, a title counts as watched (its credits). */
     const val END_MS = 90_000L
-    /** The most titles remembered (the oldest go first). */
+    /** The most titles remembered per service (the oldest go first). */
     private const val KEEP = 200
 
-    private fun prefs(context: Context) = context.getSharedPreferences("pluto-resume", Context.MODE_PRIVATE)
+    /** Each service's places ("pluto-resume": the name Pluto's have had since the player was Pluto's alone). */
+    private fun prefs(context: Context, service: String) = context.getSharedPreferences("$service-resume", Context.MODE_PRIVATE)
 
-    fun saved(context: Context, contentId: String): Saved? = prefs(context).getString(contentId, null)?.let { decode(it) }
+    fun saved(context: Context, service: String, contentId: String): Saved? =
+        prefs(context, service).getString(contentId, null)?.let { decode(it) }
 
     /** Remembers [position] in [contentId] (or forgets it once watched to the end). */
-    fun save(context: Context, contentId: String, position: Long, duration: Long, pageStart: Long?) {
-        val prefs = prefs(context)
+    fun save(context: Context, service: String, contentId: String, position: Long, duration: Long, pageStart: Long?) {
+        val prefs = prefs(context, service)
         if (finished(position, duration)) {
             prefs.edit().remove(contentId).apply()
             return

@@ -626,19 +626,20 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         private val BACK_ONLY = Action(listOf(PadKey.B), "Back")
 
         /**
-         * Pluto's native HD player (see PlutoPlayerActivity): X plays and pauses, L1 and R1 wind
-         * (held, they scan), Y opens subtitles and audio, B closes it and returns to Pluto's page.
+         * The app's own player (see NativePlayerActivity), titled [name] ("Pluto TV · HD player"):
+         * X plays and pauses, L1 and R1 wind (held, they scan), Y opens subtitles and audio, B closes
+         * it and returns to the service's page ([back]).
          */
-        fun nativePlayerScreen(playing: Boolean): Screen {
+        fun nativePlayerScreen(playing: Boolean, name: String, back: String): Screen {
             val state = if (playing) PLAYING else PAUSED
             val play = Action(listOf(PadKey.X), if (playing) "Pause" else "Play", id = "player.X")
             val seek = Action(listOf(PadKey.L1, PadKey.R1), "Rewind / Forward", "Seek", hold = "scan", id = "player.seek")
             val tracks = Action(listOf(PadKey.Y), "Subtitles & audio", "Subtitles", id = "native.Y")
             return Screen(
-                state, "Pluto TV · HD player, ${if (playing) "playing" else "paused"}",
+                state, "$name, ${if (playing) "playing" else "paused"}",
                 listOf(
                     play, seek, tracks,
-                    Action(listOf(PadKey.B), "Back to Pluto"),
+                    Action(listOf(PadKey.B), back),
                     Action(listOf(PadKey.MOVE), "Wind (left, right)", note = "Down: subtitles & audio"),
                 ),
                 emptyList(), listOf(play, tracks),

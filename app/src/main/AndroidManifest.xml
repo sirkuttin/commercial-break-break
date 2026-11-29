@@ -98,17 +98,28 @@
             <meta-data android:name="service" android:value="paramount" />
         </activity>
 
-        <!-- Pluto TV's native HD player (PlutoPlayerActivity), opened by Pluto's page for a movie or
-             episode (TVs with hardware Widevine, while its setting is on). A task of its own, so
-             picture-in-picture (on Home) leaves Pluto's task alone and opening Pluto again brings the
-             player back; closing it shows Pluto's page. Not exported: only the app opens it. -->
+        <!-- The app's own player (NativePlayerActivity), opened by a service's page for a movie or
+             episode: Pluto TV's on TVs with hardware Widevine, Paramount+'s on phones, while their
+             settings are on. A task of its own, so picture-in-picture (on Home) leaves the service's
+             task alone and opening the service again brings the player back; closing it shows the
+             service's page. Not exported: only the app opens it. -->
         <activity
-            android:name=".PlutoPlayerActivity"
-            android:label="Pluto TV CB²"
-            android:taskAffinity="com.commercialbreakbreak.app.plutoplayer"
+            android:name=".NativePlayerActivity"
+            android:label="Commercial Break²"
+            android:taskAffinity="com.commercialbreakbreak.app.player"
             android:supportsPictureInPicture="true"
             android:resizeableActivity="true"
             android:excludeFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="false" />
+
+        <!-- Links the app to the user's Paramount+ account once, as a TV is linked, so movies and
+             episodes can play in the app's player on phones (ParamountLinkActivity). In Paramount+'s
+             task, over its website. -->
+        <activity
+            android:name=".ParamountLinkActivity"
+            android:label="Paramount+ CB²"
+            android:taskAffinity="com.commercialbreakbreak.app.paramount"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="false" />
 

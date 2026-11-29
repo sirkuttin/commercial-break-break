@@ -230,6 +230,7 @@ abstract class ServiceActivity : Activity() {
             })
         } else {
             setContentView(phone.root)
+            if (service.id == "paramount") watchParamount()
         }
         Updates.onOpen(this)
         SleepTimer.prefs(this).registerOnSharedPreferenceChangeListener(sleepTimerChanged)
@@ -255,51 +256,53 @@ abstract class ServiceActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::view.isInitialized) {
-            plutoShown()
+            // The app's own player had a title from this page: the page hears how it ended (see NativePlayer).
+            NativePlayer.pageShown(service.id)
             applyMods()
         }
     }
 
     /**
-     * Pluto's movies and episodes go to the native HD player (see [PlutoNative], pluto-native.js): the
-     * page asks over cb2Pluto, holding its stream request, and hears how it ended as it shows again.
+     * Pluto's movies and episodes go to the app's own HD player (see [PlutoNative], pluto-native.js):
+     * the page asks over cb2Pluto, holding its stream request, and hears how it ended as it shows again.
      */
     private fun watchPluto() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
         WebViewCompat.addWebMessageListener(view, "cb2Pluto", setOf(service.origin)) { _, message, _, isMainFrame, reply ->
             if (!isMainFrame || !PlutoNative.enabled(service, mods, tv)) return@addWebMessageListener
             val request = message.data?.let { PlutoNative.parse(it) } ?: return@addWebMessageListener
-            PlutoNative.begin(this, request, view.settings.userAgentString) { ending -> answerPluto(reply, ending) }
+            val source = PlutoSource(applicationContext, request, view.settings.userAgentString)
+            NativePlayer.begin(this, source) { ending -> answerPage(reply, ending) }
         }
     }
 
     /**
-     * Tells the page how the native player ended (null: it went on in picture-in-picture). Except
-     * when the page is to play the title itself, the page then closes its loading screen (Back),
-     * back to where the title was chosen.
+     * Phones: Paramount+'s movies and episodes go to the app's own player (see [ParamountNative],
+     * paramount-native.js): the page says which title it opened over cb2Paramount, and hears how
+     * the player ended as it shows again (it then goes back from the title).
      */
-    private fun answerPluto(reply: JavaScriptReplyProxy, ending: PlutoNative.Ending?) {
+    private fun watchParamount() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        WebViewCompat.addWebMessageListener(view, "cb2Paramount", pageOrigins()) { _, message, _, isMainFrame, reply ->
+            if (!isMainFrame || !ParamountNative.enabled(service, mods, tv)) return@addWebMessageListener
+            val request = message.data?.let { ParamountNative.parse(it) } ?: return@addWebMessageListener
+            ParamountNative.play(this, request, view.settings.userAgentString) { ending -> answerPage(reply, ending) }
+        }
+    }
+
+    /**
+     * Tells the page how the app's player ended (null: it went on in picture-in-picture). Except
+     * when the page is to play the title itself, the page then goes back to where the title was
+     * chosen (Pluto closes its loading screen with Back).
+     */
+    private fun answerPage(reply: JavaScriptReplyProxy, ending: NativePlayer.Ending?) {
         val answer = JSONObject()
         when (ending) {
-            is PlutoNative.Ending.Page -> answer.put("go", "page").put("position", ending.position / 1000)
-            PlutoNative.Ending.Done -> answer.put("go", "done")
+            is NativePlayer.Ending.Page -> answer.put("go", "page").put("position", ending.position / 1000)
+            NativePlayer.Ending.Done -> answer.put("go", "done")
             null -> answer.put("go", "released")
         }
         runCatching { reply.postMessage(answer.toString()) }
-    }
-
-    /**
-     * The page shows again: tells it how the native player ended. While the player goes on in
-     * picture-in-picture, opening Pluto brings the player back to full screen; should that fail,
-     * the page is let go instead (and can be used meanwhile).
-     */
-    private fun plutoShown() {
-        if (service.id != "pluto") return
-        val handover = PlutoNative.current ?: return
-        when {
-            handover.ending != null -> handover.deliver()
-            handover.open && PlutoNative.bringBack?.invoke() != true -> handover.release()
-        }
     }
 
     /**

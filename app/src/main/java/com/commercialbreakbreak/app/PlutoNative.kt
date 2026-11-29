@@ -1,41 +1,24 @@
 package com.commercialbreakbreak.app
 
 import android.content.Context
-import android.content.Intent
-import android.media.MediaDrm
-import android.util.Log
 import org.json.JSONObject
-import java.util.UUID
+import java.io.IOException
 
 /**
- * The hand-over between Pluto's page (pluto-native.js, in [ServiceActivity]) and the native HD player
- * ([PlutoPlayerActivity]), for the pluto.nativePlayer mod. One title at a time: the page holds its
- * stream request while the player has it, and is told how it ended (see [Ending]).
+ * Pluto TV's titles in the app's own HD player ([NativePlayerActivity]), for the pluto.nativePlayer
+ * mod: the page's play request (pluto-native.js) and [PlutoSource], where the player gets Pluto's
+ * HD stream from.
  */
 object PlutoNative {
 
     const val MOD = "pluto.nativePlayer"
     const val SCRIPT = "pluto-native.js"
-    private const val TAG = "CB2pluto"
-    private val WIDEVINE = UUID(-0x121074568629b532L, -0x5c37d8232ae2de13L)
-
-    private var level: String? = null
 
     /**
      * True if the device's Widevine is hardware-backed (L1). Only then does the native player take
      * over: elsewhere it could only get the software level's 576p, as the page does.
      */
-    fun hardwareL1(): Boolean {
-        val known = level ?: runCatching {
-            MediaDrm(WIDEVINE).run {
-                try { getPropertyString("securityLevel") } finally { close() }
-            }
-        }.getOrDefault("none").also {
-            level = it
-            Log.i(TAG, "Widevine security level: $it")
-        }
-        return known == "L1"
-    }
+    fun hardwareL1(): Boolean = NativePlayer.hardwareL1()
 
     /** True if Pluto's on-demand titles go to the native player here (the mod is on and the device has L1). */
     fun enabled(service: Service, mods: Mods.State, tv: Boolean) =
@@ -43,7 +26,7 @@ object PlutoNative {
 
     /** A play request from the page: what to play, where the page would start it (s), and its session start. */
     data class Request(
-        val title: PlutoTitle, val pageStart: Long?, val page: PlutoSession.PageStart,
+        val title: PlayerTitle, val pageStart: Long?, val page: PlutoSession.PageStart,
         /** "Start over" was chosen on the title's page: from the beginning, whatever was saved. */
         val restart: Boolean = false,
     )
@@ -59,75 +42,88 @@ object PlutoNative {
         // Pluto files a film under a "series" of its own name: no series line for it.
         val series = text("series")?.takeIf { !it.equals(name, ignoreCase = true) }
         Request(
-            PlutoTitle(id, name, series, text("season"), text("episode"), text("showId")),
+            PlayerTitle(id, name, series, text("season"), text("episode"), text("showId")),
             if (json.isNull("start") || !json.has("start")) null else json.optDouble("start").toLong(),
             PlutoSession.PageStart(json.getString("startUrl"), json.getString("startBody")),
             json.optBoolean("restart"),
         )
     }.getOrNull()
+}
 
-    /** How the native player ended, for the page. */
-    sealed class Ending {
-        /** Watched (or closed): the page's loading screen goes. */
-        object Done : Ending()
-        /** It couldn't play: the page plays it instead, from [position] (ms; 0 for its own start). */
-        class Page(val position: Long) : Ending()
-    }
+/**
+ * Pluto's HD stream for a title handed over by its page (see [PlutoSession]): a session of the
+ * app's own as Pluto's Android TV app at L1 (1080p), else as the page's app at L1 (720p); the ad
+ * breaks cut from the manifest while pluto.ads is on; Pluto's own "up next".
+ */
+class PlutoSource(
+    private val context: Context,
+    private val request: PlutoNative.Request,
+    private val userAgent: String,
+) : PlayerSource {
+    override val service = "pluto"
+    override val serviceName = "Pluto TV"
+    override val page = PlutoCB2::class.java
+    override val first get() = request.title
+    override val pageStart get() = request.pageStart
+    override val restart get() = request.restart
+    override val pageCanPlay = true
+    override val words = PlayerSource.Words(
+        starting = "Starting in HD…",
+        retrying = "Trying again…",
+        playerName = "HD player",
+        back = "Back to Pluto",
+        pagePlays = "HD didn't start. Playing in Pluto's own player.",
+        pageGoesOn = "HD playback stopped. Continuing in Pluto's own player.",
+    )
 
-    /** The title handed over, while the player has it. */
-    class Handover(val request: Request, val userAgent: String, private val answer: (Ending?) -> Unit) {
-        /** The player is open (or in picture-in-picture). */
-        @Volatile var open = true
-        /** The page was let go while the player went on (it showed again during picture-in-picture). */
-        @Volatile var released = false
-        /** How the player ended, until the page has been told. */
-        @Volatile var ending: Ending? = null
+    private val identities = PlutoSession.identities(request.page)
+    /** The session the playing title was started with (for the next episode). */
+    @Volatile private var session: PlutoSession.Session? = null
 
-        /** Lets the page go: it is shown again while the player goes on in picture-in-picture. */
-        fun release() {
-            if (released || ending != null) return
-            released = true
-            answer(null)
+    override fun stream(title: PlayerTitle, way: Int): PlayerStream? {
+        val identity = identities.getOrNull(way) ?: return null
+        val page = request.page
+        try {
+            val session = PlutoSession.session(page, identity, userAgent)
+            val at = page.appToken ?: throw IOException("no app token")
+            val answer = PlutoSession.request(PlutoSession.streamingUrl(title.id, identity.level, at), userAgent, session.jwt)
+            val manifest = PlutoSession.manifestUrl(answer) ?: throw IOException("no DASH stream")
+            this.session = session
+            val headers = mapOf("Authorization" to "Bearer ${session.jwt}", "Origin" to PlutoSession.ORIGIN)
+            val strip = Mods.state(context, service, true).on(ADS)
+            return PlayerStream(
+                manifest = manifest,
+                license = PlutoSession.LICENSE,
+                licenseHeaders = headers,
+                headers = headers + ("x-api-access-token" to at),
+                userAgent = userAgent,
+                rewrite = if (strip) { body -> PlutoAds.strip(body) } else null,
+                rewriteMod = ADS,
+                describe = PlutoSession.describe(session.jwt),
+                mixedClear = true,
+            )
+        } catch (e: IOException) {
+            PlutoSession.forget(identity)
+            throw IOException("${identity.appName ?: "page app"} ${identity.level}: ${e.message}", e)
+        } catch (e: Exception) {
+            PlutoSession.forget(identity)
+            throw IOException("${identity.appName ?: "page app"} ${identity.level}: $e", e)
         }
-
-        /** Tells the page how the player ended (once; nothing if it was let go). */
-        fun deliver() {
-            val ending = ending ?: return
-            if (current === this) current = null
-            if (!released) answer(ending)
-        }
     }
 
-    @Volatile var current: Handover? = null
-        private set
-
-    /** Closes the open player (set by it), for a new title handed over while one is still open. */
-    var closeOpen: (() -> Unit)? = null
-
-    /**
-     * Brings the player back from picture-in-picture to full screen (set by it while it is in the
-     * small window); true if it did. Opening Pluto again while the player is small does that.
-     */
-    var bringBack: (() -> Boolean)? = null
-
-    /** Starts the native player for [request]; [answer] tells the page how it ended (null: let go). */
-    fun begin(context: Context, request: Request, userAgent: String, answer: (Ending?) -> Unit) {
-        Log.i(TAG, "hand-over: ${request.title.id} (${request.title.heading}), page start ${request.pageStart}")
-        // One player at a time: one left in picture-in-picture closes for the new title.
-        // The page can only have asked for it after it was let go (see ServiceActivity), so the old
-        // one has nothing more to tell it.
-        if (current?.open == true) closeOpen?.invoke()
-        current = Handover(request, userAgent, answer)
-        // A task of its own: picture-in-picture then leaves Pluto's task alone, and opening Pluto again
-        // can bring the small window back to full screen (see bringBack). One player at a time.
-        context.startActivity(Intent(context, PlutoPlayerActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+    override fun failed(way: Int) {
+        identities.getOrNull(way)?.let { PlutoSession.forget(it) }
     }
 
-    /** The player is done with its title ([PlutoPlayerActivity]); the page hears of it when it shows (see [ServiceActivity]). */
-    fun end(handover: Handover, ending: Ending) {
-        if (handover.ending != null) return
-        handover.ending = ending
-        handover.open = false
+    override fun next(title: PlayerTitle): PlayerTitle? {
+        val showId = title.showId ?: return null
+        val session = session ?: return null
+        val at = request.page.appToken ?: return null
+        val found = PlutoSession.parseNext(PlutoSession.request(PlutoSession.nextItemUrl(title.id, showId, at), userAgent, session.jwt), showId)
+        return found?.let { if (it.series == null) it.copy(series = title.series) else it }
+    }
+
+    private companion object {
+        const val ADS = "pluto.ads"
     }
 }
