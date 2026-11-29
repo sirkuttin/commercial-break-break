@@ -81,6 +81,9 @@ object Mods {
         fun default(tv: Boolean) = if (tv) defaultTv else defaultPhone
     }
 
+    /** The skip-intro mods' option: on to also go to the next episode as the credits start. */
+    private val NEXT_EPISODE = Choice("next", "Next episode at the credits", listOf("off" to "Off", "on" to "On"))
+
     /** Every mod, in the order the Mods screen lists them within a group. */
     val all: List<Mod> = listOf(
         // Ads.
@@ -166,6 +169,20 @@ object Mods {
             } + Choice("highlight", "Jump to the highlight", listOf("ask" to "Ask", "off" to "Off")),
             tvAssets = listOf("youtube.js"), phoneAssets = listOf("youtube.js"),
             credit = "Segments from SponsorBlock (sponsor.ajay.app), a community database.",
+        ),
+        Mod(
+            id = "tubi.skipIntro", services = setOf("tubi"), phone = false, group = Group.SKIPS,
+            title = "Skip intros and recaps",
+            summary = "Presses Tubi's own Skip Intro / Skip Recap button as it shows.",
+            choices = listOf(NEXT_EPISODE),
+            tvAssets = listOf("skip-intro.js"),
+        ),
+        Mod(
+            id = "paramount.skipIntro", services = setOf("paramount"), phone = false, group = Group.SKIPS,
+            title = "Skip intros and recaps",
+            summary = "Presses Paramount+'s own Skip Intro / Skip Recap button as it shows.",
+            choices = listOf(NEXT_EPISODE),
+            tvAssets = listOf("skip-intro.js"),
         ),
         Mod(
             id = "tubi.guestSkip", services = setOf("tubi"), phone = false, group = Group.SKIPS,
