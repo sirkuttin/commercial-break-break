@@ -7,3 +7,4 @@ local.properties
 aib-shared/
 aib-docs/
 .claude/
+outputs/
