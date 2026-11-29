@@ -151,7 +151,19 @@ Long-press any service's icon for its menu: **Mods**, **Choose services** (to ch
 
 ![YouTube on a phone: the "Skip intro? ›" prompt at the top and the "Chapters · The Pro Paradox" button under the video](screenshots/phone-youtube.png)
 
-What each website gets is listed in the README's [services table](../README.md#services).
+### What each website gets
+
+| Service | Website | What changes |
+|---|---|---|
+| **YouTube** | m.youtube.com | Video ads and the feed's "Sponsored" items are removed; SponsorBlock; a **Chapters** button; [background play](#background-play). |
+| **Tubi** | tubitv.com (desktop version, its margins narrowed to fit a phone: the mobile site only offers "Play in the App") | Tubi's ad server is blocked as on TV, so movies start without a pre-roll and play on with no breaks. |
+| **Pluto TV** | pluto.tv (desktop version: the mobile site covers the page with "Download App") | Ad breaks are removed from movies and episodes, and the ad picture shown over a paused movie is blocked. Live channels keep their ads. |
+| **Paramount+** | paramountplus.com (desktop version: the mobile site sends phones to Google Play) | **Live channels only:** sign-in, browsing and live TV work (1080p). Movies and episodes don't play ("error code: 3304"), because Paramount+'s license server refuses its website's licenses to Android's web view. Live channels keep their ads. |
+| **SoundCloud** | m.soundcloud.com, no account needed | The player's "play an ad first?" request and SoundCloud's ad servers are blocked, so every track starts straight away. |
+| **Spotify** | open.spotify.com | Signed out it only plays 30-second previews; sign in (free or Premium) to play whole songs. Ad blocking is a mod that is **off** unless you turn it on. |
+| **YouTube Music** | music.youtube.com, no account needed | Ads are removed from each song's player data. |
+| **X** | x.com, the full web app | Promoted posts, promoted accounts in "Who to follow" and promoted trends are removed. |
+| **Bluesky** | bsky.app, the full web app | Shown as it is (no ads), full screen with its own icon. |
 
 ### Background play
 
