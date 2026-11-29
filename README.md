@@ -11,7 +11,7 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 | Service | On a TV | On a phone or tablet |
 |---|---|---|
 | **Tubi** | Tubi's TV interface. Ad breaks are skipped, and the welcome screen goes straight to "Watch as Guest" (sign in any time from Tubi's menu via tubi.tv/activate). | tubitv.com (desktop version, its margins narrowed to fit a phone: the mobile site only offers "Play in the App"). Tubi's ad server is blocked as on TV, so movies start without a pre-roll and play on with no breaks. |
-| **YouTube** | YouTube's real TV interface (not a re-skin), offering the qualities the device's hardware decoders handle (up to 2160p60 on the Shield). Ad data and the home page's "Sponsored" banner and tiles are removed, and sponsor segments are skipped with [SponsorBlock](https://sponsor.ajay.app). | m.youtube.com. Video ads and the feed's "Sponsored" items are removed from YouTube's data; SponsorBlock skips sponsor segments. Videos with chapters get a "Chapters" button under the player, naming the chapter playing, that opens YouTube's chapter list in one tap. |
+| **YouTube** | YouTube's real TV interface (not a re-skin), offering the qualities the device's hardware decoders handle (up to 2160p60 on the Shield). Ad data and the home page's "Sponsored" banner and tiles are removed, and sponsor segments are skipped with [SponsorBlock](https://sponsor.ajay.app). During a video with chapters, hold **OK** on the remote (or press **Y** on a controller) to open YouTube's chapter list in one go, instead of going through the description. | m.youtube.com. Video ads and the feed's "Sponsored" items are removed from YouTube's data; SponsorBlock skips sponsor segments. Videos with chapters get a "Chapters" button under the player, naming the chapter playing, that opens YouTube's chapter list in one tap. |
 | **Pluto TV** | Pluto's TV interface. Ad breaks are removed from movies and episodes. Ads on live channels are part of the broadcast and stay. | pluto.tv (desktop version: the mobile site covers the page with "Download App"). Ad breaks are removed from movies and episodes, as on TV, and the ad picture shown over a paused movie is blocked. Live channels keep their ads. |
 | **Paramount+** | Paramount+'s TV interface (sign in with a code at paramountplus.com). On ad-supported plans, ad breaks are removed from movies and episodes; ads on live channels stay. | paramountplus.com (desktop version: the mobile site sends phones to Google Play). **Live channels only:** sign-in, browsing and live TV work (1080p). Movies and episodes don't play ("error code: 3304"): Paramount+'s license server refuses its website's licenses to Android's Widevine, which can't prove a verified platform. Live channels keep their ads. |
 
@@ -24,7 +24,7 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 - **One app, one tile.** It opens a service picker. Hold **OK** (or **A** on a controller) on a service to add its own tile to the home screen.
 - **Only the services you use.** On first launch the picker asks which services you use, shows only those, and can add a home-screen tile for each in one go (Projectivy adds them straight away; launchers that don't take shortcuts say so). Change the choice any time with **Choose services** below the picker (or **Y** on a controller). Updating from an earlier version keeps every service and doesn't ask.
 - **Each service keeps its own window**, so you can switch from YouTube to Pluto and back without losing your place.
-- **Remote:** D-pad, select, Back and media keys behave as in the official apps. Hold **Back** to return to the picker.
+- **Remote:** D-pad, select, Back and media keys behave as in the official apps. Hold **Back** to return to the picker. In a YouTube video with chapters, hold **OK** to open the chapter list (on the video or its controls; a short press works as usual).
 - **Game controllers** (e.g. the Shield controller):
 
   | Button | Action |
@@ -33,7 +33,7 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
   | A | Select |
   | B | Back (hold: back to the picker) |
   | X, Start | Play / pause |
-  | Y | Menu (YouTube: search; in the picker: choose services) |
+  | Y | Menu (YouTube: search, or the chapter list during a video with chapters; in the picker: choose services) |
   | L1 / R1 | Rewind / fast-forward |
 
   While a controller is in use, a bar along the bottom of the screen shows its buttons and what they do in the current service (or the picker). It fades 4 seconds after the last controller input, disappears as soon as the remote is used, and keeps out of the first seconds of a video unless a button is pressed.
@@ -73,7 +73,7 @@ Tested on an NVIDIA Shield TV (2017, Android 11), an onn 4K Pro (Google TV, Andr
 - **[`Device.kt`](app/src/main/java/com/commercialbreakbreak/app/Device.kt)** tells a TV from a phone or tablet (the system's TV mode or the TV "leanback" feature). **[`PhoneScreen.kt`](app/src/main/java/com/commercialbreakbreak/app/PhoneScreen.kt)** is the phone side of a service: the site's user agent, the system bars, Back, and full-screen video. Phone icons are drawn with `tools/icon.ps1`.
 - **[`ServiceActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/ServiceActivity.kt)** shows a service full-screen in a WebView, translates the remote's Back button and other keys into what that TV app expects, and grants only Widevine (DRM) to pages.
 - **[`Requests.kt`](app/src/main/java/com/commercialbreakbreak/app/Requests.kt)** blocks ad requests (e.g. Tubi's ad server, which makes Tubi skip the break). **[`PlutoAds.kt`](app/src/main/java/com/commercialbreakbreak/app/PlutoAds.kt)** rewrites Pluto's on-demand video playlists to keep only the programme itself.
-- **[`assets/page/`](app/src/main/assets/page)** holds scripts added to each service's pages: Tubi's guest skip, YouTube ad-data removal, SponsorBlock, the phone's chapters button and video quality support (answered from [`VideoDecoders.kt`](app/src/main/java/com/commercialbreakbreak/app/VideoDecoders.kt)), Paramount+'s Widevine setup and ad removal, and layout fixes.
+- **[`assets/page/`](app/src/main/assets/page)** holds scripts added to each service's pages: Tubi's guest skip, YouTube ad-data removal, SponsorBlock, the phone's chapters button and the TV's chapters shortcut, and video quality support (answered from [`VideoDecoders.kt`](app/src/main/java/com/commercialbreakbreak/app/VideoDecoders.kt)), Paramount+'s Widevine setup and ad removal, and layout fixes.
 - **[`Gamepad.kt`](app/src/main/java/com/commercialbreakbreak/app/Gamepad.kt)** turns controller buttons and sticks into remote keys, and **[`ButtonHints.kt`](app/src/main/java/com/commercialbreakbreak/app/ButtonHints.kt)** draws the controller's button bar (`assets/page/playback.js` tells it when a video starts). **[`PickerActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/PickerActivity.kt)** is the service picker and its "Which services do you use?" checklist.
 
 ### Adding a service

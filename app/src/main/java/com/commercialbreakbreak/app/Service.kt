@@ -29,6 +29,11 @@ data class Service(
      * play (see [VideoDecoders]), for answering a TV app's capability queries truthfully.
      */
     val videoDecoders: Boolean = false,
+    /**
+     * During a video with chapters, a controller's Y or holding OK opens the TV app's chapter list
+     * (see youtube-tv-chapters.js, which must be in [pageAssets]).
+     */
+    val chapters: Boolean = false,
     /** What phones and tablets get instead of the TV app: the service's mobile website. */
     val phone: Phone? = null,
     /** True for the phone version of a service (see [forPhone]): its own ad rules apply. */
@@ -67,7 +72,7 @@ data class Service(
         val phone = phone ?: return this
         return copy(
             url = phone.url, userAgent = null, autoplay = phone.autoplay, menuKey = null, keyMap = emptyMap(),
-            pageAssets = phone.pageAssets, layoutWidth = null, videoDecoders = false, onPhone = true,
+            pageAssets = phone.pageAssets, layoutWidth = null, videoDecoders = false, chapters = false, onPhone = true,
         )
     }
 
@@ -101,9 +106,11 @@ data class Service(
                 backKey = KeyEvent.KEYCODE_ESCAPE,
                 // Opens search with the sidebar menu (youtube-keys.js gives it the keyCode YouTube expects).
                 menuKey = KeyEvent.KEYCODE_SEARCH,
-                pageAssets = listOf("youtube-media.js", "youtube-ads.js", "youtube-keys.js", "youtube.js", "viewport.js"),
+                pageAssets = listOf("youtube-media.js", "youtube-ads.js", "youtube-keys.js", "youtube.js", "youtube-tv-chapters.js", "viewport.js"),
                 // youtube-media.js answers the TV app's Cobalt-style video capability queries from these.
                 videoDecoders = true,
+                // Its chapter list is otherwise eleven presses away, through the video's description.
+                chapters = true,
                 // The mobile site asks about video support the way browsers do, which WebView answers
                 // itself, so youtube-media.js and the decoder list stay TV-only.
                 phone = Phone(

@@ -12,6 +12,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
@@ -23,6 +24,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONObject
@@ -46,6 +48,14 @@ abstract class ServiceActivity : Activity() {
     private var hints: ButtonHints? = null
     /** True while a key made from controller input is handled, so the hints don't take it for the remote. */
     private var replaying = false
+    /** What youtube-tv-chapters.js last reported: [NO_CHAPTERS], "watching" or [IN_PLAYER] (see [watchChapters]). */
+    private var chapterState = NO_CHAPTERS
+    /** The page that reported it, which opens the chapters when asked. */
+    private var chapterPage: JavaScriptReplyProxy? = null
+    /** OK pressed in the player, held back until it is let go (a press) or held (the chapters). */
+    private var heldSelect: KeyEvent? = null
+    /** A key whose press opened the chapters: the rest of that press (repeats, release) goes nowhere. */
+    private var swallowed: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -154,6 +164,7 @@ abstract class ServiceActivity : Activity() {
             val hints = ButtonHints(this).apply { setHints(controllerHints()) }
             this.hints = hints
             watchPlayback()
+            if (service.chapters) watchChapters()
             setContentView(FrameLayout(this).apply {
                 addView(view)
                 addView(hints, ButtonHints.overlayParams(context))
@@ -208,8 +219,16 @@ abstract class ServiceActivity : Activity() {
         ButtonHints.Hint(listOf("A"), "Select"),
         ButtonHints.Hint(listOf("B"), "Back"),
         ButtonHints.Hint(listOf("X"), "Play/Pause"),
-        // YouTube's menu key opens search; the others' is a Back step towards their side menu.
-        service.menuKey?.let { ButtonHints.Hint(listOf("Y"), if (it == KeyEvent.KEYCODE_SEARCH) "Search" else "Menu") },
+        // YouTube's menu key opens search (or, during a video with chapters, the chapters); the
+        // others' is a Back step towards their side menu.
+        service.menuKey?.let {
+            val label = when {
+                chapterState != NO_CHAPTERS -> "Chapters"
+                it == KeyEvent.KEYCODE_SEARCH -> "Search"
+                else -> "Menu"
+            }
+            ButtonHints.Hint(listOf("Y"), label)
+        },
         ButtonHints.Hint(listOf("L1", "R1"), "Rewind / Forward"),
     )
 
@@ -223,6 +242,68 @@ abstract class ServiceActivity : Activity() {
         WebViewCompat.addWebMessageListener(view, "cb2Playback", setOf(service.origin)) { _, _, _, _, _ ->
             hints?.playbackStarted()
         }
+    }
+
+    /**
+     * Keeps up with what youtube-tv-chapters.js reports: whether a video with chapters is on screen,
+     * and whether the player (the video or its controls) has the focus. That decides what a
+     * controller's Y and holding OK do (see [chapterKey]) and what the hints call Y. The reports come
+     * as they change, from the service's own pages only.
+     */
+    private fun watchChapters() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        WebViewCompat.addWebMessageListener(view, "cb2Chapters", setOf(service.origin)) { _, message, _, isMainFrame, reply ->
+            val state = message.data
+            if (!isMainFrame || state == null) return@addWebMessageListener
+            chapterPage = reply
+            val labelChanges = (state == NO_CHAPTERS) != (chapterState == NO_CHAPTERS)
+            chapterState = state
+            if (labelChanges) hints?.setHints(controllerHints())
+        }
+    }
+
+    /**
+     * While a video with chapters is on screen, a controller's Y opens its chapters instead of
+     * search, and so does holding OK (or A) in the player; true if the key was taken for that. OK is
+     * held back there until it is let go or held long enough: a press then goes on to the page as
+     * usual, just as it is let go.
+     */
+    private fun chapterKey(event: KeyEvent): Boolean {
+        val key = event.keyCode
+        if (key == swallowed) {
+            if (event.action == KeyEvent.ACTION_UP) swallowed = null
+            return true
+        }
+        when (key) {
+            KeyEvent.KEYCODE_BUTTON_Y -> if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && chapterState != NO_CHAPTERS) {
+                openChapters(key)
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                val held = heldSelect
+                if (held == null || held.keyCode != key) {
+                    if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0 || chapterState != IN_PLAYER) return false
+                    heldSelect = event
+                    return true
+                }
+                if (event.action == KeyEvent.ACTION_UP) {
+                    heldSelect = null
+                    super.dispatchKeyEvent(held)
+                    super.dispatchKeyEvent(event)
+                } else if (event.isLongPress || event.eventTime - held.downTime >= ViewConfiguration.getLongPressTimeout()) {
+                    heldSelect = null
+                    openChapters(key)
+                }
+                return true
+            }
+        }
+        return false
+    }
+
+    /** Asks the page for the chapters (see youtube-tv-chapters.js); the rest of [key]'s press is dropped. */
+    private fun openChapters(key: Int) {
+        swallowed = key
+        chapterPage?.postMessage(OPEN_CHAPTERS)
     }
 
     /** Sends a key made from controller input through the usual handling, as the remote's. */
@@ -253,6 +334,9 @@ abstract class ServiceActivity : Activity() {
         // Phones and tablets are touch only: other keys (a keyboard's) are left to Android and the page.
         if (!tv || !::view.isInitialized) return super.dispatchKeyEvent(event)
         if (!replaying) hints?.onKey(event)
+        // Before the controller's buttons are translated (Y would become search), and again for the
+        // keys they are translated to (A becomes OK).
+        if (service.chapters && chapterKey(event)) return true
         // A game controller's buttons act as the remote's keys, then go through the same handling.
         // Always consumed: if the page ignored the key, Android would otherwise send the button's
         // fallback key (Start falls back to select, for instance).
@@ -292,6 +376,11 @@ abstract class ServiceActivity : Activity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus && ::gamepad.isInitialized) gamepad.release()
+        // A press cut short (the rest of it won't come): forget it.
+        if (!hasFocus) {
+            heldSelect = null
+            swallowed = null
+        }
     }
 
     override fun onPause() {
@@ -309,5 +398,9 @@ abstract class ServiceActivity : Activity() {
     private companion object {
         const val TAG = "CB2"
         const val CONSOLE_TAG = "CB2Console"
+        // youtube-tv-chapters.js's messages.
+        const val NO_CHAPTERS = "none"
+        const val IN_PLAYER = "player"
+        const val OPEN_CHAPTERS = "open"
     }
 }
