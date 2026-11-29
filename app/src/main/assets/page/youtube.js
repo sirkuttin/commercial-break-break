@@ -68,10 +68,13 @@ async function refreshSegments() {
   segments = [];
   handled = new Set();
   closePrompt();
+  // Whether R3 has a highlight to jump to, for the controller guide (TVs).
+  if (tv) tellApp({ highlight: false });
   if (!id) return;
   const found = await lookUpSegments(id);
   if (id !== videoId) return; // switched videos while waiting
   segments = found || [];
+  if (tv && highlightOf()) tellApp({ highlight: true });
   if (segments.length) console.log(`CB2 sponsorblock ${id}: ${segments.map((s) => s.category).join(", ")}`);
 }
 

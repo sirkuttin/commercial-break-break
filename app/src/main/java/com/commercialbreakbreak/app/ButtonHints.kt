@@ -9,8 +9,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.InputDevice
-import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -18,142 +16,479 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import kotlin.math.abs
 
 /**
- * A bar of controller buttons and what they do, drawn over the screen's bottom edge while a game
- * controller is in use: the TV apps only ever show the remote's keys, so nothing else tells a
- * controller user that Y opens a menu or L1 rewinds. The activity sets the buttons that matter on
- * the current screen (see [setHints]). It never takes focus or keys; the activity passes it each
- * input event (before translating controller buttons, see [onKey]).
+ * Guidance for game-controller users, drawn over the screen (the TV apps only ever show the
+ * remote's keys, so nothing else tells a controller user that Y opens a menu or L1 rewinds):
+ * - a small corner prompt (top right, 1 or 2 actions, never A or B) on a change of context, not on
+ *   movement, and retired once learned (see [trigger]);
+ * - a one-time card on the first controller input in the picker or while browsing (see [showCard]);
+ * - the full guide for the current screen, on holding Start or pressing Select (see [openGuide]).
+ * Glyphs are drawn as on the controller in use (see [Glyph]). It never takes focus; the activity
+ * passes it each input event from a device (see [onKey], [onMotion]) and says what is on screen
+ * (see [setScreen]). [send] hands a key back to the activity's own handling (a tap of Start, held
+ * back to tell it from a hold, goes on as play/pause).
  */
-class ButtonHints(context: Context) : LinearLayout(context) {
+class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : FrameLayout(context) {
 
-    /** One entry: "[A] Select", or with [hold], "Hold [A] Add tile". */
-    data class Hint(val buttons: List<String>, val label: String, val hold: Boolean = false)
+    /**
+     * What a button does on a screen: [label] in the guide, [short] in the corner prompt, [hold] what
+     * holding it does. [id] names the corner-prompt hint for retiring it (the screen kind, the button
+     * and, where it differs, what it does).
+     */
+    class Action(
+        val keys: List<PadKey>, val label: String, val short: String = label, val hold: String? = null, val id: String? = null,
+        /** A second line in the guide, in place of [hold]'s. */
+        val note: String? = null,
+    )
+
+    /**
+     * What is on screen: [kind] ("picker", "setup", "browse", "live", "playing", "paused" or
+     * "unknown" before the page has said), [title] for the guide ("YouTube · video paused"), the
+     * buttons that do something here ([active]) and those that don't ([off]), and what the corner
+     * prompt offers ([prompt]).
+     */
+    class Screen(val kind: String, val title: String, val active: List<Action>, val off: List<Action>, val prompt: List<Action>) {
+        /** For the corner prompt's limits: playing and paused are one player. */
+        val group get() = when (kind) {
+            PLAYING, PAUSED, LIVE -> "player"
+            else -> kind
+        }
+        /** The one-time card may show here: not over a video. */
+        val intro get() = kind == "picker" || kind == "setup" || kind == BROWSE
+    }
 
     private val handler = Handler(Looper.getMainLooper())
-    private val fade = Runnable { animate().alpha(0f).setDuration(FADE_MS).withEndAction { visibility = GONE }.start() }
-    private var quietUntil = 0L // playback just started: only a button press shows the bar
-    private var lastPlayPause = 0L
-    private var shown: List<Hint>? = null
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private var screen = Screen(UNKNOWN, "", emptyList(), emptyList(), emptyList())
+    private var entered = false // the first known screen (entering a service) was seen
+    private var quietUntil = 0L // a video just started: no prompt
+    private var passing = false // a key handed back through [send]: not ours again
+    private var swallowed: Int? = null // a key whose press opened or closed something: the rest of it goes nowhere
+    private var startDown: KeyEvent? = null // Start, held back until it is let go (play/pause) or held (the guide)
+    private var pagePrompt = false // the page shows a prompt of its own ("Skip intro? Press OK")
 
-    init {
-        orientation = HORIZONTAL
+    /**
+     * Opens the service's Mods screen, in a service: the guide then lists L3 Mods last, and A (or
+     * OK) while it is open opens them.
+     */
+    var mods: (() -> Unit)? = null
+
+    private val prompt = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         background = GradientDrawable().apply {
-            setColor(Color.argb(0xCC, 0x10, 0x10, 0x16))
-            cornerRadius = dp(28).toFloat()
+            setColor(Color.argb(0xB8, 0x10, 0x10, 0x16)) // 72 %
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), Color.argb(0x1A, 0xFF, 0xFF, 0xFF))
         }
-        setPadding(dp(24), dp(10), dp(24), dp(10))
+        setPadding(dp(6), 0, dp(14), 0)
+        visibility = GONE
+    }
+    private val hidePrompt = Runnable { fadePrompt() }
+    private var card: View? = null
+    private var guide: View? = null
+    private val startHeld = Runnable { holdStart() }
+
+    init {
         // Purely a picture: the page (or the picker's cards) keeps focus and gets every key.
         isFocusable = false
         descendantFocusability = FOCUS_BLOCK_DESCENDANTS
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        visibility = GONE
-    }
-
-    /** Shows [hints] from now on (at once if the bar is up); the same hints again change nothing. */
-    fun setHints(hints: List<Hint>) {
-        if (hints == shown) return
-        shown = hints
-        removeAllViews()
-        hints.forEachIndexed { index, hint ->
-            val item = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-            if (hint.hold) item.addView(label("Hold"), margins(end = 8))
-            hint.buttons.forEach { item.addView(glyph(it), margins(end = 6)) }
-            item.addView(label(hint.label), margins(start = 4))
-            addView(item, margins(start = if (index == 0) 0 else 28))
-        }
+        addView(prompt, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36), Gravity.TOP or Gravity.END)
+            .apply { topMargin = dp(32); marginEnd = dp(48) })
     }
 
     /**
-     * Shows the bar for a controller's button (on press) and hides it at once for any other key
-     * (the remote, a keyboard). Pass only events that came from a device, not ones made from
-     * controller input to stand in for the remote's keys, which would otherwise count as the remote.
+     * What is on screen now. Entering a service, a pause and a switch between browsing and a player
+     * that lasts a second may show the corner prompt; the one-time card waits for a screen it can
+     * show on. An open guide follows the change.
      */
-    fun onKey(event: KeyEvent) {
-        if (event.action != KeyEvent.ACTION_DOWN) return
+    fun setScreen(new: Screen) {
+        val old = screen
+        screen = new
+        if (guide != null) fillGuide()
+        if (new.kind == old.kind) return
+        if (prompt.visibility == VISIBLE) fadePrompt()
         when {
-            !fromController(event) -> hide()
-            // Some controllers send their D-pad as keys: movement, like the stick.
-            event.keyCode in dpadKeys -> if (SystemClock.uptimeMillis() >= quietUntil) show()
-            else -> {
-                if (event.keyCode in playPauseButtons) lastPlayPause = SystemClock.uptimeMillis()
-                show()
+            !entered && new.kind != UNKNOWN -> {
+                entered = true
+                trigger()
+            }
+            old.kind == PLAYING && new.kind == PAUSED -> trigger()
+            new.group != old.group && old.kind != UNKNOWN -> {
+                handler.removeCallbacks(switched)
+                switched.group = new.group
+                handler.postDelayed(switched, SWITCH_MS)
             }
         }
+        if (new.intro && Controllers.lastWasController) showCard()
     }
 
-    /** Shows the bar for controller stick or D-pad movement, except as a video starts playing. */
-    fun onMotion(event: MotionEvent) {
-        if (fromController(event) && SystemClock.uptimeMillis() >= quietUntil) show()
+    // Shows the prompt only if a switch between browsing and a player held for a second.
+    private val switched = object : Runnable {
+        var group = ""
+        override fun run() {
+            if (screen.group == group) trigger()
+        }
     }
 
     /**
-     * Playback just started: keep the picture clear for its first seconds. Moving the stick doesn't
-     * show the bar then, and it goes away, unless play/pause was pressed just now (resuming a
-     * paused video, the user is looking at the controls anyway).
+     * Playback just started: keep the picture clear for its first seconds (the prompt goes, and
+     * doesn't show then).
      */
+    /**
+     * The page shows (or no longer shows) a prompt of its own, such as SponsorBlock's "Skip intro?
+     * Press OK", in the same corner: the corner prompt goes and waits until it has gone.
+     */
+    fun pagePrompt(showing: Boolean) {
+        pagePrompt = showing
+        if (showing) hidePromptNow()
+    }
+
     fun playbackStarted() {
+        quietUntil = SystemClock.uptimeMillis() + PLAYBACK_QUIET_MS
+        if (prompt.visibility == VISIBLE) fadePrompt()
+    }
+
+    /**
+     * Takes each key from a device (not keys made from controller input to stand in for the
+     * remote's, which would count as the remote); true if it was consumed here: a press that opens
+     * or closes the card or the guide, and Start (held back, see [holdStart]). Remote keys hide the
+     * prompt at once.
+     */
+    fun onKey(event: KeyEvent): Boolean {
+        if (passing) return false
+        val controller = Controllers.onInput(context, event)
+        val key = event.keyCode
+        if (key == swallowed) {
+            if (event.action == KeyEvent.ACTION_UP) swallowed = null
+            return true
+        }
+        val press = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+        if (!controller) {
+            hidePromptNow()
+            if (card != null) {
+                // The remote's OK and Back stand for A and B; the rest waits for the card to go.
+                if (press && (key in selectKeys || key == KeyEvent.KEYCODE_BACK)) closeCard(key)
+                return true
+            }
+            if (guide != null && press) {
+                closeGuide(key)
+                if (key in selectKeys) mods?.invoke()
+                return true
+            }
+            return guide != null
+        }
+        if (press && controllerInput()) {
+            swallowed = key
+            return true
+        }
+        if (card != null) {
+            if (press && (key in selectKeys || key in backKeys)) closeCard(key)
+            return true
+        }
+        if (guide != null) {
+            if (press) {
+                closeGuide(key)
+                // A (OK) in the guide opens the Mods screen, the guide's one selectable row.
+                if (key in selectKeys) mods?.invoke()
+            }
+            return true
+        }
+        when (key) {
+            KeyEvent.KEYCODE_BUTTON_SELECT -> {
+                if (press) {
+                    swallowed = key
+                    openGuide()
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_BUTTON_START -> return startKey(event)
+        }
+        if (press) padKey(key)?.let { used(it) }
+        return false
+    }
+
+    /** Takes controller stick or D-pad movement; true if consumed (while the card or guide is up). */
+    fun onMotion(event: MotionEvent): Boolean {
+        if (!Controllers.isController(event)) return false
+        Controllers.onInput(context, event)
+        if (card != null || guide != null) return true
+        return moved(event) && controllerInput()
+    }
+
+    /**
+     * Start: a tap still plays or pauses (sent on as it is let go); held [START_HOLD_MS] it opens the
+     * guide. Held long enough by the system's long press too (adb's --longpress lets go right then).
+     */
+    private fun startKey(event: KeyEvent): Boolean {
+        val down = startDown
+        when {
+            event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 -> {
+                startDown = event
+                handler.postDelayed(startHeld, START_HOLD_MS)
+            }
+            down == null -> {}
+            event.action == KeyEvent.ACTION_DOWN -> if (event.isLongPress || event.eventTime - down.downTime >= START_HOLD_MS) holdStart()
+            event.eventTime - down.downTime >= START_HOLD_MS -> {
+                handler.removeCallbacks(startHeld)
+                startDown = null
+                openGuide()
+            }
+            else -> {
+                handler.removeCallbacks(startHeld)
+                startDown = null
+                used(PadKey.X) // Start is play/pause, as X
+                passing = true
+                try {
+                    send(down)
+                    send(event)
+                } finally {
+                    passing = false
+                }
+            }
+        }
+        return true
+    }
+
+    private fun holdStart() {
+        handler.removeCallbacks(startHeld)
+        if (startDown == null) return
+        startDown = null
+        swallowed = KeyEvent.KEYCODE_BUTTON_START
+        openGuide()
+    }
+
+    /**
+     * A controller button press or stick move: the first one ever, on a screen that allows it,
+     * shows the one-time card (true: the input is consumed); the first one in a player after
+     * [IDLE_MS] without any may show the prompt.
+     */
+    private fun controllerInput(): Boolean {
         val now = SystemClock.uptimeMillis()
-        quietUntil = now + PLAYBACK_QUIET_MS
-        if (now - lastPlayPause > JUST_PRESSED_MS && visibility == VISIBLE) {
-            handler.removeCallbacks(fade)
-            fade.run()
+        val idle = now - lastControllerAt > IDLE_MS
+        lastControllerAt = now
+        if (screen.intro && showCard()) return true
+        if (idle && screen.group == "player") trigger()
+        return false
+    }
+
+    private fun moved(event: MotionEvent): Boolean {
+        if (event.actionMasked != MotionEvent.ACTION_MOVE) return false
+        return listOf(MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_HAT_Y, MotionEvent.AXIS_X, MotionEvent.AXIS_Y)
+            .any { abs(event.getAxisValue(it)) >= 0.5f }
+    }
+
+    // ---- Corner prompt ----
+
+    /**
+     * Shows the corner prompt for the current screen, if a controller was the last input, playback
+     * didn't just start, it hasn't shown for this kind of screen in the last minute, and some of its
+     * hints aren't retired yet (shown [RETIRE_SHOWN] times, or their button used [RETIRE_USED]
+     * times here).
+     */
+    private fun trigger() {
+        val now = SystemClock.uptimeMillis()
+        if (!Controllers.lastWasController || now < quietUntil || card != null || guide != null || pagePrompt) return
+        if (lastShown[screen.group]?.let { now - it < REPEAT_MS } == true) return
+        val items = screen.prompt.filter { action ->
+            val id = action.id ?: return@filter true
+            prefs.getInt("shown.$id", 0) < RETIRE_SHOWN && prefs.getInt("used.$id", 0) < RETIRE_USED
+        }
+        if (items.isEmpty()) return
+        lastShown[screen.group] = now
+        prefs.edit().apply {
+            items.forEach { action -> action.id?.let { putInt("shown.$it", prefs.getInt("shown.$it", 0) + 1) } }
+        }.apply()
+
+        prompt.removeAllViews()
+        items.forEachIndexed { index, action ->
+            if (index > 0) {
+                prompt.addView(View(context).apply { setBackgroundColor(Color.argb(0x2E, 0xFF, 0xFF, 0xFF)) },
+                    LinearLayout.LayoutParams(dp(1), dp(18)).apply { marginStart = dp(16); marginEnd = dp(16) })
+            }
+            prompt.addView(item(action.keys, action.short, 24, 14f, 15f, 7, Color.WHITE))
+        }
+        handler.removeCallbacks(hidePrompt)
+        prompt.animate().cancel()
+        prompt.alpha = 0f
+        prompt.visibility = VISIBLE
+        prompt.animate().alpha(1f).setDuration(PROMPT_IN_MS).start()
+        handler.postDelayed(hidePrompt, PROMPT_IN_MS + PROMPT_SHOW_MS)
+    }
+
+    /** A button of the current screen's prompt was used here: the hint retires after a few. */
+    private fun used(key: PadKey) {
+        screen.prompt.filter { key in it.keys }.forEach { action ->
+            action.id?.let { prefs.edit().putInt("used.$it", prefs.getInt("used.$it", 0) + 1).apply() }
         }
     }
 
-    fun hide() {
-        handler.removeCallbacks(fade)
-        animate().cancel()
-        visibility = GONE
+    private fun fadePrompt() {
+        handler.removeCallbacks(hidePrompt)
+        if (prompt.visibility != VISIBLE) return
+        prompt.animate().cancel()
+        prompt.animate().alpha(0f).setDuration(PROMPT_OUT_MS).withEndAction { prompt.visibility = GONE }.start()
     }
 
-    private fun show() {
-        handler.removeCallbacks(fade)
-        if (visibility != VISIBLE || alpha < 1f) {
-            animate().cancel()
-            visibility = VISIBLE
-            animate().alpha(1f).setDuration(FADE_MS).start()
+    private fun hidePromptNow() {
+        handler.removeCallbacks(hidePrompt)
+        prompt.animate().cancel()
+        prompt.visibility = GONE
+    }
+
+    // ---- One-time card ----
+
+    /** The card, once per install; true if it showed. Goes with A or B (see [closeCard]). */
+    private fun showCard(): Boolean {
+        if (card != null || guide != null || prefs.getBoolean(INTRO_SHOWN, false)) return false
+        prefs.edit().putBoolean(INTRO_SHOWN, true).apply()
+        hidePromptNow()
+        val family = Controllers.family
+        val box = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.argb(0xF7, 0x16, 0x16, 0x1C)) // 97 %
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.argb(0x14, 0xFF, 0xFF, 0xFF))
+            }
+            setPadding(dp(36), dp(28), dp(36), dp(24))
         }
-        handler.postDelayed(fade, SHOW_MS)
-    }
-
-    private fun fromController(event: InputEvent) =
-        event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_JOYSTICK)
-
-    /** A controller button: coloured as on most controllers (A green, B red, X blue, Y yellow). */
-    private fun glyph(button: String): View = TextView(context).apply {
-        text = button
-        typeface = Typeface.DEFAULT_BOLD
-        gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, if (button.length > 1) 13f else 16f)
-        val (fill, ink) = when (button) {
-            "A" -> Color.rgb(0x3C, 0xA8, 0x45) to Color.WHITE
-            "B" -> Color.rgb(0xD8, 0x3A, 0x3A) to Color.WHITE
-            "X" -> Color.rgb(0x2F, 0x7C, 0xE0) to Color.WHITE
-            "Y" -> Color.rgb(0xF0, 0xB8, 0x10) to Color.rgb(0x20, 0x20, 0x20)
-            else -> Color.rgb(0x5A, 0x5A, 0x66) to Color.WHITE // shoulder buttons
+        val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(text("Using a controller", 22f, Color.WHITE, bold = true))
+        column.addView(text("The services show the remote's controls. On a controller these buttons do the same:", 15f, LEAD),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(4); bottomMargin = dp(18) })
+        CARD_ROWS.forEachIndexed { index, pair ->
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEachIndexed { column, (keys, label, note) ->
+                val cell = item(keys, label, 28, 15f, 16f, 10, Color.WHITE)
+                note?.let { cell.addView(text(" · $it", 14f, DIM), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
+                row.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (column > 0) marginStart = dp(28) })
+            }
+            column.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { if (index > 0) topMargin = dp(12) })
         }
-        setTextColor(ink)
-        // Face buttons are round; shoulder buttons (L1, R1) are wider pills.
-        background = GradientDrawable().apply {
-            setColor(fill)
-            if (button.length > 1) cornerRadius = dp(8).toFloat() else shape = GradientDrawable.OVAL
+        box.addView(column)
+        val foot = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(text("Hold", 15f, FOOT))
+            addView(Glyph(context, PadKey.START, family, 24, 13f), margins(start = 7, end = 7))
+            addView(text("any time to see this again", 15f, FOOT))
+            addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(20).toFloat() }
+                setPadding(dp(8), 0, dp(18), 0)
+                addView(Glyph(context, PadKey.A, family, 26, 14f), margins(end = 8))
+                addView(text("Got it", 15f, Color.rgb(0x11, 0x11, 0x11), bold = true))
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)))
         }
-        minWidth = dp(if (button.length > 1) 40 else 30)
-        height = dp(30)
-        setPadding(dp(4), 0, dp(4), 0)
+        box.addView(foot, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        val veil = FrameLayout(context).apply {
+            setBackgroundColor(Color.argb(0x8C, 0, 0, 0)) // 55 %
+            addView(box, LayoutParams(dp(600), dp(340), Gravity.CENTER))
+            alpha = 0f
+        }
+        addView(veil, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        veil.animate().alpha(1f).setDuration(PROMPT_IN_MS).start()
+        card = veil
+        return true
     }
 
-    private fun label(text: String) = TextView(context).apply {
-        this.text = text
-        setTextColor(Color.WHITE)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+    private fun closeCard(key: Int) {
+        swallowed = key
+        card?.let { removeView(it) }
+        card = null
     }
+
+    // ---- Guide ----
+
+    /** The guide: every button and what it does on this screen, those that do nothing dimmed. */
+    private fun openGuide() {
+        if (card != null) return
+        hidePromptNow()
+        if (guide != null) return
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(32), dp(40), dp(48), dp(27))
+        }
+        val frame = FrameLayout(context).apply {
+            setBackgroundColor(Color.argb(0xED, 0x10, 0x10, 0x16)) // 93 %
+            addView(View(context).apply { setBackgroundColor(Color.argb(0x14, 0xFF, 0xFF, 0xFF)) },
+                LayoutParams(dp(1), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START))
+            addView(panel, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        guide = frame
+        fillGuide()
+        addView(frame, LayoutParams(dp(GUIDE_WIDTH), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END))
+        frame.translationX = dp(GUIDE_WIDTH).toFloat()
+        frame.animate().translationX(0f).setDuration(GUIDE_SLIDE_MS).start()
+    }
+
+    private fun fillGuide() {
+        val panel = (guide as? ViewGroup)?.getChildAt(1) as? LinearLayout ?: return
+        val family = Controllers.family
+        panel.removeAllViews()
+        panel.addView(text("Controller", 20f, Color.WHITE, bold = true))
+        panel.addView(text(screen.title, 14f, DIM), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { topMargin = dp(2); bottomMargin = dp(18) })
+        fun row(action: Action, off: Boolean) {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                if (off) alpha = 0.45f
+            }
+            val glyphs = LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumWidth = dp(72)
+                action.keys.forEachIndexed { i, key -> addView(Glyph(context, key, family, 32, 18f), margins(start = if (i > 0) 4 else 0)) }
+            }
+            row.addView(glyphs)
+            val labels = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(text(action.label, 16f, Color.WHITE))
+                // "{A}" in a note: the button A as printed on this controller.
+                (action.note?.replace("{A}", family.name(PadKey.A)) ?: action.hold?.let { "Hold: $it" })?.let { addView(text(it, 13f, DIM)) }
+            }
+            row.addView(labels, margins(start = 12))
+            panel.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
+        }
+        screen.active.forEach { row(it, off = false) }
+        // Last of what works here (kept above the dimmed rows so a full guide fits a TV's height).
+        if (mods != null) row(MODS, off = false)
+        if (screen.off.isNotEmpty()) {
+            panel.addView(View(context).apply { setBackgroundColor(Color.argb(0x1F, 0xFF, 0xFF, 0xFF)) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply { topMargin = dp(8); bottomMargin = dp(8) })
+            screen.off.forEach { row(it, off = true) }
+        }
+        panel.addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
+        panel.addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(Glyph(context, PadKey.B, family, 22, 12f), margins(end = 7))
+            addView(text("or any button closes", 14f, DIM))
+        })
+    }
+
+    private fun closeGuide(key: Int) {
+        swallowed = key
+        val frame = guide ?: return
+        guide = null
+        frame.animate().translationX(dp(GUIDE_WIDTH).toFloat()).setDuration(GUIDE_SLIDE_MS).withEndAction { removeView(frame) }.start()
+    }
+
+    // ---- Views ----
+
+    /** Glyphs and a label in a row: "[L1][R1] Seek". */
+    private fun item(keys: List<PadKey>, label: String, glyph: Int, letterSp: Float, labelSp: Float, gap: Int, colour: Int) =
+        glyphRow(context, keys, label, glyph, letterSp, labelSp, gap, colour, Controllers.family)
+
+    private fun text(label: String, sp: Float, colour: Int, bold: Boolean = false) = label(context, label, sp, colour, bold)
 
     private fun margins(start: Int = 0, end: Int = 0) =
-        LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             marginStart = dp(start)
             marginEnd = dp(end)
         }
@@ -161,24 +496,222 @@ class ButtonHints(context: Context) : LinearLayout(context) {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onDetachedFromWindow() {
-        handler.removeCallbacks(fade)
+        handler.removeCallbacksAndMessages(null)
         super.onDetachedFromWindow()
     }
 
-    companion object {
-        const val SHOW_MS = 4000L // after the last controller input
-        const val FADE_MS = 250L
-        const val PLAYBACK_QUIET_MS = 6000L
-        const val JUST_PRESSED_MS = 1000L
-        private val dpadKeys = setOf(
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
-        )
-        private val playPauseButtons = setOf(KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_START)
+    /** One part of the picker's controller line: "[A] Open", or with [held], "Hold [A] ...". */
+    class LineItem(val keys: List<PadKey>, val label: String, val held: Boolean = false)
 
-        /** Where the bar goes in a FrameLayout over the screen: centred on the bottom edge. */
-        fun overlayParams(context: Context) = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-        ).apply { bottomMargin = (24 * context.resources.displayMetrics.density).toInt() }
+    companion object {
+        const val PREFS = "controller"
+        private const val INTRO_SHOWN = "intro_shown"
+        // playback.js's states, as screen kinds.
+        private const val PLAYING = "playing"
+        private const val PAUSED = "paused"
+        private const val LIVE = "live"
+        private const val BROWSE = "browse"
+        private const val UNKNOWN = "unknown"
+
+        const val PROMPT_IN_MS = 200L
+        const val PROMPT_SHOW_MS = 3000L
+        const val PROMPT_OUT_MS = 400L
+        const val PLAYBACK_QUIET_MS = 6000L
+        const val SWITCH_MS = 1000L // a browse/player switch must last this long to count
+        const val IDLE_MS = 30_000L
+        const val REPEAT_MS = 60_000L // at most one prompt per kind of screen in this time
+        const val RETIRE_SHOWN = 5
+        const val RETIRE_USED = 3
+        const val START_HOLD_MS = 500L
+        const val GUIDE_SLIDE_MS = 200L
+        const val GUIDE_WIDTH = 320 // dp
+
+        // Shared by every screen of the app: the user carries the controller from one to the next.
+        private val lastShown = mutableMapOf<String, Long>()
+        private var lastControllerAt = 0L
+
+        private val DIM = Color.rgb(0xA9, 0xA9, 0xB6)
+        private val LEAD = Color.rgb(0xBF, 0xBF, 0xCA)
+        private val FOOT = Color.rgb(0xC9, 0xC9, 0xD3)
+
+        private val selectKeys = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)
+        private val backKeys = setOf(KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK)
+
+        private fun padKey(keyCode: Int) = when (keyCode) {
+            KeyEvent.KEYCODE_BUTTON_X -> PadKey.X
+            KeyEvent.KEYCODE_BUTTON_Y -> PadKey.Y
+            KeyEvent.KEYCODE_BUTTON_L1 -> PadKey.L1
+            KeyEvent.KEYCODE_BUTTON_R1 -> PadKey.R1
+            else -> null
+        }
+
+        /** The one-time card's rows, two to a line. */
+        private val CARD_ROWS = listOf(
+            listOf(Triple(listOf(PadKey.A), "Select (OK)", null), Triple(listOf(PadKey.X), "Play / Pause", null)),
+            listOf(Triple(listOf(PadKey.B), "Back", "hold: all services"), Triple(listOf(PadKey.Y), "Search, menu or chapters", null)),
+            listOf(Triple(listOf(PadKey.MOVE), "Move (D-pad or stick)", null), Triple(listOf(PadKey.L1, PadKey.R1), "Rewind / Forward", null)),
+        )
+
+        private val BACK = Action(listOf(PadKey.B), "Back", hold = "back to all services")
+        private val MOVE = Action(listOf(PadKey.MOVE), "Move")
+        private val SELECT = Action(listOf(PadKey.A), "Select")
+        private val OFF_PLAY = Action(listOf(PadKey.X), "Play / Pause")
+        private val OFF_SEEK = Action(listOf(PadKey.L1, PadKey.R1), "Rewind / Forward")
+        private val MODS = Action(listOf(PadKey.L3), "Mods", note = "or press {A} now")
+        private val HIGHLIGHT = Action(listOf(PadKey.R3), "Jump to highlight")
+
+        /**
+         * A service's screen from what playback.js reported ([state]: "playing", "paused", "live",
+         * "browse" or null before it has), with [y] what Y does there (null: nothing), [chapters]
+         * true while Y opens a video's chapters, and [r3] whether R3 has a SponsorBlock highlight to
+         * jump to (null: R3 does nothing in this service).
+         */
+        fun serviceScreen(name: String, state: String?, y: String?, chapters: Boolean, r3: Boolean? = null): Screen {
+            val screen = baseScreen(name, state, y, chapters)
+            return when (r3) {
+                null -> screen
+                true -> Screen(screen.kind, screen.title, screen.active + HIGHLIGHT, screen.off, screen.prompt)
+                false -> Screen(screen.kind, screen.title, screen.active, screen.off + HIGHLIGHT, screen.prompt)
+            }
+        }
+
+        private fun baseScreen(name: String, state: String?, y: String?, chapters: Boolean): Screen = when (state) {
+            PLAYING, PAUSED -> {
+                val play = Action(listOf(PadKey.X), if (state == PLAYING) "Pause" else "Play", id = "player.X")
+                val seek = Action(listOf(PadKey.L1, PadKey.R1), "Rewind / Forward", "Seek", id = "player.seek")
+                val menu = y?.let { Action(listOf(PadKey.Y), it, id = "player.Y.$it") }
+                Screen(
+                    state, "$name · video $state",
+                    listOfNotNull(play, seek, menu, BACK), listOf(SELECT, MOVE),
+                    if (chapters && menu != null) listOf(menu, seek) else listOf(play, seek),
+                )
+            }
+            else -> {
+                // Browsing, and over live TV (which can't be paused or wound): A selects, Y is the menu.
+                val kind = state ?: UNKNOWN
+                val menu = y?.let { Action(listOf(PadKey.Y), it, id = "${if (state == LIVE) LIVE else BROWSE}.Y.$it") }
+                val title = when (state) {
+                    LIVE -> "$name · live TV"
+                    BROWSE -> "$name · browsing"
+                    else -> name
+                }
+                Screen(kind, title, listOfNotNull(SELECT, BACK, menu, MOVE), listOf(OFF_PLAY, OFF_SEEK), listOfNotNull(menu))
+            }
+        }
+
+        // The picker's buttons, here so the guide and the picker's line say the same.
+        fun pickerScreen() = Screen(
+            "picker", "Choosing a service",
+            listOf(
+                Action(listOf(PadKey.A), "Open", hold = "Mods, or add its tile"),
+                Action(listOf(PadKey.B), "Exit"),
+                Action(listOf(PadKey.Y), "Choose services"),
+                MOVE,
+            ),
+            listOf(OFF_PLAY, OFF_SEEK), emptyList(),
+        )
+
+        fun setupScreen(firstRun: Boolean) = Screen(
+            "setup", "Which services do you use?",
+            listOf(Action(listOf(PadKey.A), "Tick / untick"), Action(listOf(PadKey.B), if (firstRun) "Skip" else "Cancel"), MOVE),
+            listOf(OFF_PLAY, Action(listOf(PadKey.Y), "Choose services"), OFF_SEEK), emptyList(),
+        )
+
+        /** A service's Mods screen (see ModsActivity): A turns a mod on or off, or changes an option. */
+        fun modsScreen(name: String, a: String) = Screen(
+            "mods", "$name · mods",
+            listOf(Action(listOf(PadKey.A), a), BACK_ONLY, MOVE),
+            listOf(OFF_PLAY, Action(listOf(PadKey.Y), "Menu"), OFF_SEEK), emptyList(),
+        )
+
+        private val BACK_ONLY = Action(listOf(PadKey.B), "Back")
+
+        /** A service's menu in the picker (hold OK on its card): Open, Mods, Add its tile. */
+        fun menuScreen(name: String) = Screen(
+            "menu", "$name · menu",
+            listOf(SELECT, Action(listOf(PadKey.B), "Close"), MOVE),
+            listOf(OFF_PLAY, Action(listOf(PadKey.Y), "Choose services"), OFF_SEEK), emptyList(),
+        )
+
+        /**
+         * The picker's line for controller users, in place of the remote's (see [pickerLine]). Holding
+         * A opens the service's menu (Open, Mods, Add its tile).
+         */
+        val PICKER_LINE = listOf(
+            LineItem(listOf(PadKey.A), "Open"),
+            LineItem(listOf(PadKey.A), "More (Mods, add tile)", held = true),
+            LineItem(listOf(PadKey.Y), "Choose services"),
+        )
+
+        /**
+         * The picker's help line: [remote] (the remote's), or [PICKER_LINE] with the controller's
+         * glyphs while a controller was the last input. In the layout, so it covers nothing.
+         */
+        fun pickerLine(remote: TextView): View = object : FrameLayout(remote.context) {
+            private val listener = { update() }
+
+            init {
+                addView(remote, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+                update()
+            }
+
+            fun update() {
+                while (childCount > 1) removeViewAt(1)
+                val controller = Controllers.lastWasController
+                remote.visibility = if (controller) INVISIBLE else VISIBLE
+                if (!controller) return
+                val family = Controllers.family
+                val density = resources.displayMetrics.density
+                val line = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                PICKER_LINE.forEachIndexed { index, part ->
+                    val item = glyphRow(context, part.keys, part.label, 26, 14f, 16f, 8, FOOT, family)
+                    if (part.held) {
+                        item.addView(label(context, "Hold", 16f, FOOT, false), 0,
+                            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                                .apply { marginEnd = (8 * density).toInt() })
+                    }
+                    line.addView(item, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                        .apply { if (index > 0) marginStart = (28 * density).toInt() })
+                }
+                addView(line, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+            }
+
+            override fun onAttachedToWindow() {
+                super.onAttachedToWindow()
+                Controllers.listen(listener)
+                update()
+            }
+
+            override fun onDetachedFromWindow() {
+                Controllers.forget(listener)
+                super.onDetachedFromWindow()
+            }
+        }
+
+        private fun glyphRow(context: Context, keys: List<PadKey>, text: String, glyph: Int, letterSp: Float, labelSp: Float, gap: Int, colour: Int, family: PadFamily) =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                val px = (gap * resources.displayMetrics.density).toInt()
+                keys.forEach { key ->
+                    addView(Glyph(context, key, family, glyph, letterSp), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                        .apply { marginEnd = px })
+                }
+                addView(label(context, text, labelSp, colour, false))
+            }
+
+        private fun label(context: Context, text: String, sp: Float, colour: Int, bold: Boolean) = TextView(context).apply {
+            this.text = text
+            setTextColor(colour)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+            includeFontPadding = false
+        }
+
+        /** The overlay fills the screen over the page (or the picker). */
+        fun overlayParams() = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     }
 }
