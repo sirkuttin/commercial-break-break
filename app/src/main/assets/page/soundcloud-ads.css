@@ -1,0 +1,13 @@
+/* SoundCloud's mobile site (m.soundcloud.com): its banner ad slot. In the app's WebView it is
+   left empty but keeps (more than) its room: on the search page a blank band above the search box,
+   which pushed the box down over the result tabs (All, Tracks, People...). */
+[class*="BannerAd_Wrapper"] {
+  display: none !important;
+}
+
+/* The search page's sticky header kept a fixed 148px for the banner and the search box (the
+   banner's 88px scrolling away): now just the search box, which stays. */
+[class*="Header_SearchHeaderPlaceholder"] {
+  height: auto !important;
+  top: 0 !important;
+}

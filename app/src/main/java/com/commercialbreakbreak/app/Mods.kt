@@ -187,6 +187,8 @@ object Mods {
             id = "soundcloud.ads", services = setOf("soundcloud"), tv = false, group = Group.ADS,
             title = "Remove ads",
             summary = "Tracks play without an ad first.",
+            // The empty banner ad slot, which upset the search page's layout.
+            phoneAssets = listOf("soundcloud-ads.css"),
         ),
         Mod(
             id = "ytmusic.ads", services = setOf("ytmusic"), tv = false, group = Group.ADS,
