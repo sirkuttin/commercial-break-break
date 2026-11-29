@@ -79,4 +79,16 @@ class ModsTest {
         assertEquals("Remove ads on Spotify?", spotify.riskTitle)
         assertEquals("Spotify may close accounts that block ads.", spotify.riskLine)
     }
+
+    @Test
+    fun backgroundPlaySettingMatchesServices() {
+        // The setting is what turns background play on: a service with backgroundPlay but without
+        // the setting never gets it (Pluto TV once had no notification for that reason).
+        val mod = Mods.byId("phone.backgroundPlay")!!
+        for (id in listOf("youtube", "tubi", "pluto", "paramount", "soundcloud", "spotify", "ytmusic")) {
+            val service = Service.byId(id)!!
+            assertEquals(id, service.phone?.backgroundPlay == true, mod.appliesTo(id, tv = false))
+        }
+        assertTrue(Service.byId("pluto")!!.forPhone().backgroundPlay)
+    }
 }

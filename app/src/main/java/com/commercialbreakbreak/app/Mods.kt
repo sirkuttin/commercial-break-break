@@ -301,7 +301,7 @@ object Mods {
         ),
         Mod(
             // Set per service, like every mod (see key()).
-            id = "phone.backgroundPlay", services = setOf("youtube", "soundcloud", "spotify", "ytmusic"), tv = false,
+            id = "phone.backgroundPlay", services = setOf("youtube", "pluto", "soundcloud", "spotify", "ytmusic"), tv = false,
             group = Group.PLAYBACK,
             title = "Play in the background",
             summary = "Keeps playing when you leave the app or lock the screen.",

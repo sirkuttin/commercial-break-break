@@ -1,14 +1,14 @@
 // Background play, on phones and tablets for the services that have it (Service.Phone.backgroundPlay;
-// YouTube and the music services): a playing video keeps playing, as sound, when the app goes to the
-// background or the screen turns off, and the app shows a media notification for it (BackgroundPlay.kt,
-// PlaybackService.kt).
+// YouTube, Pluto TV and the music services): a playing video keeps playing, as sound, when the app
+// goes to the background or the screen turns off, and the app shows a media notification for it
+// (BackgroundPlay.kt, PlaybackService.kt). A muted video doesn't count as playing.
 //
 // - Sites pause their video when the page is hidden (YouTube keeps background play for Premium). The
 //   app keeps the page shown to WebView meanwhile (BackgroundPlay.PageView); should the page still be
 //   hidden while something plays, it is told it is visible: document.visibilityState and
 //   document.hidden say "visible", and the visibilitychange (and pagehide/freeze) events stop here,
 //   until the page is really shown again. Hidden while nothing plays, the page is told as usual.
-// - Reports what plays (title, channel, picture, position, whether there's a next video) to the app
+// - Reports what plays (title, channel, picture, position, whether there's a next video, whether it can go back) to the app
 //   through cb2Media, the app's message channel, given only to the service's own pages.
 // - Takes the notification's buttons from the app: play, pause, next, previous, seek. The page's own
 //   Media Session handlers (the ones Chrome's media notification would call) do them where it has set
@@ -56,9 +56,15 @@ function media() {
   return document.querySelector("video") ?? document.querySelector("audio");
 }
 
+// Playing with sound: a muted video (Pluto TV's preview of a live channel while you browse) is
+// left to pause in the background like any hidden page's, and starts no notification.
+function audible(m) {
+  return !m.paused && !m.ended && !m.muted && m.volume > 0;
+}
+
 function playing() {
   const m = media();
-  return Boolean(m && !m.paused && !m.ended);
+  return Boolean(m && audible(m));
 }
 
 // Caught on the way down, before the page's own listeners (this script runs before the page's).
@@ -133,6 +139,27 @@ function youTubePlayer() {
   return document.getElementById("movie_player");
 }
 
+// Pluto TV sets no metadata either; its player's store says what it plays: a live channel's
+// programme (from the guide, as it was when the channel was tuned), a movie or an episode.
+function plutoNowPlaying() {
+  const content = window.__tnPersistentPlayerStore__?.getState?.()?.content;
+  if (!content) return null;
+  if (content.kind === "channel" && content.tile) {
+    const tile = content.tile;
+    const channel = tile.channelName || "";
+    // Past the end of the programme it was tuned to: only the channel is known for sure.
+    if (Date.parse(tile.endDateISO) < Date.now()) return { title: channel, artist: "Pluto TV", artwork: tile.channelLogoUrl };
+    return { title: tile.name || tile.episodeTitle || channel, artist: channel, artwork: tile.contentImageUrl || tile.channelLogoUrl };
+  }
+  const item = content.item;
+  if (!item) return null;
+  if (content.kind === "episode") {
+    const number = item.seasonNum && item.episodeNum ? ` · S${item.seasonNum} E${item.episodeNum}` : "";
+    return { title: item.title || item.label || "", artist: (item.seriesTitle || "") + number, artwork: item.thumb || item.thumbnail };
+  }
+  return { title: content.catalogTitle || item.title || "", artist: "Pluto TV", artwork: item.thumbnail || item.thumb };
+}
+
 let lastReport = "";
 
 function report(force = false) {
@@ -140,17 +167,22 @@ function report(force = false) {
   const m = media();
   if (!m) return;
   const meta = navigator.mediaSession?.metadata;
-  // Where the page sets no metadata: YouTube's player says what it plays, other sites have their title.
+  // Where the page sets no metadata: YouTube's and Pluto's players say what they play, other sites
+  // have their title.
   const video = youTubePlayer()?.getVideoData?.();
+  const pluto = meta ? null : plutoNowPlaying();
+  // A live stream (duration Infinity) can't seek or restart.
+  const live = !Number.isFinite(m.duration);
   const state = {
-    playing: !m.paused && !m.ended,
-    title: meta?.title || video?.title || document.title.replace(/ - YouTube$/, ""),
-    artist: meta?.artist || video?.author || "",
-    artwork: largestArtwork(meta?.artwork) ?? (video?.video_id ? `https://i.ytimg.com/vi/${video.video_id}/hqdefault.jpg` : null),
-    duration: Number.isFinite(m.duration) ? m.duration : 0,
-    position: m.currentTime || 0,
+    playing: audible(m),
+    title: meta?.title || video?.title || pluto?.title || document.title.replace(/ - YouTube$/, ""),
+    artist: meta?.artist || video?.author || pluto?.artist || "",
+    artwork: largestArtwork(meta?.artwork) ?? (video?.video_id ? `https://i.ytimg.com/vi/${video.video_id}/hqdefault.jpg` : null) ?? pluto?.artwork ?? null,
+    duration: live ? 0 : m.duration,
+    position: live ? 0 : m.currentTime || 0,
     rate: m.playbackRate || 1,
     next: Boolean(handlers.nexttrack || youTubePlayer()?.nextVideo),
+    previous: Boolean(handlers.previoustrack || !live),
   };
   // Position aside, only changes are sent; the app works the position out from the rate meanwhile.
   const key = JSON.stringify({ ...state, position: 0 });
@@ -160,12 +192,12 @@ function report(force = false) {
 }
 
 // Media events don't bubble, so they are caught on the way down too.
-const MEDIA_EVENTS = ["play", "playing", "pause", "ended", "seeked", "ratechange", "durationchange", "emptied"];
+const MEDIA_EVENTS = ["play", "playing", "pause", "ended", "seeked", "ratechange", "durationchange", "emptied", "volumechange"];
 
 function onMediaEvent(event) {
   if (!(event.target instanceof HTMLMediaElement)) return;
   if (event.type === "play" || event.type === "playing") lastMedia = event.target;
-  report(event.type === "seeked" || event.type === "playing" || event.type === "pause");
+  report(event.type === "seeked" || event.type === "playing" || event.type === "pause" || event.type === "volumechange");
 }
 
 for (const type of MEDIA_EVENTS) document.addEventListener(type, onMediaEvent, true);
@@ -178,8 +210,27 @@ HTMLMediaElement.prototype.play = function (...args) {
     detached.add(this);
     for (const type of MEDIA_EVENTS) this.addEventListener(type, onMediaEvent);
   }
+  // Paused by the app: the page doesn't restart it.
+  if (this === held) return Promise.resolve();
   return realPlay.apply(this, args);
 };
+
+// A live stream the app paused. Pluto TV's live player can't pause: it plays its video again
+// whenever it pauses. So the page's play() is refused for it until the notification's play, a tap
+// or key in the page (which plays it again, live TV having no play button of its own) or a new
+// stream in it.
+let held = null;
+
+function release(resume) {
+  const m = held;
+  if (!m) return;
+  held = null;
+  if (resume && m.paused) realPlay.call(m).catch(() => {});
+}
+for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => release(true), true);
+document.addEventListener("loadstart", (event) => {
+  if (event.target === held) release(false);
+}, true);
 // The title can arrive after playback starts (the page's own title, where it sets no metadata).
 setInterval(report, 2000);
 
@@ -197,12 +248,17 @@ function command({ action, position }) {
   switch (action) {
     case "play":
       showPage();
-      if (handler) handler({ action: "play" });
+      if (held) release(true);
+      else if (handler) handler({ action: "play" });
       else m?.play();
       break;
     case "pause":
-      if (handler) handler({ action: "pause" });
-      else m?.pause();
+      if (handler) {
+        handler({ action: "pause" });
+      } else if (m) {
+        if (!Number.isFinite(m.duration)) held = m;
+        m.pause();
+      }
       break;
     case "next":
       if (handler) handler({ action: "nexttrack" });
@@ -210,7 +266,7 @@ function command({ action, position }) {
       break;
     case "previous":
       if (handler) handler({ action: "previoustrack" });
-      else if (m) m.currentTime = 0;
+      else if (m && Number.isFinite(m.duration)) m.currentTime = 0;
       break;
     case "seek":
       if (handler) handler({ action: "seekto", seekTime: position });

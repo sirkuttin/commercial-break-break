@@ -210,7 +210,7 @@ Long-press a service's icon in the app list for its menu: **Settings**, **Choose
 |---|---|---|
 | **YouTube** | m.youtube.com | Video ads and the feed's "Sponsored" items are removed; no "Open App" button or Premium offers; SponsorBlock; a **Chapters** button; [background play](#background-play). |
 | **Tubi** | tubitv.com (desktop version, its margins narrowed to fit a phone: the mobile site only offers "Play in the App") | Tubi's ad server is blocked as on TV, so movies start without a pre-roll and play on with no breaks. |
-| **Pluto TV** | pluto.tv (desktop version: the mobile site covers the page with "Download App") | Ad breaks are removed from movies and episodes, and the ad picture shown over a paused movie is blocked. Live channels keep their ads. |
+| **Pluto TV** | pluto.tv (desktop version: the mobile site covers the page with "Download App") | Ad breaks are removed from movies and episodes, and the ad picture shown over a paused movie is blocked. Live channels keep their ads. [Background play](#background-play). |
 | **Paramount+** | paramountplus.com (desktop version: the mobile site sends phones to Google Play) | **Live channels only:** sign-in, browsing and live TV work (1080p). Movies and episodes don't play ("error code: 3304"), because Paramount+'s license server refuses its website's licenses to Android's web view. Live channels keep their ads. |
 | **SoundCloud** | m.soundcloud.com, no account needed | The player's "play an ad first?" request and SoundCloud's ad servers are blocked, so every track starts straight away. |
 | **Spotify** | open.spotify.com | Signed out it only plays 30-second previews; sign in (free or Premium) to play whole songs. Ad blocking is a mod that is **off** unless you turn it on. |
@@ -220,13 +220,15 @@ Long-press a service's icon in the app list for its menu: **Settings**, **Choose
 
 ### Background play
 
-For YouTube and the music services: go Home, switch apps or turn the screen off while a video plays, and its sound goes on.
+For YouTube, Pluto TV and the music services: go Home, switch apps or turn the screen off while a video plays, and its sound goes on.
 
 - A media notification (also on the lock screen) shows the video's title, channel and picture, with previous, play/pause, next (where YouTube has a next video), a seek bar and close.
 - Headset and Bluetooth buttons work too, and the video pauses when headphones are unplugged.
 - Tap the notification to return to the video where it is.
-- The notification goes when the video has been paused for 10 minutes, when it's closed, or when you leave YouTube with Back or swipe it away in the recent apps.
+- The notification goes when the video has been paused for 10 minutes, when it's closed, or when you leave the service with Back or swipe it away in the recent apps.
 - Android 13 and later ask once whether the app may show notifications; background play also works without.
+- A muted video doesn't play on in the background. Pluto TV starts its live channels muted: tap the speaker on the player to hear it, and it plays on.
+- **Pluto TV:** movies and episodes show their title (an episode with its show, season and episode) and picture, with previous (back to the start) and a seek bar. A live channel shows the programme and channel, with play/pause and close only: live TV can't seek or go back. The programme name is the one on when you tuned in; once that programme has ended, the notification shows just the channel. Live channels keep their ads, in the background too.
 
 ![The media notification of a YouTube video playing in the background](screenshots/phone-background-play.png)
 
@@ -288,7 +290,7 @@ What makes a service work at all (Widevine for Paramount+, layout fixes, keys, v
 | Keep playing | YouTube; Tubi and Paramount+ (TV) | On on TV, off on phones | No "Are you still watching?" stop: YouTube's timer for it is removed from its data; on Tubi and Paramount+ the question is answered with Continue when it shows (only if the remote's focus is on a continue button). |
 | Chapters in one press | YouTube (TV) | On | Hold OK in a video (Y on a controller) for its chapters. |
 | Chapters button | YouTube (phone) | On | A Chapters button under the video. |
-| Play in the background | YouTube, SoundCloud, Spotify, YouTube Music (phones) | On | Plays on with the app in the background or the screen off. |
+| Play in the background | YouTube, Pluto TV, SoundCloud, Spotify, YouTube Music (phones) | On | Plays on with the app in the background or the screen off. |
 | Sleep timer | Every service | Off | A tool, always last: its page offers Off or 15 minutes to 2 hours (choosing one starts it), and **When time is up**: Pause or Close the app (a TV then shows its home screen). It acts in every open service, also one playing in the background, then turns itself off. The row says when it goes off. |
 
 ## Updates

@@ -63,6 +63,8 @@ class PlaybackService : Service() {
         val position: Double,
         val rate: Double,
         val next: Boolean,
+        /** False where previous would do nothing (a live channel can't restart). */
+        val previous: Boolean = true,
         /** When [position] was reported (SystemClock.elapsedRealtime). */
         val at: Long = SystemClock.elapsedRealtime(),
     )
@@ -178,7 +180,8 @@ class PlaybackService : Service() {
                 .build(),
         )
         var actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
-            PlaybackState.ACTION_STOP or PlaybackState.ACTION_SKIP_TO_PREVIOUS
+            PlaybackState.ACTION_STOP
+        if (state.previous) actions = actions or PlaybackState.ACTION_SKIP_TO_PREVIOUS
         if (state.duration > 0) actions = actions or PlaybackState.ACTION_SEEK_TO
         if (state.next) actions = actions or PlaybackState.ACTION_SKIP_TO_NEXT
         session.setPlaybackState(
@@ -207,15 +210,24 @@ class PlaybackService : Service() {
             .setCategory(Notification.CATEGORY_TRANSPORT)
             .setOngoing(playing)
             .setShowWhen(false)
-            .addAction(button(R.drawable.ic_media_previous, "Previous", ACTION_PREVIOUS))
-            .addAction(
-                if (playing) button(R.drawable.ic_media_pause, "Pause", ACTION_PAUSE)
-                else button(R.drawable.ic_media_play, "Play", ACTION_PLAY),
-            )
-        if (state.next) builder.addAction(button(R.drawable.ic_media_next, "Next", ACTION_NEXT))
+        // The compact view (and Android 12 and earlier's lock screen) shows previous, play/pause, next.
+        val compact = mutableListOf<Int>()
+        if (state.previous) {
+            builder.addAction(button(R.drawable.ic_media_previous, "Previous", ACTION_PREVIOUS))
+            compact += 0
+        }
+        compact += compact.size
+        builder.addAction(
+            if (playing) button(R.drawable.ic_media_pause, "Pause", ACTION_PAUSE)
+            else button(R.drawable.ic_media_play, "Play", ACTION_PLAY),
+        )
+        if (state.next) {
+            builder.addAction(button(R.drawable.ic_media_next, "Next", ACTION_NEXT))
+            compact += compact.size
+        }
         builder.addAction(button(R.drawable.ic_media_close, "Close", ACTION_CLOSE))
         val notification = builder
-            .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, *(if (state.next) intArrayOf(2) else intArrayOf())))
+            .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(*compact.toIntArray()))
             .build()
 
         // Started with startForegroundService, so in the foreground at once; it stays there while

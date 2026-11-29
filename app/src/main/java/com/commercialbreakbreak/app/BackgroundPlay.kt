@@ -84,6 +84,7 @@ class BackgroundPlay(private val activity: Activity, private val view: PageView,
                     position = optDouble("position", 0.0),
                     rate = optDouble("rate", 1.0),
                     next = optBoolean("next"),
+                    previous = optBoolean("previous", true),
                 )
             }
         }.getOrElse {
