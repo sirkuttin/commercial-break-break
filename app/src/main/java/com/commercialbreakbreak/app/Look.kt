@@ -18,6 +18,7 @@ import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.Window
 import android.view.WindowInsetsController
+import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -50,11 +51,14 @@ object Look {
     const val SAFE_TOP = 27
 
     /**
-     * Phones: light (white) status and navigation bar icons, for the app's dark screens. Left to the
-     * theme they could come out dark on the dark background (the first-run checklist on Android 17),
-     * so every phone screen sets them; call after setContentView.
+     * Phones: the status bar shown, with light (white) status and navigation bar icons, for the app's
+     * dark screens. The app's theme is a TV's (full screen), so a phone screen on it had a blank strip
+     * where the status bar belongs (the first-run checklist, on Android 17), and the icons left to the
+     * theme could come out dark on the dark background. Every phone screen calls this after
+     * setContentView.
      */
     fun lightBarIcons(window: Window) {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         if (Build.VERSION.SDK_INT >= 30) {
             window.insetsController?.setSystemBarsAppearance(
                 0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
