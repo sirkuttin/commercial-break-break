@@ -231,7 +231,16 @@ object Mods {
             summary = "Playback goes on with the app in the background or the screen off.",
             apply = Apply.RESTART,
         ),
-    )
+    ) + listOf("youtube", "ytmusic", "x", "spotify", "soundcloud").map { service ->
+        // Privacy: one per service with share links that carry tracking (Bluesky's don't).
+        Mod(
+            id = "$service.cleanLinks", services = setOf(service), tv = false, group = Group.PRIVACY,
+            title = "Clean links",
+            summary = "Links you copy or share lose their tracking (si=, utm_…, fbclid, …)" +
+                if (service == "youtube") ", and links out skip YouTube's redirect." else ".",
+            phoneAssets = listOf("clean-links.js"),
+        )
+    }
 
     private val byId = all.associateBy { it.id }
 
