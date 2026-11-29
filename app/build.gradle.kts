@@ -65,5 +65,11 @@ android {
 dependencies {
     // Document-start page scripts (WebViewCompat.addDocumentStartJavaScript).
     implementation("androidx.webkit:webkit:1.18.0")
+    // Debug builds only: the native-player feasibility test (src/debug, NativePlayerSpike.kt).
+    // Release builds don't include Media3.
+    debugImplementation("androidx.media3:media3-exoplayer:1.11.1")
+    debugImplementation("androidx.media3:media3-exoplayer-dash:1.11.1")
+    debugImplementation("androidx.media3:media3-exoplayer-hls:1.11.1")
+    debugImplementation("androidx.media3:media3-ui:1.11.1")
     testImplementation("junit:junit:4.13.2")
 }
