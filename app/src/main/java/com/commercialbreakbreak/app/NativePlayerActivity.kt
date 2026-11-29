@@ -46,6 +46,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -105,6 +106,8 @@ class NativePlayerActivity : Activity() {
     private var next: PlayerTitle? = null
     private var nextLookedUp = false
     private var videoLine = ""
+    /** The current title's quality was compared with the page's (see [checkTracks]). */
+    private var qualityChecked = false
     /** A touch screen (a phone or tablet): touch controls, in landscape. */
     private var touch = false
 
@@ -198,6 +201,7 @@ class NativePlayerActivity : Activity() {
         startPosition = position
         attempt = 0
         started = false
+        qualityChecked = false
         next = null
         nextLookedUp = false
         showTitle()
@@ -240,6 +244,73 @@ class NativePlayerActivity : Activity() {
         }
     }
 
+    // ---- Never worse than the page ----
+
+    /** True while the title playing is the one the page handed over and could play itself as well. */
+    private fun pageComparable() =
+        source.pageCanPlay && source.pageHeight > 0 && title.id == handover?.source?.first?.id
+
+    /**
+     * The manifest [title] was started with, as played (the ad breaks removed); loader thread. If it
+     * lists nothing better than the page plays, the next way is tried (Pluto: the page's app at
+     * L1), and when none is left the page plays it.
+     */
+    private fun manifestRead(manifest: ByteArray, wanted: PlayerTitle, way: Int) {
+        val renditions = runCatching { PlayerDiagnostics.videoRenditions(manifest) }.getOrNull() ?: return
+        val listed = renditions.maxOfOrNull { it.height } ?: return
+        Log.i(TAG, "manifest video: ${renditions.distinctBy { it.height }.joinToString(", ")} (${renditions.size} in all)")
+        handler.post {
+            if (closing || started || wanted.id != title.id || way != this.way || !pageComparable()) return@post
+            if (NativePlayer.quality(listed, listed, source.pageHeight) != NativePlayer.Quality.NOT_LISTED) return@post
+            Log.w(TAG, "way ${way + 1} lists ${listed}p at best, no better than the page's ${source.pageHeight}p")
+            player?.release()
+            player = null
+            source.failed(way)
+            tryNext()
+        }
+    }
+
+    /**
+     * A period's tracks are known: if it lists versions better than the page plays but the player
+     * can use none of them here (the device's limits), the page's own player is as good, and takes
+     * over from the same place. Decided once per title, on the first period that lists better.
+     */
+    private fun checkTracks(tracks: Tracks) {
+        if (qualityChecked || closing || !pageComparable()) return
+        val video = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO && it.length > 0 }
+        if (video.isEmpty()) return
+        fun best(group: Tracks.Group, use: (Int) -> Boolean) = (0 until group.length).filter(use).maxOfOrNull { group.getTrackFormat(it).height } ?: 0
+        val listed = video.maxOf { group -> best(group) { true } }
+        val playable = video.maxOf { group -> best(group) { group.isTrackSupported(it) && group.isTrackSelected(it) } }
+        // A period with nothing better (a clip, or a stream without HD, which manifestRead handles): wait.
+        if (listed <= source.pageHeight) return
+        qualityChecked = true
+        Log.i(TAG, "best version ${playable}p playable of ${listed}p listed; the page plays ${source.pageHeight}p")
+        if (NativePlayer.quality(listed, playable, source.pageHeight) != NativePlayer.Quality.NOT_PLAYABLE) return
+        val position = if (started) player?.currentPosition ?: startPosition else startPosition
+        Log.w(TAG, "can't play better than the page here: the page plays ${title.id} from ${position / 1000} s")
+        savePosition()
+        source.words.pageAsGood?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
+        close(NativePlayer.Ending.Page(position))
+    }
+
+    /**
+     * Video versions up to the screen's real size. On a TV, Media3 takes the screen size from the
+     * vendor.display-size property when it is set, over the display's mode; the onn 4K Pro (on a TV
+     * whose EDID it doesn't recognise) reports a smaller size there than its 1080p mode, which
+     * capped the versions at 480p. The larger of the two is used.
+     */
+    private fun limitToScreen(p: ExoPlayer) {
+        val media3 = Util.getCurrentDisplayModeSize(this)
+        val mode = runCatching {
+            getSystemService(android.hardware.display.DisplayManager::class.java)
+                .getDisplay(android.view.Display.DEFAULT_DISPLAY).mode.let { android.graphics.Point(it.physicalWidth, it.physicalHeight) }
+        }.getOrNull()
+        val bigger = mode != null && mode.x.toLong() * mode.y > media3.x.toLong() * media3.y
+        Log.i(TAG, "screen: Media3 ${media3.x}x${media3.y}, display mode ${mode?.let { "${it.x}x${it.y}" } ?: "?"}" +
+            if (bigger) ": the display mode is used" else "")
+        if (bigger) p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setViewportSize(mode!!.x, mode.y, true).build()    }
+
     private fun play(stream: PlayerStream, way: Int) {
         this.way = way
         player?.release()
@@ -248,7 +319,19 @@ class NativePlayerActivity : Activity() {
         val license = HttpMediaDrmCallback(stream.license, true,
             DefaultHttpDataSource.Factory().setUserAgent(stream.userAgent).setDefaultRequestProperties(stream.licenseHeaders))
         val drm = DefaultDrmSessionManager.Builder()
-            .setUuidAndExoMediaDrmProvider(C.WIDEVINE_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
+            .setUuidAndExoMediaDrmProvider(C.WIDEVINE_UUID) { uuid ->
+                FrameworkMediaDrm.DEFAULT_PROVIDER.acquireExoMediaDrm(uuid).also { drm ->
+                    // The licence's keys and whether each may be used (an HD key held back for want
+                    // of HDCP shows as "output not allowed").
+                    runCatching {
+                        drm.setOnKeyStatusChangeListener { _, _, keys, _ ->
+                            Log.i(TAG, "licence keys: " + keys.joinToString(", ") { k ->
+                                k.keyId.takeLast(4).joinToString("") { "%02x".format(it) } + " " + keyStatus(k.statusCode)
+                            })
+                        }
+                    }
+                }
+            }
             .apply {
                 if (stream.mixedClear) {
                     // Pluto's stitched manifests can mix clear clips with encrypted parts of the title.
@@ -260,8 +343,10 @@ class NativePlayerActivity : Activity() {
             .build(license)
         val rewrite = stream.rewrite
         val mod = stream.rewriteMod
+        val wanted = title
+        val read = { manifest: ByteArray -> manifestRead(manifest, wanted, way) }
         val sources = DefaultMediaSourceFactory(DataSource.Factory {
-            ManifestRewriting(http.createDataSource(), stream.manifest, rewrite) { if (mod != null) Mods.acted(applicationContext, source.service, mod) }
+            ManifestRewriting(http.createDataSource(), stream.manifest, rewrite, read) { if (mod != null) Mods.acted(applicationContext, source.service, mod) }
         }).setDrmSessionManagerProvider { drm }
         val p = ExoPlayer.Builder(this)
             .setMediaSourceFactory(sources)
@@ -273,6 +358,9 @@ class NativePlayerActivity : Activity() {
             .build()
         player = p
         applyTrackChoices(p)
+        PlayerDiagnostics.logDevice(this)
+        limitToScreen(p)
+        tracksLine = ""
         playerView.player = p
         p.addListener(PlayerEvents())
         p.addAnalyticsListener(Analytics())
@@ -333,14 +421,39 @@ class NativePlayerActivity : Activity() {
             updatePip()
         }
 
-        override fun onVideoSizeChanged(videoSize: VideoSize) = updatePip()
+        override fun onVideoSizeChanged(videoSize: VideoSize) {
+            updatePip()
+            // The badge says what is on screen now, not what the decoder was last fed (an
+            // adaptive switch reaches the screen seconds after the new version starts loading).
+            if (videoSize.height > 0) {
+                quality.text = qualityLabel(videoSize.height)
+                Log.i(TAG, "on screen ${videoSize.width}x${videoSize.height}")
+            }
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            checkTracks(tracks)
+            val line = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.joinToString(" | ") { group ->
+                (0 until group.length).joinToString(", ") { i ->
+                    val f = group.getTrackFormat(i)
+                    "${f.width}x${f.height} ${f.bitrate / 1000}k ${f.codecs} ${C.getFormatSupportString(group.getTrackSupport(i))}" +
+                        if (group.isTrackSelected(i)) " (selected)" else ""
+                }
+            }
+            if (line != tracksLine) {
+                tracksLine = line
+                Log.i(TAG, "video tracks: ${line.ifEmpty { "none" }}")
+            }
+        }
     }
+
+    /** The video tracks last logged (only changes are logged: Pluto's titles are many periods). */
+    private var tracksLine = ""
 
     private inner class Analytics : AnalyticsListener {
         override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
             videoLine = "${format.width}x${format.height} ${format.bitrate / 1000} kbps ${format.codecs}"
             Log.i(TAG, "video $videoLine")
-            quality.text = qualityLabel(format.height)
         }
 
         override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
@@ -1187,9 +1300,13 @@ class NativePlayerActivity : Activity() {
         }
     }
 
-    /** Hands every request through, but serves the manifest rewritten by [rewrite] (the ad breaks removed) when it has one. */
+    /**
+     * Hands every request through, but serves the manifest rewritten by [rewrite] (the ad breaks
+     * removed) when it has one, and tells [read] the manifest as served.
+     */
     private class ManifestRewriting(
-        private val upstream: DataSource, manifest: String, private val rewrite: ((ByteArray) -> ByteArray?)?, private val acted: () -> Unit,
+        private val upstream: DataSource, manifest: String, private val rewrite: ((ByteArray) -> ByteArray?)?,
+        private val read: (ByteArray) -> Unit, private val acted: () -> Unit,
     ) : DataSource {
         private val manifestPath = Uri.parse(manifest).path
         private var buffered: ByteArrayDataSource? = null
@@ -1199,11 +1316,12 @@ class NativePlayerActivity : Activity() {
 
         override fun open(dataSpec: DataSpec): Long {
             uri = dataSpec.uri
-            if (rewrite == null || dataSpec.uri.path != manifestPath) return upstream.open(dataSpec)
+            if (dataSpec.uri.path != manifestPath) return upstream.open(dataSpec)
             upstream.open(dataSpec)
             val body = try { readAll(upstream) } finally { upstream.close() }
-            val rewritten = runCatching { rewrite!!.invoke(body) }.onFailure { Log.w(TAG, "manifest left unchanged: $it") }.getOrNull()
+            val rewritten = rewrite?.let { runCatching { it(body) }.onFailure { Log.w(TAG, "manifest left unchanged: $it") }.getOrNull() }
             if (rewritten != null) acted()
+            runCatching { read(rewritten ?: body) }.onFailure { Log.w(TAG, "manifest not read: $it") }
             val source = ByteArrayDataSource(rewritten ?: body)
             buffered = source
             return source.open(DataSpec(dataSpec.uri))
@@ -1231,6 +1349,16 @@ class NativePlayerActivity : Activity() {
             }
             return out.toByteArray()
         }
+    }
+
+    private fun keyStatus(code: Int) = when (code) {
+        0 -> "usable"
+        1 -> "expired"
+        2 -> "output not allowed"
+        3 -> "pending"
+        4 -> "internal error"
+        5 -> "usable in future"
+        else -> "status $code"
     }
 
     private companion object {

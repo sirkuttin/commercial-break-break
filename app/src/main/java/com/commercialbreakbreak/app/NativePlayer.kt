@@ -95,6 +95,26 @@ object NativePlayer {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
     }
 
+    /** How a stream's best video compares with what the service's page plays (see [quality]). */
+    enum class Quality {
+        /** The player can play better than the page (or the page's quality is unknown). */
+        BETTER,
+        /** The stream lists nothing better than the page: another way of asking for it may. */
+        NOT_LISTED,
+        /** Better versions are listed, but this device's player can't use them: the page is as good. */
+        NOT_PLAYABLE,
+    }
+
+    /**
+     * Compares the tallest video version [listed] and the tallest the player can play here
+     * ([playable], px) with the page's own [page] height (0: unknown, nothing to compare).
+     */
+    fun quality(listed: Int, playable: Int, page: Int): Quality = when {
+        page <= 0 || playable > page -> Quality.BETTER
+        listed <= page -> Quality.NOT_LISTED
+        else -> Quality.NOT_PLAYABLE
+    }
+
     /** The player is done with its title; the page hears of it when it shows (see [ServiceActivity]). */
     fun end(handover: Handover, ending: Ending) {
         if (handover.ending != null) return
@@ -158,6 +178,12 @@ interface PlayerSource {
     val restart: Boolean
     /** The page can play the title itself if the player can't ([NativePlayer.Ending.Page]). */
     val pageCanPlay: Boolean
+    /**
+     * The video height the service's own player reaches (Pluto's page: 576), or 0 if unknown. Where
+     * the page can play the title, the player hands it back when it can do no better (see
+     * [NativePlayerActivity]): never worse than the page.
+     */
+    val pageHeight: Int get() = 0
     /** The player's words, which differ by service. */
     val words: Words
 
@@ -192,6 +218,8 @@ interface PlayerSource {
         val pagePlays: String? = null,
         /** Said when playback stops part way and the page goes on with it. */
         val pageGoesOn: String? = null,
+        /** Said when the player can do no better than the page here ([pageHeight]) and the page plays it. */
+        val pageAsGood: String? = null,
         /** The words when the title can't play at all (and the page can't either). */
         val cannotPlay: String = "This title didn't start.",
     )

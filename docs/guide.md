@@ -156,7 +156,7 @@ Pluto TV's web app only gets 576p, so on a TV box whose copy protection is hardw
 | Back | B | Closes the player, back to Pluto |
 | Home (or a PiP key) | | Picture-in-picture (below) |
 
-The overlay shows the title (for an episode the show, season, episode and name), the quality (**HD 1080p**), a progress bar with the time played and left, and the keys. It goes after 4 seconds while playing and stays while paused. With a controller, hold **Start** or press **Select** for the controller guide of the player.
+The overlay shows the title (for an episode the show, season, episode and name), the quality on screen at the moment (**HD 1080p**, **HD 720p**, or the height, such as **576p**), a progress bar with the time played and left, and the keys. It goes after 4 seconds while playing and stays while paused. With a controller, hold **Start** or press **Select** for the controller guide of the player.
 
 **Subtitles & audio:** Pluto's subtitles (most titles have English) and, where a title has more than one, its audio languages. Your choice is kept for the next titles.
 
@@ -170,7 +170,7 @@ The overlay shows the title (for an episode the show, season, episode and name),
 
 **Picture-in-picture:** press **Home** while a title plays and it shrinks into a corner of the screen and plays on while you do something else. **Open Pluto TV CB² again** (its tile, or from the picker) and the player comes back full screen. On remotes with a picture-in-picture (window) key, that key opens the small window's own menu: **Full screen**, **×** (close) and pause. TV boxes without picture-in-picture pause the title instead; opening Pluto TV CB² again brings it back where it was.
 
-**If it doesn't work:** the HD player first asks Pluto for 1080p, then for 720p; if neither plays, Pluto's own player plays the title as before (a note says so), from where the HD player was. To turn the HD player off, use **Play in HD (our own player)** in Pluto TV's [Settings](#settings). Pluto could stop it working at any time.
+**If it doesn't work:** the HD player first asks Pluto for 1080p, then for 720p; if neither plays, Pluto's own player plays the title as before (a note says so), from where the HD player was. It never plays worse than Pluto's own player: if the best it could play on your box is no better than Pluto's 576p, Pluto's player takes over at once, from the same place ("HD isn't available on this TV"). To turn the HD player off, use **Play in HD (our own player)** in Pluto TV's [Settings](#settings). Pluto could stop it working at any time.
 
 Not (yet) in the HD player: your watch progress isn't sent to Pluto (Pluto's "Keep watching" doesn't move while you watch in HD), live channels, and phones and tablets.
 

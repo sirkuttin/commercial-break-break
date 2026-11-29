@@ -67,6 +67,8 @@ class PlutoSource(
     override val pageStart get() = request.pageStart
     override val restart get() = request.restart
     override val pageCanPlay = true
+    /** Pluto's web player plays at up to 576p (1024x576), see [PlutoSession]. */
+    override val pageHeight = 576
     override val words = PlayerSource.Words(
         starting = "Starting in HD…",
         retrying = "Trying again…",
@@ -74,6 +76,7 @@ class PlutoSource(
         back = "Back to Pluto",
         pagePlays = "HD didn't start. Playing in Pluto's own player.",
         pageGoesOn = "HD playback stopped. Continuing in Pluto's own player.",
+        pageAsGood = "HD isn't available on this TV. Playing in Pluto's own player.",
     )
 
     private val identities = PlutoSession.identities(request.page)
