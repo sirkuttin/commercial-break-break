@@ -213,8 +213,9 @@ HTMLMediaElement.prototype.play = function (...args) {
     detachedList.push(new WeakRef(this));
     for (const type of MEDIA_EVENTS) this.addEventListener(type, onMediaEvent);
   }
-  // Paused by the app: the page doesn't restart it.
-  if (this === held) return Promise.resolve();
+  // Paused by the app (the notification's pause of a live stream, or the sleep timer): the page
+  // doesn't restart it.
+  if (this === held || asleep) return Promise.resolve();
   return realPlay.apply(this, args);
 };
 
@@ -254,8 +255,21 @@ function pause(m) {
 
 // The sleep timer (ServiceActivity.sleepNow): everything stops. The page's own pause first (its Media
 // Session handler, which also stops a queue from moving on), then every media element still playing,
-// in the document or kept out of it (SoundCloud's new Audio()).
+// in the document or kept out of it (SoundCloud's new Audio()). It stays stopped: until the user taps
+// or presses a key in the page, or plays from the notification, whatever the page starts by itself
+// (YouTube Music moved on to the next song as the last one was paused) is paused again.
+let asleep = false;
+
+function wake() {
+  asleep = false;
+}
+for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, wake, true);
+document.addEventListener("play", (event) => {
+  if (asleep && event.target instanceof HTMLMediaElement) event.target.pause();
+}, true);
+
 function sleep() {
+  asleep = true;
   try {
     handlers.pause?.({ action: "pause" });
   } catch (e) {
@@ -270,6 +284,7 @@ function sleep() {
 }
 
 function command({ action, position }) {
+  if (action === "play" || action === "next" || action === "previous") wake();
   const m = media();
   const handler = handlers[action === "next" ? "nexttrack" : action === "previous" ? "previoustrack" : action === "seek" ? "seekto" : action];
   switch (action) {
