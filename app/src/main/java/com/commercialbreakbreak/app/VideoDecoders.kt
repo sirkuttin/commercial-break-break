@@ -67,7 +67,27 @@ object VideoDecoders {
             },
             "arib-std-b67".takeIf { Display.HdrCapabilities.HDR_TYPE_HLG in hdrTypes },
         )))
+        display?.let { screen(it) }?.let { result.put("display", it) }
         return result.toString()
+    }
+
+    /**
+     * The picture the display is sent, as the most a video needs: the current mode's size (landscape)
+     * and refresh rate. On a TV box that is the HDMI output mode the user (or the box's automatic
+     * choice) set, so a box sending 1080p to the TV gets nothing sharper than 1080p even where its
+     * decoder plays 4K, and 60 fps only at 60 Hz: anything more is scaled or dropped by the box
+     * anyway, for more data and decoding work. The other modes the TV supports aren't used: WebView
+     * never switches modes. A refresh rate the mode can switch to seamlessly (API 31) counts as its own.
+     */
+    private fun screen(display: Display): JSONObject? {
+        val mode = display.mode ?: return null
+        val (width, height) = mode.physicalWidth to mode.physicalHeight
+        if (width <= 0 || height <= 0) return null
+        val rates = listOf(mode.refreshRate) + if (Build.VERSION.SDK_INT >= 31) mode.alternativeRefreshRates.toList() else emptyList()
+        return JSONObject()
+            .put("width", maxOf(width, height))
+            .put("height", minOf(width, height))
+            .put("fps", rates.max().toDouble())
     }
 
     private fun isHardware(info: MediaCodecInfo): Boolean =

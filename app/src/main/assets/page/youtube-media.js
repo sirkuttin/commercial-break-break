@@ -4,7 +4,8 @@
 // height=2160; framerate=60'). WebView ignores those extra parameters and says yes to anything, even
 // width=99999, so the TV app concludes they don't work and falls back to guessing: no 60 fps video
 // at all, and nothing sharper than the player's size in CSS pixels (960x540, so 720p). Here a query
-// is answered from the hardware decoders' real limits and the display's HDR support, and from how
+// is answered from the hardware decoders' real limits, the display's output mode (no more than it
+// shows: a 1080p screen gets 1080p at most) and HDR support, and from how
 // much video WebView has managed to show on this device (see the end), so the TV app offers every
 // quality the device plays and none that would stall or stutter.
 
@@ -69,6 +70,10 @@ function decodes({ mime, params }) {
   if ([width, height, fps].some((n) => !Number.isFinite(n) || n < 0)) return false;
   // The smallest listed size the video fits in (either way round), and the frame rate decoded there.
   const [long, short] = width >= height ? [width, height] : [height, width];
+  // Nothing sharper or faster than the screen is sent (see VideoDecoders.screen): on a 1080p output
+  // the most is 1080p, and 60 fps only at 60 Hz (59.94 Hz counts as 60).
+  const screen = videoDecoders.display;
+  if (screen && (long > screen.width || short > screen.height || fps > screen.fps + 0.5)) return false;
   const size = decoder.sizes.find(([w, h]) => long <= w && short <= h);
   if (!size || size[2] === 0) return false;
   if (width * height * fps >= showLimit()) return false;
