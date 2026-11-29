@@ -148,7 +148,7 @@ class PickerActivity : Activity() {
     }
 
     /**
-     * A service's sheet, from holding OK (or A) on its tile: its Mods screen, or add its own tile to
+     * A service's sheet, from holding OK (or A) on its tile: its Settings screen, or add its own tile to
      * the home screen (a short press opens the service). Back or Cancel closes it. The tiles behind
      * can't take the focus meanwhile.
      */
@@ -156,7 +156,7 @@ class PickerActivity : Activity() {
         closeMenu()
         val card = cards[tile.id] ?: return
         val options = listOf(
-            option("Mods") {
+            option("Settings") {
                 closeMenu()
                 startActivity(Intent(this, ModsActivity::class.java).putExtra(ModsActivity.SERVICE, tile.id))
             },

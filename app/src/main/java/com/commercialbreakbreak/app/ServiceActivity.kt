@@ -69,10 +69,8 @@ abstract class ServiceActivity : Activity() {
     private lateinit var requests: Requests
     /** The page scripts added for [mods], replaced when they change. */
     private var scripts: ScriptHandler? = null
-    /** The page that last reported over cb2Mod (see [watchMods]): it gets OK while it shows a prompt. */
+    /** The page that last reported over cb2Mod (see [watchMods]): it gets R3's jump to the highlight. */
     private var modPage: JavaScriptReplyProxy? = null
-    /** True while a mod's prompt ("Skip intro?") is on screen, which OK accepts (TVs). */
-    private var prompt = false
     /** True while the video on screen has a SponsorBlock highlight R3 jumps to (YouTube). */
     private var highlight = false
 
@@ -226,12 +224,17 @@ abstract class ServiceActivity : Activity() {
         // home. A screen rebuilt for a mod (see applyMods) returns to the page it showed.
         val page = savedInstanceState?.getString(PAGE) ?: intent.dataString
         view.loadUrl(page?.takeIf { it.startsWith(service.url) } ?: service.url)
+        if (savedInstanceState?.getBoolean(APPLIED) == true) showApplied()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         if (::view.isInitialized) view.url?.let { outState.putString(PAGE, it) }
+        if (restartedForMods) outState.putBoolean(APPLIED, true)
     }
+
+    /** True once the screen is being rebuilt for a changed mod (see [applyMods]). */
+    private var restartedForMods = false
 
     override fun onResume() {
         super.onResume()
@@ -239,7 +242,7 @@ abstract class ServiceActivity : Activity() {
     }
 
     /**
-     * Brings the open service up to date with its mods, as changed in the Mods screen (opened from
+     * Brings the open service up to date with its mods, as changed on its Settings screen (opened from
      * here or elsewhere): page scripts and flags take a reload at the same address, a mod that
      * decides how the screen is built rebuilds it (see [Mods.Apply]).
      */
@@ -250,7 +253,11 @@ abstract class ServiceActivity : Activity() {
         requests.mods = next
         Mods.noteOn(this, next)
         when (change) {
-            Mods.Apply.RESTART -> recreate()
+            Mods.Apply.RESTART -> {
+                // The rebuilt screen says "Settings applied" (see onCreate).
+                restartedForMods = true
+                recreate()
+            }
             Mods.Apply.RELOAD -> {
                 Log.i(TAG, "mods changed, reloading ${view.url}")
                 scripts?.remove()
@@ -258,25 +265,31 @@ abstract class ServiceActivity : Activity() {
                 addPageAssets()
                 chapterState = NO_CHAPTERS
                 chapterPage = null
-                prompt = false
                 highlight = false
-                hints?.pagePrompt(false)
                 hints?.setScreen(controllerScreen())
                 view.reload()
+                showApplied()
             }
             else -> {}
         }
     }
 
-    /** Opens the Mods screen for this service (see [ModsActivity]); coming back applies its changes. */
+    /** The note "Settings applied", bottom left for 2 s: shown after a change made the page reload. */
+    private fun showApplied() {
+        val note = SettingsApplied(this)
+        addContentView(note, note.layoutParams())
+        note.show()
+    }
+
+    /** Opens the Settings screen for this service (see [ModsActivity]); coming back applies its changes. */
     private fun openMods() {
         startActivity(Intent(this, ModsActivity::class.java).putExtra(ModsActivity.SERVICE, service.id))
     }
 
     /**
      * Keeps up with what the mods' page scripts report over cb2Mod (the service's own pages only):
-     * that a mod acted (`{"acted": id}`, for its health), and on TVs whether a prompt such as "Skip
-     * intro? Press OK" is on screen (`{"prompt": true|false}`), during which OK accepts it.
+     * that a mod acted (`{"acted": id}`, for its health), and on TVs whether the video has a
+     * SponsorBlock highlight (`{"highlight": true|false}`).
      */
     private fun watchMods() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
@@ -284,11 +297,6 @@ abstract class ServiceActivity : Activity() {
             val report = message.data?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@addWebMessageListener
             report.optString("acted").takeIf { it.isNotEmpty() }?.let { Mods.acted(this, service.id, it) }
             if (isMainFrame) modPage = reply
-            if (isMainFrame && report.has("prompt")) {
-                prompt = report.optBoolean("prompt")
-                // The page's prompt sits in the same corner as the controller's: one at a time.
-                hints?.pagePrompt(prompt)
-            }
             // Whether R3 has a SponsorBlock highlight to jump to (youtube.js), for the controller guide.
             if (isMainFrame && report.has("highlight") && report.optBoolean("highlight") != highlight) {
                 highlight = report.optBoolean("highlight")
@@ -297,43 +305,26 @@ abstract class ServiceActivity : Activity() {
         }
     }
 
-    /** A remote's Menu key, held back until it is let go (a press, for the page) or held (the Mods screen). */
+    /** A remote's Menu key, held back until it is let go (a press, for the page) or held (the Settings screen). */
     private var heldMenu: KeyEvent? = null
 
-    /** The keys that open the Mods screen (see dispatchKeyEvent); true if the key was taken. */
-    private fun modsKey(event: KeyEvent): Boolean {
-        if (event.keyCode != KeyEvent.KEYCODE_MENU) {
-            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) openMods()
-            return true
-        }
+    /** Holding a remote's Menu key opens the Settings screen (see dispatchKeyEvent); true if the key was taken. */
+    private fun menuKey(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
             val held = heldMenu
             if (event.repeatCount == 0) {
                 heldMenu = event
-            } else if (held != null && (event.isLongPress || event.eventTime - held.downTime >= ViewConfiguration.getLongPressTimeout())) {
+            } else if (event.isLongPress || (held != null && event.eventTime - held.downTime >= ViewConfiguration.getLongPressTimeout())) {
+                // The long press alone counts: the Shield keeps a Menu press's first DOWN from the app.
                 heldMenu = null
                 openMods()
             }
             return true
         }
-        val held = heldMenu ?: return true // the end of a press that opened the Mods screen
+        val held = heldMenu ?: return true // the end of a press that opened the Settings screen
         heldMenu = null
         super.dispatchKeyEvent(held)
         super.dispatchKeyEvent(event)
-        return true
-    }
-
-    /** OK (or A) while a mod's prompt shows accepts it; the rest of that press goes nowhere. */
-    private fun promptKey(event: KeyEvent): Boolean {
-        val key = event.keyCode
-        if (key == swallowed) {
-            if (event.action == KeyEvent.ACTION_UP) swallowed = null
-            return true
-        }
-        if (!prompt || key !in SELECT_KEYS || event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return false
-        swallowed = key
-        prompt = false
-        modPage?.postMessage(ACCEPT)
         return true
     }
 
@@ -515,14 +506,11 @@ abstract class ServiceActivity : Activity() {
         if (!tv || !::view.isInitialized) return super.dispatchKeyEvent(event)
         // The controller guidance takes Select and held Start (its guide) and presses that close it.
         if (!replaying && hints?.onKey(event) == true) return true
-        // The Mods screen: a controller's left stick press (L3), or holding a remote's Menu key where
-        // it has one (a short Menu press still goes to the page). Neither does anything in the TV
-        // apps. (Select opens the controller guide, from which A opens the Mods screen too.)
-        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL || event.keyCode == KeyEvent.KEYCODE_MENU) {
-            if (modsKey(event)) return true
-        }
-        // A mod's prompt takes OK while it shows (before the chapters, which also want a held OK).
-        if (promptKey(event)) return true
+        // The Settings screen: holding a remote's Menu key where it has one (a short Menu press still
+        // goes to the page). On a controller it is the guide's "CB² settings" button (hold Start or
+        // press Select for the guide); the left stick press doesn't open it, being pressed by accident.
+        if (event.keyCode == KeyEvent.KEYCODE_MENU && menuKey(event)) return true
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL) return true // does nothing (and nothing in the TV apps)
         // A controller's R3 (the right stick pressed): SponsorBlock's jump to the video's highlight.
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) modPage?.postMessage(HIGHLIGHT)
@@ -644,12 +632,11 @@ abstract class ServiceActivity : Activity() {
         const val NO_CHAPTERS = "none"
         const val IN_PLAYER = "player"
         const val OPEN_CHAPTERS = "open"
-        // cb2Mod: OK accepted the prompt on screen.
-        const val ACCEPT = "accept"
         // cb2Mod: jump to the video's highlight (youtube.js).
         const val HIGHLIGHT = "highlight"
         const val PAGE = "page"
-        val SELECT_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
+        /** Saved over a rebuild for a mod: the rebuilt screen says "Settings applied". */
+        const val APPLIED = "settings-applied"
         // Mods the app itself carries out here (see Mods).
         const val BACKGROUND_PLAY = "phone.backgroundPlay"
         const val TV_CHAPTERS = "youtube.tvChapters"

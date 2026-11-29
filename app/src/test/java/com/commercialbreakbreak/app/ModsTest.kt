@@ -1,0 +1,69 @@
+package com.commercialbreakbreak.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The Settings screen's rules that live in the registry (no device needed). */
+class ModsTest {
+
+    private val sponsorBlock = Mods.byId("youtube.sponsorblock")!!
+
+    @Test
+    fun askBecomesOn() {
+        // "Ask" is gone: a stored "ask" still skips the segment, and the highlight is jumped to.
+        val intro = sponsorBlock.choices.first { it.key == "intro" }
+        assertEquals("skip", intro.read("ask"))
+        assertEquals("off", intro.read("off"))
+        assertNull(intro.read(null))
+        assertNull(intro.read("nonsense"))
+        assertEquals("on", sponsorBlock.choices.first { it.key == "highlight" }.read("ask"))
+    }
+
+    @Test
+    fun skipsAreSwitches() {
+        for (choice in sponsorBlock.choices) assertTrue(choice.key, choice.isSwitch)
+        assertEquals(listOf("sponsor", "selfpromo", "interaction"),
+            sponsorBlock.choices.filter { it.defaultFor("youtube") != Mods.OFF }.map { it.key })
+        // Off-topic music only on YouTube Music.
+        assertFalse(sponsorBlock.choicesFor("youtube").any { it.key == "music_offtopic" })
+        assertEquals("Jump to the best part", sponsorBlock.choicesFor("youtube").last().title)
+    }
+
+    @Test
+    fun nextEpisodeIsAChildSwitch() {
+        val skipIntro = Mods.byId("tubi.skipIntro")!!
+        assertNull(skipIntro.choicesPage)
+        assertTrue(skipIntro.choices.single().isSwitch)
+        assertEquals("on", skipIntro.choices.single().onValue)
+    }
+
+    @Test
+    fun sleepTimerLast() {
+        for (tv in listOf(true, false)) {
+            val ids = Mods.of("youtube", tv).map { it.id }
+            assertEquals(SleepTimer.ID, ids.last())
+            assertEquals("youtube.ads", ids.first())
+        }
+        assertEquals(listOf("15 minutes", "30 minutes", "45 minutes", "1 hour", "1½ hours", "2 hours"),
+            SleepTimer.LENGTHS.map { SleepTimer.lengthLabel(it) })
+    }
+
+    @Test
+    fun creditLines() {
+        assertEquals("Skips use SponsorBlock (sponsor.ajay.app). Ad removal is based on youtube-webos and TizenTube.",
+            Mods.creditLine(Mods.of("youtube", true)))
+        assertEquals("Ad removal follows uBlock Origin's and EasyList's rules.", Mods.creditLine(Mods.of("x", false)))
+        assertNull(Mods.creditLine(Mods.of("tubi", true)))
+    }
+
+    @Test
+    fun spotifyAsksFirst() {
+        val spotify = Mods.byId("spotify.ads")!!
+        assertFalse(spotify.default(tv = false))
+        assertEquals("Remove ads on Spotify?", spotify.riskTitle)
+        assertEquals("Spotify may close accounts that block ads.", spotify.riskLine)
+    }
+}

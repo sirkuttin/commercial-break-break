@@ -18,6 +18,18 @@ object SleepTimer {
     const val PAUSE = "pause"
     const val CLOSE = "close"
 
+    /** The lengths offered, in minutes. */
+    val LENGTHS = listOf(15, 30, 45, 60, 90, 120)
+
+    /** "15 minutes", "1 hour", "1½ hours". */
+    fun lengthLabel(minutes: Int): String = when {
+        minutes < 60 -> "$minutes minutes"
+        minutes == 60 -> "1 hour"
+        minutes % 60 == 0 -> "${minutes / 60} hours"
+        minutes % 60 == 30 -> "${minutes / 60}½ hours"
+        else -> "$minutes minutes"
+    }
+
     /** Its settings; open services listen to them, so a timer started anywhere reaches them all. */
     fun prefs(context: Context): SharedPreferences = context.getSharedPreferences("sleep-timer", Context.MODE_PRIVATE)
 
@@ -44,7 +56,7 @@ object SleepTimer {
         if (prefs.getLong(END, 0) == end) prefs.edit().remove(END).putLong(FIRED, end).apply()
     }
 
-    /** "Pauses at 23:40" for the Mods screen. */
+    /** "Pauses at 23:40" for the Settings screen. */
     fun describe(context: Context, action: String): String? {
         val end = endAt(context) ?: return null
         val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(end))
