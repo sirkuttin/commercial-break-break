@@ -7,7 +7,8 @@
 // (from the page's own catalogue answers), its show (for the next episode), and the page's session
 // start request (address and body), which the app repeats to start an HD session of its own.
 // The page keeps its loading screen meanwhile. The app answers when its player closes:
-// - "done": the title was watched natively; Back (see pressBack) closes the loading screen.
+// - "done": the title was watched natively; Back (see pressBack) closes the loading screen and the
+//   held request is left unanswered until the title is played again (see answer and replay).
 // - "page": the native player couldn't play it; the held request goes ahead and the page plays it
 //   as it always did (from "position", seconds, if the native player had got that far).
 // - "released": the native player went on in picture-in-picture and the app showed the page
@@ -30,6 +31,16 @@ let pageStart = null; // { url, body } of the page's session start
 const titles = new Map(); // id -> { name, series, season, episode, showId }
 const playable = new Map(); // id -> { at: ms, start: seconds or null }
 let held = null; // { id, requests: [{ go, drop }] }
+let parked = null; // { id, requests, at: ms }: held requests of a title the app played, unanswered (see answer)
+// Pluto's player asks whether the parked title may play again by itself, a few seconds after its
+// loading screen closed; only a later ask is the user playing it again (see replay).
+const PARKED_QUIET_MS = 8000;
+// After the page asks whether the parked title may play, how long to wait for a new stream request
+// before taking it that the page waits on the parked one (see replay).
+const REPLAY_MS = 1500;
+// Pluto's error page after a long session (see watchForError), and how long it is looked for.
+const ERROR_TEXT = /Something went wrong/i;
+const ERROR_WATCH_MS = 15000;
 
 function channel() {
   return typeof cb2Pluto !== 'undefined' ? cb2Pluto : null;
@@ -81,6 +92,10 @@ function observe(url, body, answer) {
       const json = JSON.parse(answer);
       const id = param(url, 'contentId');
       if (id) playable.set(id, { at: Date.now(), start: typeof json.mediaTime === 'number' ? json.mediaTime : null });
+      if (id && parked && parked.id === id) {
+        if (Date.now() - parked.at < PARKED_QUIET_MS) console.log('CB2 pluto-native: Pluto\'s player asks again by itself; ignored');
+        else setTimeout(() => replay(id), REPLAY_MS);
+      }
       return;
     }
     if (NEXT_ITEM.test(url)) {
@@ -96,6 +111,11 @@ function observe(url, body, answer) {
   } catch (e) {
     console.log(`CB2 pluto-native: ${e}`);
   }
+}
+
+/** True if this is Pluto's player asking again by itself for the title just parked (see answer). */
+function retry(url) {
+  return !!parked && STREAM.test(url) && param(url, 'contentId') === parked.id && Date.now() - parked.at < PARKED_QUIET_MS;
 }
 
 /** True if this stream request is a movie or episode the page is about to play. */
@@ -115,6 +135,27 @@ function hold(url, request) {
     return;
   }
   held = { id, requests: [request] };
+  // A new request for the parked title: the page didn't wait on the old one, which stays unanswered.
+  if (parked && parked.id === id) parked = null;
+  offer(id);
+}
+
+/**
+ * The page asked to play the parked title again (its playability.json) and, rather than asking for
+ * its stream anew, waits on the parked request: the app plays it again, with the parked requests
+ * held as a new request would be.
+ */
+function replay(id) {
+  if (!parked || parked.id !== id || held || !channel() || !pageStart) return;
+  if (!playable.has(id) || Date.now() - playable.get(id).at > PLAY_WINDOW_MS) return;
+  held = { id, requests: parked.requests };
+  parked = null;
+  console.log('CB2 pluto-native: the page waits on the request it made last time');
+  offer(id);
+}
+
+/** Tells the app to play [id] (the held request's title). */
+function offer(id) {
   const title = titles.get(id) || {};
   // "Start over" chosen: from the beginning, whatever Pluto or the app remembered.
   const restart = Date.now() - restartAt < PLAY_WINDOW_MS;
@@ -147,9 +188,18 @@ function answer(message) {
   held = null;
   if (!current) return;
   console.log(`CB2 pluto-native: app says ${reply.go}`);
-  // The held request is cancelled once the loading screen has gone: left pending, the page waited
-  // on it the next time the same title was played.
-  if (reply.go !== 'page') return pressBack(() => current.requests.forEach((request) => request.drop()));
+  if (reply.go !== 'page') {
+    // The held request is left unanswered (parked) and Back closes the loading screen. Answered
+    // (cancelled, up to 0.8), Pluto's player went on to load the title by itself behind the title's
+    // page: it played there out of sight (moving Pluto's keep-watching place) and, after a long
+    // session, ended on "Something went wrong". Pluto's player asks again by itself a few seconds
+    // later, which is ignored; when the user plays the title again, the page waits on the parked
+    // request, which is handed to the app once more (see replay).
+    parked = { id: current.id, requests: current.requests, at: Date.now() };
+    pressBack();
+    return watchForError();
+  }
+  if (parked && parked.id === current.id) parked = null;
   playable.delete(current.id); // its next request isn't handed over again
   if (reply.position > 0) seekWhenPlaying(reply.position);
   for (const request of current.requests) request.go();
@@ -160,7 +210,7 @@ function answer(message) {
  * player had the title. Sent from here: a key the app sends the WebView as the page shows again
  * doesn't reach it.
  */
-function pressBack(then) {
+function pressBack() {
   // The answer comes as the page shows again, and a key sent in its first moment back does nothing:
   // Back is sent once the page is visible, and again (a second apart, a few times at most) while
   // the loading screen is still there. Once it has gone, no more: another Back would leave the
@@ -169,16 +219,36 @@ function pressBack(then) {
   let presses = 0;
   const press = () => {
     if (document.visibilityState !== 'visible' || !document.hasFocus()) {
-      if (++waits < 50) setTimeout(press, 100); else then();
+      if (++waits < 50) setTimeout(press, 100);
       return;
     }
     const target = document.activeElement || document.body;
     for (const type of ['keydown', 'keyup']) {
       target.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true }));
     }
-    setTimeout(() => { if (document.querySelector(LOADING) && ++presses < 6) press(); else then(); }, 1000);
+    setTimeout(() => { if (document.querySelector(LOADING) && ++presses < 6) press(); }, 1000);
   };
   setTimeout(press, 300);
+}
+
+/**
+ * After a long session (minutes), Pluto's player gives up on the stream request it waited for as
+ * the page shows again, and shows its error page ("Something went wrong. Please try again later."),
+ * whose OK starts the title again; Back does nothing there. Pluto's TV app has no address for a
+ * title's page, so the page is loaded afresh instead: Pluto opens on its start screen.
+ */
+function watchForError() {
+  const until = Date.now() + ERROR_WATCH_MS;
+  const look = () => {
+    const text = document.body ? document.body.innerText || '' : '';
+    if (ERROR_TEXT.test(text)) {
+      console.log('CB2 pluto-native: Pluto gave up waiting for the stream; loading it afresh');
+      location.reload();
+      return;
+    }
+    if (Date.now() < until) setTimeout(look, 500);
+  };
+  setTimeout(look, 500);
 }
 
 /** Once the page's player starts, moves it to [seconds] (where the native player stopped). */
@@ -197,6 +267,15 @@ function seekWhenPlaying(seconds) {
 const pageFetch = window.fetch;
 window.fetch = function (input, init) {
   const url = typeof input === 'string' ? input : (input && input.url) || `${input}`;
+  if (retry(url)) {
+    // Parked with the first: left unanswered as well.
+    console.log('CB2 pluto-native: the page asks again by itself; left waiting');
+    const args = arguments;
+    return new Promise((resolve, reject) => parked.requests.push({
+      go: () => pageFetch.apply(window, args).then(resolve, reject),
+      drop: () => reject(new DOMException('The native player played it', 'AbortError')),
+    }));
+  }
   if (handOver(url)) {
     const args = arguments;
     return new Promise((resolve, reject) => hold(url, {

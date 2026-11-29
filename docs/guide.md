@@ -140,7 +140,7 @@ One screen for the controller guidance in every service, titled "Controller sett
 
 ### Pluto TV's HD player
 
-Pluto TV's web app only gets 576p, so on a TV box whose copy protection is hardware-backed (Widevine L1, such as the Shield) the app plays Pluto's **movies and episodes** in a player of its own, in up to **1080p**. You browse and choose in Pluto as always; when you press Play (or Resume, or Start over), the title opens in the HD player, without ad breaks. **Back** closes it and you're on the title's page again. Live channels stay in Pluto's player.
+Pluto TV's web app only gets 576p, so on a TV box whose copy protection is hardware-backed (Widevine L1, such as the Shield) the app plays Pluto's **movies and episodes** in a player of its own, in up to **1080p**. You browse and choose in Pluto as always; when you press Play (or Resume, or Start over), the title opens in the HD player, without ad breaks. **Back** closes it and you're on the title's page again. After a long session Pluto itself sometimes gives up waiting and shows "Something went wrong"; the app then reloads Pluto, which opens on its start screen. Live channels stay in Pluto's player.
 
 ![The HD player's overlay: the show, "S1 E1 · The New Housekeeper", an HD 1080p badge, the progress bar with times, and the keys](screenshots/tv-pluto-player.png)
 
@@ -162,7 +162,7 @@ The overlay shows the title (for an episode the show, season, episode and name),
 
 ![The Subtitles & audio panel on the right: Subtitles Off or English, Audio: English](screenshots/tv-pluto-subtitles.png)
 
-**Where it starts:** where you left it. The app remembers your place in each title on the TV; if Pluto knows a later place (watched on another device or in Pluto's own player), that one wins. **Start over** on the title's page starts from the beginning.
+**Where it starts:** where you left it. The app remembers your place in each title on the TV; if Pluto's own place has moved since (you watched on another device or in Pluto's own player), that one wins. A small move doesn't count, nor one that stays short of where you got in the HD player. **Start over** on the title's page starts from the beginning.
 
 **Next episode:** at the end of an episode, a card offers the next one (Pluto's own "up next") and starts it after 10 seconds; **Back to Pluto** (or Back) closes the player instead.
 

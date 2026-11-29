@@ -66,12 +66,45 @@ class PickerActivity : Activity() {
     private fun previewFirstRun() =
         applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 && intent.getBooleanExtra("first_run", false)
 
+    /** What had the focus as another screen or dialog came over the picker (see [onResume]). */
+    private var focusedWhenLeft: View? = null
+
+    override fun onPause() {
+        super.onPause()
+        focusedWhenLeft = currentFocus
+    }
+
     override fun onResume() {
         super.onResume()
         noted = 0
         notedStick = false
-        if (setup == null && menu == null) focusLast()
+        if (setup == null && menu == null) restoreFocus()
         Updates.onOpen(this) { showUpdate(it) }
+    }
+
+    /**
+     * Back from a screen or dialog opened here (Check for updates, Controller, a service's Settings):
+     * the control that opened it keeps the focus. Up to 0.8 a tile took it every time, so the next
+     * A or OK opened a service by accident. Only when nothing usable had it (the first opening, or
+     * the control has gone, as the update bar does) does the tile chosen last take it.
+     */
+    private fun restoreFocus() {
+        val view = focusedWhenLeft
+        focusedWhenLeft = null
+        if (view == null || !usable(view)) return focusLast()
+        if (view.isFocused) return
+        if (view.isInTouchMode) view.requestFocusFromTouch() else view.requestFocus()
+    }
+
+    /** True if [view] is still on screen in the picker (not a sheet that has closed) and can take the focus. */
+    private fun usable(view: View): Boolean {
+        if (!view.isAttachedToWindow || !view.isShown || !view.isFocusable || !view.isEnabled) return false
+        var parent = view.parent
+        while (parent is View) {
+            if (parent === content) return true
+            parent = parent.parent
+        }
+        return false
     }
 
     /** The "Update available" bar (see [Updates]) goes above the tiles, where D-pad Up reaches it. */
@@ -353,8 +386,9 @@ class PickerActivity : Activity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        // Once the window can take keys, a tile is focused (and shows it), however the picker opened.
-        if (hasFocus && currentFocus == null && setup == null && menu == null) focusLast()
+        // Once the window can take keys, a tile is focused (and shows it), however the picker opened;
+        // only when nothing usable has the focus, so a button that opened a dialog keeps it.
+        if (hasFocus && currentFocus?.let { usable(it) } != true && setup == null && menu == null) focusLast()
         Log.i(TAG, "window focus $hasFocus, focused ${currentFocus?.contentDescription ?: currentFocus?.javaClass?.simpleName}, touch mode ${window.decorView.isInTouchMode}")
         if (!hasFocus) gamepad.release()
     }
