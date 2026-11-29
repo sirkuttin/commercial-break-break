@@ -102,6 +102,18 @@ class BackgroundPlay(private val activity: Activity, private val view: PageView,
         page?.postMessage(JSONObject().put("action", action).put("position", position).toString())
     }
 
+    /**
+     * The sleep timer went off: background-play.js pauses everything the page plays (its Media
+     * Session's pause, then every media element, also one kept out of the document such as
+     * SoundCloud's). False if the page has never reported anything playing, so has nothing to pause
+     * that the document's media elements don't show.
+     */
+    fun sleep(): Boolean {
+        val page = page ?: return false
+        page.postMessage(JSONObject().put("action", "sleep").toString())
+        return true
+    }
+
     /** The activity is closing: its video stops with it, and so does the notification. */
     fun close() = PlaybackService.closed(this)
 

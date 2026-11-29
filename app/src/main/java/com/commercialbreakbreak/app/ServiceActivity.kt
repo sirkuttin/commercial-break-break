@@ -675,7 +675,12 @@ abstract class ServiceActivity : Activity() {
             if (tv) startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             finish()
         } else {
-            view.evaluateJavascript("document.querySelectorAll('video, audio').forEach((media) => media.pause())", null)
+            // Phones with background play: as its notification's pause, through the page's Media
+            // Session (which also stops a queue moving on) and the media it tracks, also an Audio()
+            // kept out of the document (SoundCloud's), which the document's own list doesn't have.
+            if (backgroundPlay?.sleep() != true) {
+                view.evaluateJavascript("document.querySelectorAll('video, audio').forEach((media) => media.pause())", null)
+            }
             Toast.makeText(this, "Sleep timer: paused", Toast.LENGTH_LONG).show()
         }
     }

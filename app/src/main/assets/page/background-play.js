@@ -48,8 +48,10 @@ Document.prototype.hasFocus = function () {
 // The media element playing, or else the one that played last.
 let lastMedia = null;
 
-// Media elements kept out of the document (SoundCloud's player plays a new Audio() it never adds).
+// Media elements kept out of the document (SoundCloud's player plays a new Audio() it never adds),
+// and weakly the same ones in a list, for the sleep timer to pause them all (see sleep()).
 const detached = new WeakSet();
+const detachedList = [];
 
 function media() {
   if (lastMedia?.isConnected || detached.has(lastMedia)) return lastMedia;
@@ -208,6 +210,7 @@ const realPlay = HTMLMediaElement.prototype.play;
 HTMLMediaElement.prototype.play = function (...args) {
   if (!this.isConnected && !detached.has(this)) {
     detached.add(this);
+    detachedList.push(new WeakRef(this));
     for (const type of MEDIA_EVENTS) this.addEventListener(type, onMediaEvent);
   }
   // Paused by the app: the page doesn't restart it.
@@ -242,6 +245,30 @@ function showPage() {
   document.dispatchEvent(new Event("visibilitychange"));
 }
 
+// Pauses one media element as the notification's pause does: a live stream is held paused, since
+// Pluto TV's live player plays it again whenever it pauses.
+function pause(m) {
+  if (!Number.isFinite(m.duration)) held = m;
+  m.pause();
+}
+
+// The sleep timer (ServiceActivity.sleepNow): everything stops. The page's own pause first (its Media
+// Session handler, which also stops a queue from moving on), then every media element still playing,
+// in the document or kept out of it (SoundCloud's new Audio()).
+function sleep() {
+  try {
+    handlers.pause?.({ action: "pause" });
+  } catch (e) {
+    console.log(`CB2 sleep timer: ${e}`);
+  }
+  for (let i = detachedList.length - 1; i >= 0; i--) {
+    if (!detachedList[i].deref()) detachedList.splice(i, 1);
+  }
+  const all = new Set([...document.querySelectorAll("video, audio"), ...detachedList.map((ref) => ref.deref())]);
+  for (const m of all) if (m && !m.paused) pause(m);
+  report(true);
+}
+
 function command({ action, position }) {
   const m = media();
   const handler = handlers[action === "next" ? "nexttrack" : action === "previous" ? "previoustrack" : action === "seek" ? "seekto" : action];
@@ -253,12 +280,11 @@ function command({ action, position }) {
       else m?.play();
       break;
     case "pause":
-      if (handler) {
-        handler({ action: "pause" });
-      } else if (m) {
-        if (!Number.isFinite(m.duration)) held = m;
-        m.pause();
-      }
+      if (handler) handler({ action: "pause" });
+      else if (m) pause(m);
+      break;
+    case "sleep":
+      sleep();
       break;
     case "next":
       if (handler) handler({ action: "nexttrack" });
