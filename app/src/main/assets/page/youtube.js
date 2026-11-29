@@ -104,8 +104,14 @@ function tellApp(message) {
   } catch (e) {}
 }
 
+// A segment that runs to the end of the video (an outro, a closing plug) is skipped to just before the
+// end: seeking to the very last moment can leave YouTube's player on a black frame instead of ending
+// the video and going on to the next one.
+const END_MARGIN = 0.3;
+
 function skip(video, start, end, category) {
-  video.currentTime = end;
+  const duration = video.duration;
+  video.currentTime = isFinite(duration) && end > duration - 1 ? Math.max(start, duration - END_MARGIN) : end;
   console.log(`CB2 sponsorblock skipped ${category} ${Math.round(start)}-${Math.round(end)}`);
   showToast(`Skipped ${CATEGORY_LABELS[category] || category}`);
   cb2Acted("youtube.sponsorblock");
@@ -138,7 +144,10 @@ function onTime(video) {
       continue;
     }
     // Stop a little short of the end so a segment at the very end of the video doesn't loop.
-    if (!(t >= start && t < end - 0.5 && end - start > 1)) continue;
+    // (A segment listed past the end of the video counts as ending with it, so the skip to just
+    // before the end isn't skipped again.)
+    const until = isFinite(video.duration) ? Math.min(end, video.duration) : end;
+    if (!(t >= start && t < until - 0.5 && end - start > 1)) continue;
     if (mode(category) === "skip") {
       skip(video, start, end, category);
       return;
