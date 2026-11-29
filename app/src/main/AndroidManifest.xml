@@ -132,11 +132,18 @@
             android:excludeFromRecents="true"
             android:exported="true" />
 
-        <!-- A service's Settings screen (ModsActivity). Exported for the phone icons' "Settings" shortcut. No
-             history: left open, a shortcut for another service would only bring the old one back. -->
+        <!-- A service's Settings screen (ModsActivity). Exported for the phone icons' "Settings" shortcut.
+             No history: it closes when left. Each service's launch carries its own data
+             (cb2://settings/<id>, see ModsActivity.intent), so Android never takes one service's for
+             another's, and singleTop hands a launch to an instance already on top (onNewIntent).
+             Opened from the picker or a service it joins their task, so Back returns there; a phone
+             shortcut (new task, cleared) gets a task of its own (taskAffinity), so clearing it can't
+             touch any other screen of the app. -->
         <activity
             android:name=".ModsActivity"
             android:label="Settings"
+            android:launchMode="singleTop"
+            android:taskAffinity="com.commercialbreakbreak.app.settings"
             android:noHistory="true"
             android:excludeFromRecents="true"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"

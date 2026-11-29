@@ -92,7 +92,7 @@ class ModsActivity : Activity() {
     }
 
     private fun show() {
-        service = intent.getStringExtra(SERVICE) ?: return finish()
+        service = serviceOf(intent) ?: return finish()
         serviceName = serviceName(service)
         mods = Mods.of(service, tv)
         page = null
@@ -100,8 +100,8 @@ class ModsActivity : Activity() {
         render(intent.getStringExtra(FOCUS)?.takeIf { id -> mods.any { it.id == id } }, keepScroll = false)
     }
 
-    // Shown again (a phone shortcut brings back the screen left open, maybe for another service):
-    // settings may have changed meanwhile, so it is drawn afresh.
+    // Shown again with a new intent (singleTop: launched again while on top, maybe for another
+    // service): settings may have changed meanwhile, so it is drawn afresh.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -687,8 +687,29 @@ class ModsActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
-        /** The service whose settings to show (an id, see [Service]). */
+        /** The service whose settings to show (an id, see [Service]); also in the intent's data, see [intent]. */
         const val SERVICE = "service"
+
+        /**
+         * The intent that opens [service]'s Settings screen. Its data, cb2://settings/<id>, names the
+         * service as well as the extra: Android tells launches apart by intent filter (action, data,
+         * component, ...) but not extras, so with the extra alone, opening one service's Settings
+         * while another's was open (a launch with FLAG_ACTIVITY_NEW_TASK and no CLEAR_TASK) only
+         * brought the old screen to the front. The phone shortcuts (res/xml/shortcuts_*.xml) carry
+         * the same data.
+         */
+        fun intent(context: android.content.Context, service: String): Intent =
+            Intent(context, ModsActivity::class.java).setData(uri(service)).putExtra(SERVICE, service)
+
+        fun uri(service: String): android.net.Uri = android.net.Uri.parse("$SCHEME://$HOST/$service")
+
+        /** The service an intent names: its data's (cb2://settings/<id>), else its extra. */
+        fun serviceOf(intent: Intent): String? =
+            intent.data?.takeIf { it.scheme == SCHEME && it.host == HOST }?.lastPathSegment
+                ?: intent.getStringExtra(SERVICE)
+
+        private const val SCHEME = "cb2"
+        private const val HOST = "settings"
         /** Optionally, a mod to start on. */
         const val FOCUS = "focus"
         private const val RESET = "reset"

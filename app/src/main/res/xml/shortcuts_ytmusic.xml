@@ -11,7 +11,8 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.commercialbreakbreak.app"
-            android:targetClass="com.commercialbreakbreak.app.ModsActivity">
+            android:targetClass="com.commercialbreakbreak.app.ModsActivity"
+            android:data="cb2://settings/ytmusic">
             <extra android:name="service" android:value="ytmusic" />
         </intent>
     </shortcut>
