@@ -121,6 +121,7 @@ Debug builds can point the update check at a test server instead of GitHub (see 
 
 - Paramount+ plays in Widevine's software-secure mode in WebView (1080p on the Shield; no 4K or HDR).
 - YouTube offers the qualities the box's hardware decoders handle (up to 2160p60 on the Shield). WebView draws video itself, and on a weak GPU it can't show every stream the decoder can: on the onn 4K Pro 2160p60 dropped half its frames. When a video drops more than 5% of its frames, qualities that fast are no longer offered from the next video on (for 30 days); the onn settles at 1080p60 and 2160p up to 24 fps.
+- Pluto TV plays at up to 576p (1024x576), from the first second. Pluto keeps its 720p and 1080p versions for devices with hardware-secure Widevine (L1), and WebView only offers the software level (L3); claiming L1 gets the HD versions listed, but encrypted with keys only L1 is licensed for. Its live channels are 576p everywhere.
 - HDR is only offered on an HDR display; it hasn't been tested yet.
 - On phones the websites' players are made to accept WebView's software Widevine (DRM) level, which they don't ask for by themselves, so streams top out at what that level is licensed for. YouTube's website picks its own qualities there (the TV-side decoder answers above are TV only).
 - YouTube's ad removal hasn't yet been seen against a real ad: YouTube served the test devices no ads at all during testing.
