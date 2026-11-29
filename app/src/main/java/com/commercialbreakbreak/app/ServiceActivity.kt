@@ -217,6 +217,7 @@ abstract class ServiceActivity : Activity() {
         if (tv) {
             val hints = ButtonHints(this) { dispatchKeyEvent(it) }.apply {
                 mods = { openMods() }
+                controllerSettings = { startActivity(ControllerSettings.intent(this@ServiceActivity)) }
                 setScreen(controllerScreen())
             }
             this.hints = hints

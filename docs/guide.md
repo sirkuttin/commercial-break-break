@@ -9,6 +9,7 @@ The full guide, with screenshots. For what the app is, the list of services and 
   - [The picker](#the-picker)
   - [With the remote](#with-the-remote)
   - [With a game controller](#with-a-game-controller)
+  - [Controller settings](#controller-settings)
   - [What changes in each service](#what-changes-in-each-service)
   - [Pluto TV's HD player](#pluto-tvs-hd-player)
 - [On a phone or tablet](#on-a-phone-or-tablet)
@@ -43,11 +44,11 @@ X, Bluesky and the music services have no TV interface, so a TV doesn't offer th
 
 ### The picker
 
-![The picker: Tubi, YouTube, Pluto TV and Paramount+ tiles, with Choose services and Check for updates below](screenshots/picker.png)
+![The picker: Tubi, YouTube, Pluto TV and Paramount+ tiles, with Choose services, Check for updates and Controller below](screenshots/picker.png)
 
 - A short press of **OK** opens a service. **Each service keeps its own window**, so you can switch from YouTube to Pluto and back without losing your place.
 - Hold **OK** (or **A** on a controller) on a service for a small menu beside it: its **Settings**, **Add tile to home screen** (its own tile), or **Cancel**.
-- **Choose services** changes which services the picker shows; **Check for updates** looks for a new version now (see [Updates](#updates)).
+- **Choose services** changes which services the picker shows; **Check for updates** looks for a new version now (see [Updates](#updates)); **Controller** opens the [controller settings](#controller-settings).
 - The line under the tiles shows what the buttons do: with the remote "**OK** open · Hold **OK** for Settings and home-screen tile", with a controller "**A** Open · Hold **A** More (Settings, add tile) · **Y** Choose services".
 
 ![Holding OK on YouTube opens a menu: Settings, Add tile to home screen, Cancel](screenshots/tv-hold-ok.png)
@@ -78,11 +79,11 @@ The services only show the remote's controls, so the app teaches the controller'
 
 ![The one-time "Using a controller" card listing A, B, X, Y, the D-pad and L1/R1](screenshots/tv-controller-card.png)
 
-**Any time**, hold **Start** (half a second; a tap still plays or pauses) or press **Select** (View, Create/Share or − on other controllers) for the guide: a panel on the right listing every button and what it does on the current screen ("YouTube · video paused"), with the ones that do nothing there dimmed (R3 when the video has no highlight). In a service it ends with a **CB² settings** button: **A** in the guide opens the service's [Settings](#settings) screen. Any other button closes it.
+**Any time**, hold **Start** (half a second; a tap still plays or pauses) or press **Select** (View, Create/Share or − on other controllers) for the guide: a panel on the right listing every button and what it does on the current screen ("YouTube · video paused"), with the ones that do nothing there dimmed (R3 when the video has no highlight). It ends with buttons: in a service **CB² settings** (the service's [Settings](#settings) screen), then everywhere **Controller settings** (the [controller settings](#controller-settings)). **Up** and **Down** choose between them (the chosen one is blue, ringed in white), **A** opens it. Any other button closes the guide.
 
 | Xbox, Shield and other controllers | PlayStation controllers |
 |---|---|
-| ![The controller guide while browsing YouTube, with Xbox-style A, B, Y, X, L1 R1 and R3, ending with the CB² settings button](screenshots/tv-guide-xbox.png) | ![The same guide drawn for a PlayStation controller: square, triangle, circle and cross](screenshots/tv-guide-playstation.png) |
+| ![The controller guide over a paused YouTube video, with Xbox-style X, L1 R1, Y, B, A and R3, ending with the CB² settings and Controller settings buttons](screenshots/tv-guide-xbox.png) | ![The same guide drawn for a PlayStation controller: square, triangle, circle and cross](screenshots/tv-guide-playstation.png) |
 
 **Now and then**, a small prompt in the top-right corner names one or two buttons the remote doesn't teach, never A or B: in a player **X** Pause (or Play) and **L1 R1** Seek, or **Y** Chapters during a YouTube video with chapters; over live TV and while browsing **Y** Menu (YouTube: Search).
 
@@ -91,14 +92,28 @@ The services only show the remote's controls, so the app teaches the controller'
 The prompt stays out of the way:
 
 - It shows for 3 seconds on entering a service, on a pause, when browsing and a player take turns for over a second, and on the first controller input in a player after 30 seconds without.
-- It never shows in a video's first 6 seconds, at most once a minute per kind of screen, and only while a controller was the last input (the remote hides it at once).
-- Each hint stops after it has shown 5 times or its button was used 3 times there.
+- It never shows in a video's first 6 seconds, at most once a minute per kind of screen, not while the card or the guide is up, and only while a controller was the last input (the remote hides it at once).
+- It keeps showing under these rules for as long as you use the app. To stop it, turn off **Button hints** in the [controller settings](#controller-settings).
 
 **Drawn as your controller.** Buttons are drawn as on the controller in use, told by its USB/Bluetooth ids (or name):
 
 - Xbox, the Shield controller and anything unknown: Xbox-style coloured A B X Y.
 - PlayStation: ✕ ○ □ △ in their colours, with Options and Create (Share on a DualShock 4).
 - Nintendo: the letters as printed, with + and −. Android names face buttons by position, so on a Switch controller the button it calls A is the one printed **B** (and X and Y are swapped likewise). The app shows the letter printed on the button to press.
+
+If your controller's buttons are drawn wrong (some controllers give no useful ids), choose its style in the [controller settings](#controller-settings).
+
+### Controller settings
+
+![Controller settings: Button hints (on), Controller card (Show again) and Button style (Automatic)](screenshots/tv-controller-settings.png)
+
+One screen for the controller guidance in every service, titled "Controller settings" with the CB² badge. Open it with **Controller** at the bottom of the picker, or with **Controller settings** at the bottom of the controller guide. **Up** and **Down** move, **OK** changes, **Back** leaves.
+
+- **Button hints** (on): the small reminder of useful buttons in the top-right corner. Off, the corner prompt never shows, in any service.
+- **Controller card:** **OK** (*Show again*) brings back the one-time card: it shows the next time you use the controller in the picker or while browsing. The row then says so, with a tick.
+- **Button style:** **Automatic** (follows the controller in use), **Xbox / Shield**, **PlayStation** or **Nintendo**, on a page of its own, the chosen one ticked. Pick one if your controller is taken for another kind.
+- The guide (hold **Start** or press **Select**) always works; it isn't a setting.
+- **Use recommended settings** appears once anything differs from the defaults (hints on, Automatic).
 
 ### What changes in each service
 
@@ -294,6 +309,8 @@ Changes apply as you return to the service. If its page had to reload for them, 
 
 What makes a service work at all (Widevine for Paramount+, layout fixes, keys, video quality) isn't a setting.
 
+On a TV the controller guidance has one Settings screen for every service, [Controller settings](#controller-settings), opened with **Controller** in the picker or **Controller settings** in the controller guide.
+
 ### All settings
 
 | Setting | Services | Default | What it does |
@@ -317,6 +334,9 @@ What makes a service work at all (Widevine for Paramount+, layout fixes, keys, v
 | Chapters button | YouTube (phone) | On | A Chapters button under the video. |
 | Play in the background | YouTube, Pluto TV, SoundCloud, Spotify, YouTube Music (phones) | On | Plays on with the app in the background or the screen off. |
 | Sleep timer | Every service | Off | A tool, always last: its page offers Off or 15 minutes to 2 hours (choosing one starts it), and **When time is up**: Pause or Close the app (a TV then shows its home screen). It acts in every open service, also one playing in the background, then turns itself off. The row says when it goes off. |
+| Button hints | Controller settings (TV) | On | The controller's corner prompt (see [With a game controller](#with-a-game-controller)), in every service. |
+| Controller card | Controller settings (TV) | | Not a switch: **Show again** brings back the one-time controller card. |
+| Button style | Controller settings (TV) | Automatic | How controller buttons are drawn: Automatic, Xbox / Shield, PlayStation or Nintendo. |
 
 ## Updates
 

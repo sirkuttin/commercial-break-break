@@ -959,6 +959,7 @@ class NativePlayerActivity : Activity() {
 
         hints = ButtonHints(this) { dispatchKeyEvent(it) }.apply {
             mods = { startActivity(ModsActivity.intent(this@NativePlayerActivity, source.service)) }
+            controllerSettings = { startActivity(ControllerSettings.intent(this@NativePlayerActivity)) }
             setScreen(controllerScreen())
         }
         root.addView(hints, ButtonHints.overlayParams())

@@ -17,7 +17,7 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 - **The real TV apps, with your remote.** No re-skins: YouTube, Tubi, Pluto TV and Paramount+ as they look on a smart TV.
 - **Fewer ads.** Ad breaks are skipped on Tubi and cut from Pluto TV and Paramount+ movies and episodes; YouTube's video ads and "Sponsored" tiles are removed.
 - **YouTube, better.** [SponsorBlock](https://sponsor.ajay.app) skips sponsor segments, chapters open in one press, and quality never goes above what your screen can show.
-- **Game controllers welcome.** A small prompt and a full guide show what each button does, drawn as your controller (Xbox, PlayStation or Nintendo).
+- **Game controllers welcome.** A small prompt and a full guide show what each button does, drawn as your controller (Xbox, PlayStation or Nintendo). A Controller settings screen turns the prompt off or picks the button style.
 - **Only the services you use.** Pick them on first run; add a home-screen tile for each.
 - **Phones too.** The same services plus SoundCloud, Spotify, YouTube Music, X and Bluesky, with background play for video and music.
 - **You're in charge.** Every change is a [setting](docs/guide.md#settings) you can switch off.

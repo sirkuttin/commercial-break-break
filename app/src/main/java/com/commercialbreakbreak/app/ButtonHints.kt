@@ -22,9 +22,11 @@ import kotlin.math.abs
  * Guidance for game-controller users, drawn over the screen (the TV apps only ever show the
  * remote's keys, so nothing else tells a controller user that Y opens a menu or L1 rewinds):
  * - a small corner prompt (top right, 1 or 2 actions, never A or B) on a change of context, not on
- *   movement, and retired once learned (see [trigger]);
- * - a one-time card on the first controller input in the picker or while browsing (see [showCard]);
- * - the full guide for the current screen, on holding Start or pressing Select (see [openGuide]).
+ *   movement (see [trigger]), unless turned off on the Controller screen ([ControllerSettings]);
+ * - a one-time card on the first controller input in the picker or while browsing (see [showCard]),
+ *   which the Controller screen can bring back;
+ * - the full guide for the current screen, on holding Start or pressing Select (see [openGuide]),
+ *   ending with buttons to the service's Settings and the Controller screen.
  * Glyphs are drawn as on the controller in use (see [Glyph]). It never takes focus; the activity
  * passes it each input event from a device (see [onKey], [onMotion]) and says what is on screen
  * (see [setScreen]). [send] hands a key back to the activity's own handling (a tap of Start, held
@@ -34,11 +36,10 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
 
     /**
      * What a button does on a screen: [label] in the guide, [short] in the corner prompt, [hold] what
-     * holding it does. [id] names the corner-prompt hint for retiring it (the screen kind, the button
-     * and, where it differs, what it does).
+     * holding it does.
      */
     class Action(
-        val keys: List<PadKey>, val label: String, val short: String = label, val hold: String? = null, val id: String? = null,
+        val keys: List<PadKey>, val label: String, val short: String = label, val hold: String? = null,
         /** A second line in the guide, in place of [hold]'s. */
         val note: String? = null,
     )
@@ -74,6 +75,17 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
      */
     var mods: (() -> Unit)? = null
 
+    /**
+     * Opens the Controller screen ([ControllerSettings]): the guide then ends with a "Controller
+     * settings" button (under "CB² settings", if there is one; Up and Down choose between them).
+     */
+    var controllerSettings: (() -> Unit)? = null
+
+    /** The guide's buttons, as (label, action), and which one A (or OK) presses. */
+    private val guideButtons get() = listOfNotNull(mods?.let { "CB² settings" to it }, controllerSettings?.let { "Controller settings" to it })
+    private var guideAt = 0
+    private var guideStick: Int? = null // the stick or D-pad direction held in the guide (moved once per push)
+
     private val prompt = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -97,6 +109,19 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         addView(prompt, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36), Gravity.TOP or Gravity.END)
             .apply { topMargin = dp(32); marginEnd = dp(48) })
+        forgetRetirement()
+    }
+
+    /**
+     * Up to 0.7.0 each corner-prompt hint retired after showing 5 times or its button being used 3
+     * times, counted in "shown.<hint>" and "used.<hint>". The prompt now keeps showing, so the counts
+     * are removed (once a run).
+     */
+    private fun forgetRetirement() {
+        if (retirementForgotten) return
+        retirementForgotten = true
+        val stale = prefs.all.keys.filter { it.startsWith("shown.") || it.startsWith("used.") }
+        if (stale.isNotEmpty()) prefs.edit().apply { stale.forEach { remove(it) } }.apply()
     }
 
     /**
@@ -164,12 +189,11 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
                 if (press && (key in selectKeys || key == KeyEvent.KEYCODE_BACK)) closeCard(key)
                 return true
             }
-            if (guide != null && press) {
-                closeGuide(key)
-                if (key in selectKeys) mods?.invoke()
+            if (guide != null) {
+                if (press) guideKey(key)
                 return true
             }
-            return guide != null
+            return false
         }
         if (press && controllerInput()) {
             swallowed = key
@@ -180,11 +204,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
             return true
         }
         if (guide != null) {
-            if (press) {
-                closeGuide(key)
-                // A (OK) in the guide presses its one button, "CB² settings".
-                if (key in selectKeys) mods?.invoke()
-            }
+            if (press) guideKey(key)
             return true
         }
         when (key) {
@@ -197,16 +217,58 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
             }
             KeyEvent.KEYCODE_BUTTON_START -> return startKey(event)
         }
-        if (press) padKey(key)?.let { used(it) }
         return false
+    }
+
+    /**
+     * A press while the guide is open: Up and Down choose between its buttons (when it has two), A
+     * (or OK) presses the one chosen and closes it, any other button closes it.
+     */
+    private fun guideKey(key: Int) {
+        if ((key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN) && guideMove(key == KeyEvent.KEYCODE_DPAD_DOWN)) return
+        val button = guideButtons.getOrNull(guideAt)
+        closeGuide(key)
+        if (key in selectKeys) button?.second?.invoke()
+    }
+
+    /** Moves the guide's choice down (or up), staying at either end; false if it has under two buttons. */
+    private fun guideMove(down: Boolean): Boolean {
+        val count = guideButtons.size
+        if (count < 2) return false
+        val next = (guideAt + if (down) 1 else -1).coerceIn(0, count - 1)
+        if (next != guideAt) {
+            guideAt = next
+            fillGuide()
+        }
+        return true
     }
 
     /** Takes controller stick or D-pad movement; true if consumed (while the card or guide is up). */
     fun onMotion(event: MotionEvent): Boolean {
         if (!Controllers.isController(event)) return false
         Controllers.onInput(context, event)
-        if (card != null || guide != null) return true
+        if (guide != null) {
+            guideMotion(event)
+            return true
+        }
+        if (card != null) return true
         return moved(event) && controllerInput()
+    }
+
+    /** The D-pad (as the hat axes) or the left stick in the guide: up or down moves its choice, once per push. */
+    private fun guideMotion(event: MotionEvent) {
+        if (event.actionMasked != MotionEvent.ACTION_MOVE) return
+        var y = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+        if (y == 0f && event.getAxisValue(MotionEvent.AXIS_HAT_X) == 0f) y = event.getAxisValue(MotionEvent.AXIS_Y)
+        val threshold = if (guideStick == null) 0.5f else 0.25f
+        val direction = when {
+            y >= threshold -> KeyEvent.KEYCODE_DPAD_DOWN
+            y <= -threshold -> KeyEvent.KEYCODE_DPAD_UP
+            else -> null
+        }
+        if (direction == guideStick) return
+        guideStick = direction
+        if (direction != null) guideMove(direction == KeyEvent.KEYCODE_DPAD_DOWN)
     }
 
     /**
@@ -230,7 +292,6 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
             else -> {
                 handler.removeCallbacks(startHeld)
                 startDown = null
-                used(PadKey.X) // Start is play/pause, as X
                 passing = true
                 try {
                     send(down)
@@ -274,24 +335,17 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
     // ---- Corner prompt ----
 
     /**
-     * Shows the corner prompt for the current screen, if a controller was the last input, playback
-     * didn't just start, it hasn't shown for this kind of screen in the last minute, and some of its
-     * hints aren't retired yet (shown [RETIRE_SHOWN] times, or their button used [RETIRE_USED]
-     * times here).
+     * Shows the corner prompt for the current screen, if it has one, the prompt is on (the Controller
+     * screen's "Button hints"), a controller was the last input, playback didn't just start, the card
+     * and the guide aren't up, and it hasn't shown for this kind of screen in the last minute.
      */
     private fun trigger() {
         val now = SystemClock.uptimeMillis()
-        if (!Controllers.lastWasController || now < quietUntil || card != null || guide != null) return
+        val items = screen.prompt
+        if (items.isEmpty() || !Controllers.lastWasController || now < quietUntil || card != null || guide != null) return
         if (lastShown[screen.group]?.let { now - it < REPEAT_MS } == true) return
-        val items = screen.prompt.filter { action ->
-            val id = action.id ?: return@filter true
-            prefs.getInt("shown.$id", 0) < RETIRE_SHOWN && prefs.getInt("used.$id", 0) < RETIRE_USED
-        }
-        if (items.isEmpty()) return
+        if (!ControllerSettings.hintsOn(context)) return
         lastShown[screen.group] = now
-        prefs.edit().apply {
-            items.forEach { action -> action.id?.let { putInt("shown.$it", prefs.getInt("shown.$it", 0) + 1) } }
-        }.apply()
 
         prompt.removeAllViews()
         items.forEachIndexed { index, action ->
@@ -307,13 +361,6 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         prompt.visibility = VISIBLE
         prompt.animate().alpha(1f).setDuration(PROMPT_IN_MS).start()
         handler.postDelayed(hidePrompt, PROMPT_IN_MS + PROMPT_SHOW_MS)
-    }
-
-    /** A button of the current screen's prompt was used here: the hint retires after a few. */
-    private fun used(key: PadKey) {
-        screen.prompt.filter { key in it.keys }.forEach { action ->
-            action.id?.let { prefs.edit().putInt("used.$it", prefs.getInt("used.$it", 0) + 1).apply() }
-        }
     }
 
     private fun fadePrompt() {
@@ -401,6 +448,8 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         if (card != null) return
         hidePromptNow()
         if (guide != null) return
+        guideAt = 0
+        guideStick = null
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(32), dp(40), dp(48), dp(27))
@@ -421,10 +470,15 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
     private fun fillGuide() {
         val panel = (guide as? ViewGroup)?.getChildAt(1) as? LinearLayout ?: return
         val family = Controllers.family
+        val buttons = guideButtons
+        // Two buttons: the rows a little tighter, so a full screen's list still fits a 540 dp screen.
+        val tight = buttons.size > 1
+        val rowHeight = if (tight) 40 else 44
+        panel.setPadding(dp(32), dp(if (tight) 30 else 40), dp(48), dp(27))
         panel.removeAllViews()
         panel.addView(text("Controller", 20f, Color.WHITE, bold = true))
         panel.addView(text(screen.title, 14f, DIM), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { topMargin = dp(2); bottomMargin = dp(18) })
+            .apply { topMargin = dp(2); bottomMargin = dp(if (tight) 12 else 18) })
         fun row(action: Action, off: Boolean) {
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -444,7 +498,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
                 (action.note?.replace("{A}", family.name(PadKey.A)) ?: action.hold?.let { "Hold: $it" })?.let { addView(text(it, 13f, DIM)) }
             }
             row.addView(labels, margins(start = 12))
-            panel.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
+            panel.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(rowHeight)))
         }
         screen.active.forEach { row(it, off = false) }
         if (screen.off.isNotEmpty()) {
@@ -452,16 +506,20 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply { topMargin = dp(8); bottomMargin = dp(8) })
             screen.off.forEach { row(it, off = true) }
         }
-        // In a service: the button to its Settings screen, which A (or OK) presses (see onKey).
-        if (mods != null) {
-            panel.addView(text("CB² settings", 18f, Color.WHITE, bold = true).apply {
+        // In a service: the button to its Settings screen; then the one to the Controller screen. A (or
+        // OK) presses the one chosen, ringed in white (see guideKey).
+        if (guideAt >= buttons.size) guideAt = 0
+        buttons.forEachIndexed { index, (label, _) ->
+            val chosen = index == guideAt
+            panel.addView(text(label, if (tight) 17f else 18f, Color.WHITE, bold = true).apply {
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply {
-                    setColor(SETTINGS_BUTTON)
+                    setColor(if (chosen) SETTINGS_BUTTON else GUIDE_BUTTON)
                     cornerRadius = dp(24).toFloat()
-                    setStroke(dp(3), Color.WHITE)
+                    setStroke(dp(3), if (chosen) Color.WHITE else Color.TRANSPARENT)
                 }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(14) })
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(if (tight) 44 else 48))
+                .apply { topMargin = dp(if (index > 0) 8 else if (tight) 12 else 14) })
         }
         panel.addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
         panel.addView(LinearLayout(context).apply {
@@ -504,7 +562,8 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
 
     companion object {
         const val PREFS = "controller"
-        private const val INTRO_SHOWN = "intro_shown"
+        /** True once the one-time card has shown (removed to show it again, see [ControllerSettings]). */
+        const val INTRO_SHOWN = "intro_shown"
         // playback.js's states, as screen kinds.
         private const val PLAYING = "playing"
         private const val PAUSED = "paused"
@@ -519,8 +578,6 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         const val SWITCH_MS = 1000L // a browse/player switch must last this long to count
         const val IDLE_MS = 30_000L
         const val REPEAT_MS = 60_000L // at most one prompt per kind of screen in this time
-        const val RETIRE_SHOWN = 5
-        const val RETIRE_USED = 3
         const val START_HOLD_MS = 500L
         const val GUIDE_SLIDE_MS = 200L
         const val GUIDE_WIDTH = 320 // dp
@@ -528,22 +585,16 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         // Shared by every screen of the app: the user carries the controller from one to the next.
         private val lastShown = mutableMapOf<String, Long>()
         private var lastControllerAt = 0L
+        private var retirementForgotten = false
 
         private val DIM = Color.rgb(0xA9, 0xA9, 0xB6)
         private val LEAD = Color.rgb(0xBF, 0xBF, 0xCA)
         private val FOOT = Color.rgb(0xC9, 0xC9, 0xD3)
         private val SETTINGS_BUTTON = Color.rgb(0x2F, 0x6D, 0xF6)
+        private val GUIDE_BUTTON = Color.argb(0x24, 0xFF, 0xFF, 0xFF) // a guide button not chosen
 
         private val selectKeys = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)
         private val backKeys = setOf(KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK)
-
-        private fun padKey(keyCode: Int) = when (keyCode) {
-            KeyEvent.KEYCODE_BUTTON_X -> PadKey.X
-            KeyEvent.KEYCODE_BUTTON_Y -> PadKey.Y
-            KeyEvent.KEYCODE_BUTTON_L1 -> PadKey.L1
-            KeyEvent.KEYCODE_BUTTON_R1 -> PadKey.R1
-            else -> null
-        }
 
         /** The one-time card's rows, two to a line. */
         private val CARD_ROWS = listOf(
@@ -576,9 +627,9 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
 
         private fun baseScreen(name: String, state: String?, y: String?, chapters: Boolean): Screen = when (state) {
             PLAYING, PAUSED -> {
-                val play = Action(listOf(PadKey.X), if (state == PLAYING) "Pause" else "Play", id = "player.X")
-                val seek = Action(listOf(PadKey.L1, PadKey.R1), "Rewind / Forward", "Seek", id = "player.seek")
-                val menu = y?.let { Action(listOf(PadKey.Y), it, id = "player.Y.$it") }
+                val play = Action(listOf(PadKey.X), if (state == PLAYING) "Pause" else "Play")
+                val seek = Action(listOf(PadKey.L1, PadKey.R1), "Rewind / Forward", "Seek")
+                val menu = y?.let { Action(listOf(PadKey.Y), it) }
                 Screen(
                     state, "$name · video $state",
                     listOfNotNull(play, seek, menu, BACK), listOf(SELECT, MOVE),
@@ -588,7 +639,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
             else -> {
                 // Browsing, and over live TV (which can't be paused or wound): A selects, Y is the menu.
                 val kind = state ?: UNKNOWN
-                val menu = y?.let { Action(listOf(PadKey.Y), it, id = "${if (state == LIVE) LIVE else BROWSE}.Y.$it") }
+                val menu = y?.let { Action(listOf(PadKey.Y), it) }
                 val title = when (state) {
                     LIVE -> "$name · live TV"
                     BROWSE -> "$name · browsing"
@@ -632,9 +683,9 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
          */
         fun nativePlayerScreen(playing: Boolean, name: String, back: String): Screen {
             val state = if (playing) PLAYING else PAUSED
-            val play = Action(listOf(PadKey.X), if (playing) "Pause" else "Play", id = "player.X")
-            val seek = Action(listOf(PadKey.L1, PadKey.R1), "Rewind / Forward", "Seek", hold = "scan", id = "player.seek")
-            val tracks = Action(listOf(PadKey.Y), "Subtitles & audio", "Subtitles", id = "native.Y")
+            val play = Action(listOf(PadKey.X), if (playing) "Pause" else "Play")
+            val seek = Action(listOf(PadKey.L1, PadKey.R1), "Rewind / Forward", "Seek", hold = "scan")
+            val tracks = Action(listOf(PadKey.Y), "Subtitles & audio", "Subtitles")
             return Screen(
                 state, "$name, ${if (playing) "playing" else "paused"}",
                 listOf(

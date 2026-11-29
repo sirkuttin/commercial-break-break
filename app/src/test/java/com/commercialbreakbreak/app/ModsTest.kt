@@ -91,4 +91,24 @@ class ModsTest {
         }
         assertTrue(Service.byId("pluto")!!.forPhone().backgroundPlay)
     }
+
+    @Test
+    fun controllerScreen() {
+        // The Controller screen lists its own settings in order, TV only, and none of a service's
+        // (the sleep timer, for every service, stays off it); no service lists them.
+        assertEquals(listOf(ControllerSettings.HINTS, ControllerSettings.CARD, ControllerSettings.STYLE),
+            Mods.of(ControllerSettings.SCREEN, tv = true).map { it.id })
+        assertTrue(Mods.of(ControllerSettings.SCREEN, tv = false).isEmpty())
+        for (service in listOf("youtube", "tubi", "pluto", "paramount")) {
+            assertFalse(Mods.of(service, tv = true).any { it.group == Mods.Group.CONTROLLER })
+            assertEquals(SleepTimer.ID, Mods.of(service, tv = true).last().id)
+        }
+        val hints = Mods.byId(ControllerSettings.HINTS)!!
+        assertTrue(hints.default(tv = true))
+        assertTrue(hints.choices.isEmpty())
+        val style = Mods.byId(ControllerSettings.STYLE)!!.choices.single()
+        assertEquals(ControllerSettings.AUTO, style.default)
+        assertFalse(style.isSwitch)
+        assertEquals(listOf("Automatic", "Xbox / Shield", "PlayStation", "Nintendo"), style.values.map { it.second })
+    }
 }

@@ -45,8 +45,8 @@ class PickerActivity : Activity() {
 
         content = FrameLayout(this).apply { clipChildren = false }
         // The controller's card, corner prompt and guide are drawn over the picker (see ButtonHints).
-        hints = ButtonHints(this) { dispatchKeyEvent(it) }
-        root = FrameLayout(this).apply {
+        hints = ButtonHints(this) { dispatchKeyEvent(it) }.apply { controllerSettings = { openControllerSettings() } }
+        root =FrameLayout(this).apply {
             setBackgroundColor(Look.BACKGROUND)
             addView(content)
             addView(hints, ButtonHints.overlayParams())
@@ -94,6 +94,9 @@ class PickerActivity : Activity() {
         val choose = Look.button(this, "Choose services", primary = false) { showSetup(firstRun = false) }
             .apply { id = View.generateViewId() }
         val check = Look.button(this, "Check for updates", primary = false) { Updates.checkNow(this) }
+        // The app's Controller settings (see ControllerSettings): button hints, the card, the button style.
+        val controller = Look.button(this, "Controller", primary = false) { openControllerSettings() }
+        val buttons = listOf(choose, check, controller)
 
         val shown = ServiceChoice.tvChosen(this)
         // Gaps that keep four tiles inside the safe area; fewer get more room.
@@ -105,7 +108,7 @@ class PickerActivity : Activity() {
         }
         shown.forEachIndexed { i, tile ->
             // Up from the buttons returns to the tile focused last.
-            val card = card(tile) { choose.nextFocusUpId = it.id; check.nextFocusUpId = it.id }
+            val card = card(tile) { tileView -> buttons.forEach { it.nextFocusUpId = tileView.id } }
             card.id = View.generateViewId()
             card.nextFocusDownId = choose.id
             card.setOnClickListener { open(tile) }
@@ -129,8 +132,7 @@ class PickerActivity : Activity() {
         })
         screen.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(choose)
-            addView(check, params().apply { marginStart = dp(16) })
+            buttons.forEachIndexed { i, button -> addView(button, params().apply { if (i > 0) marginStart = dp(16) }) }
         }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START))
         content.addView(screen, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         hints.setScreen(ButtonHints.pickerScreen())
@@ -254,6 +256,8 @@ class PickerActivity : Activity() {
 
     private fun params(top: Int = 0) = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         .apply { topMargin = dp(top) }
+
+    private fun openControllerSettings() = startActivity(ControllerSettings.intent(this))
 
     private fun open(tile: Tile) {
         prefs.edit().putString(ServiceChoice.LAST, tile.id).putBoolean(ServiceChoice.SET_UP, true).apply()

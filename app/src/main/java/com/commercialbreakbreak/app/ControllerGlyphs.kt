@@ -139,10 +139,12 @@ object Controllers {
             val forced = context.getSharedPreferences(ButtonHints.PREFS, Context.MODE_PRIVATE).getString("debug_family", null)
             PadFamily.entries.firstOrNull { it.name == forced }?.let { return it }
         }
-        return families.getOrPut(deviceId) {
+        val detected = families.getOrPut(deviceId) {
             val device = InputDevice.getDevice(deviceId)
             if (device == null) PadFamily.STANDARD else PadFamily.of(device.vendorId, device.productId, device.name ?: "")
         }
+        // The Controller screen's "Button style", for a controller that is misdetected.
+        return ControllerSettings.family(ControllerSettings.style(context), detected)
     }
 }
 

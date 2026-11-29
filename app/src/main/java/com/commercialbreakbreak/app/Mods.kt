@@ -25,6 +25,8 @@ object Mods {
 
     enum class Group(val title: String) {
         ADS("Ads"), SKIPS("Skips"), FEED("Feed"), PLAYBACK("Playback"), PRIVACY("Privacy"), LOOK("Look"), NATIVE("Tools"),
+        /** The app-wide controller settings (see [ControllerSettings]), on a screen of their own. */
+        CONTROLLER("Controller"),
     }
 
     /** What changing a mod takes in a service that is open. */
@@ -75,7 +77,10 @@ object Mods {
 
     class Mod(
         val id: String,
-        /** Service ids; null for every service (an app feature). */
+        /**
+         * Service ids; null for every service (an app feature). App-wide settings with a screen of
+         * their own name that screen instead ([ControllerSettings.SCREEN]), which gets no service's.
+         */
         val services: Set<String>?,
         val tv: Boolean = true,
         val phone: Boolean = true,
@@ -114,7 +119,7 @@ object Mods {
         val healthDays: Int? = null,
     ) {
         fun appliesTo(service: String, tv: Boolean) =
-            (services == null || service in services) && (if (tv) this.tv else phone)
+            (if (services == null) service !in SCREENS else service in services) && (if (tv) this.tv else phone)
 
         fun default(tv: Boolean) = if (tv) defaultTv else defaultPhone
 
@@ -123,6 +128,9 @@ object Mods {
     }
 
     const val OFF = "off"
+
+    /** Settings screens that aren't a service's: the sleep timer and other app features skip them. */
+    val SCREENS = setOf(ControllerSettings.SCREEN)
 
     /** The skip-intro mods' option: on to also go to the next episode as the credits start. */
     private val NEXT_EPISODE = Choice(
@@ -340,6 +348,31 @@ object Mods {
             ),
             choicesPage = "Sleep timer",
             choicesHelp = "Works in every service.",
+            apply = Apply.NOW,
+        ),
+
+        // The TV's Controller screen (see ControllerSettings): read by ButtonHints and Controllers.
+        Mod(
+            id = ControllerSettings.HINTS, services = setOf(ControllerSettings.SCREEN), phone = false, group = Group.CONTROLLER,
+            title = "Button hints",
+            summary = "A small reminder of useful buttons in the top-right corner.",
+            apply = Apply.NOW,
+        ),
+        // Not a switch: its row shows the one-time card again (see ModsActivity).
+        Mod(
+            id = ControllerSettings.CARD, services = setOf(ControllerSettings.SCREEN), phone = false, group = Group.CONTROLLER,
+            title = "Controller card",
+            summary = "Show the controller basics card again.",
+            apply = Apply.NOW,
+        ),
+        // A page of choices, one ticked (see ModsActivity.picksOne).
+        Mod(
+            id = ControllerSettings.STYLE, services = setOf(ControllerSettings.SCREEN), phone = false, group = Group.CONTROLLER,
+            title = "Button style",
+            summary = "How buttons are drawn. Automatic follows the controller in use.",
+            choices = listOf(Choice(ControllerSettings.STYLE_CHOICE, "Button style", ControllerSettings.STYLES)),
+            choicesPage = "Button style",
+            choicesHelp = "Pick your controller's if its buttons are drawn wrong.",
             apply = Apply.NOW,
         ),
     )

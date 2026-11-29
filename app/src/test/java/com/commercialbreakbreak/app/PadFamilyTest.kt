@@ -44,4 +44,16 @@ class PadFamilyTest {
         assertEquals("Share", PadFamily.DUALSHOCK.label(PadKey.SELECT))
         assertEquals("Options", PadFamily.DUALSHOCK.label(PadKey.START))
     }
+
+    @Test
+    fun chosenButtonStyle() {
+        // Automatic: as detected. A chosen style wins, keeping the detected pad where it is of that kind.
+        for (detected in PadFamily.entries) assertEquals(detected, ControllerSettings.family(ControllerSettings.AUTO, detected))
+        assertEquals(PadFamily.STANDARD, ControllerSettings.family(ControllerSettings.STANDARD, PadFamily.NINTENDO))
+        assertEquals(PadFamily.XBOX, ControllerSettings.family(ControllerSettings.STANDARD, PadFamily.XBOX))
+        assertEquals(PadFamily.DUALSENSE, ControllerSettings.family(ControllerSettings.PLAYSTATION, PadFamily.STANDARD))
+        assertEquals(PadFamily.DUALSHOCK, ControllerSettings.family(ControllerSettings.PLAYSTATION, PadFamily.DUALSHOCK))
+        assertEquals(PadFamily.NINTENDO, ControllerSettings.family(ControllerSettings.NINTENDO, PadFamily.STANDARD))
+        assertEquals(PadFamily.NINTENDO, ControllerSettings.family(ControllerSettings.NINTENDO, PadFamily.DUALSENSE))
+    }
 }

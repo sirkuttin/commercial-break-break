@@ -38,6 +38,11 @@ import android.widget.TextView
  *
  * Opened from the picker (hold OK on a service), from inside a TV service (holding Menu, or the
  * controller guide's "CB² settings" button), and from a phone icon's long-press menu.
+ *
+ * On a TV it also shows the app's Controller settings ([ControllerSettings], screen id
+ * "controller"), from the picker's "Controller" button and the controller guide's "Controller
+ * settings" row: a switch, an action row (the controller card) and a one-of-several page (the
+ * button style, see [picksOne]).
  */
 class ModsActivity : Activity() {
 
@@ -115,6 +120,7 @@ class ModsActivity : Activity() {
 
     /** The service's name as its tile or icon says it ("YouTube CB²" -> "YouTube"). */
     private fun serviceName(id: String): String {
+        if (id == ControllerSettings.SCREEN) return "Controller"
         tiles.firstOrNull { it.id == id }?.let { return it.name }
         @Suppress("DEPRECATION") // getPackageInfo(String, PackageInfoFlags) is API 33
         val activities = packageManager.getPackageInfo(packageName, PackageManager.GET_ACTIVITIES or PackageManager.GET_META_DATA).activities
@@ -126,8 +132,14 @@ class ModsActivity : Activity() {
 
     private fun choiceOn(mod: Mods.Mod, choice: Mods.Choice) = Mods.choice(this, service, mod, choice) != Mods.OFF
 
-    /** Mods whose row opens their page rather than being a switch (the sleep timer). */
-    private fun opensPage(mod: Mods.Mod) = mod.id == SleepTimer.ID
+    /** Mods whose row opens their page rather than being a switch (the sleep timer, the button style). */
+    private fun opensPage(mod: Mods.Mod) = mod.id == SleepTimer.ID || picksOne(mod)
+
+    /**
+     * A mod that is one choice of several, always in force (the button style): its row shows the
+     * value and opens a page of the values, the chosen one ticked, as the sleep timer's.
+     */
+    private fun picksOne(mod: Mods.Mod) = mod.choicesPage != null && mod.choices.size == 1 && !mod.choices[0].isSwitch
 
     // ---- Building the screen --------------------------------------------------------------------
 
@@ -142,7 +154,12 @@ class ModsActivity : Activity() {
         val current = page
         val title = current?.choicesPage ?: "$serviceName settings"
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        if (current == null) fillList(body) else if (opensPage(current)) fillSleepPage(body, current) else fillChoicesPage(body, current)
+        when {
+            current == null -> fillList(body)
+            picksOne(current) -> fillPickPage(body, current)
+            opensPage(current) -> fillSleepPage(body, current)
+            else -> fillChoicesPage(body, current)
+        }
 
         val scroll = ScrollView(this).apply {
             isFocusable = false
@@ -152,7 +169,7 @@ class ModsActivity : Activity() {
             addView(body)
         }
         this.scroll = scroll
-        val help = current?.choicesHelp?.let { if (tv && current.id != SleepTimer.ID) "$it OK turns a row on or off." else it }
+        val help = current?.choicesHelp?.let { if (tv && !opensPage(current)) "$it OK turns a row on or off." else it }
         if (tv) {
             val column = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -229,6 +246,8 @@ class ModsActivity : Activity() {
 
     /** A mod's row: name, its one line (or its risk, or the health warning), and its switch or value. */
     private fun modRow(mod: Mods.Mod, on: Boolean): View {
+        if (mod.id == ControllerSettings.CARD) return cardRow(mod)
+        if (picksOne(mod)) return pickRow(mod)
         val sleep = opensPage(mod)
         val (line, warn) = when {
             mod.riskLine != null -> mod.riskLine to true
@@ -254,6 +273,57 @@ class ModsActivity : Activity() {
             }
         }
         return row
+    }
+
+    /**
+     * The controller card's row: not a switch but an action. OK shows the one-time card again (on the
+     * next controller use in the picker or while browsing); while it is due the row says so, ticked.
+     */
+    private fun cardRow(mod: Mods.Mod): View {
+        val due = ControllerSettings.cardDue(this)
+        val row = row(mod.id, main = true)
+        row.addView(texts(mod.title, if (due) CARD_DUE else mod.summary, DIM, main = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (due) {
+            row.addView(text("✓", if (tv) 22f else 20f, ON, bold = true).apply { gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(14) })
+        } else {
+            row.addView(text("Show again", if (tv) 18f else 15f, CHILD, medium = true), switchParams())
+        }
+        row.setOnClickListener {
+            ControllerSettings.showCardAgain(this)
+            render(mod.id)
+        }
+        return row
+    }
+
+    /** A one-of-several mod's row (see [picksOne]): its name and line, the chosen value and a chevron. */
+    private fun pickRow(mod: Mods.Mod): View {
+        val choice = mod.choices.single()
+        val row = row(mod.id, main = true)
+        row.addView(texts(mod.title, mod.summary, DIM, main = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(text(choice.label(Mods.choice(this, service, mod, choice)), if (tv) 18f else 15f, CHILD, medium = true), switchParams())
+        row.addView(chevron())
+        row.setOnClickListener { openPage(mod) }
+        return row
+    }
+
+    /** A one-of-several mod's page: each value a row, the chosen one ticked; OK chooses (and stays). */
+    private fun fillPickPage(body: LinearLayout, mod: Mods.Mod) {
+        val choice = mod.choices.single()
+        val chosen = Mods.choice(this, service, mod, choice)
+        for ((value, label) in choice.values) {
+            val tag = "${mod.id}.$value"
+            val row = pageRow(tag)
+            row.addView(text(label, if (tv) 19f else 16f, TEXT, bold = tv), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(text(if (value == chosen) "✓" else "", if (tv) 22f else 20f, ON, bold = true).apply { gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.WRAP_CONTENT))
+            row.setOnClickListener {
+                Mods.setChoice(this, service, mod, choice, value)
+                render(tag)
+            }
+            body.addView(row, pageRowParams())
+            if (!tv) body.addView(divider())
+        }
     }
 
     /** A row under a mod, indented: an on/off option, or the way to the mod's own page. */
@@ -342,7 +412,9 @@ class ModsActivity : Activity() {
 
     private fun openPage(mod: Mods.Mod) {
         page = mod
-        render(null, keepScroll = false)
+        // A one-of-several page starts on the value chosen.
+        val chosen = if (picksOne(mod)) mod.choices.single().let { "${mod.id}.${Mods.choice(this, service, mod, it)}" } else null
+        render(chosen, keepScroll = false)
     }
 
     /** Back from a mod's page: the list, with the focus on the row that opened it. */
@@ -721,7 +793,8 @@ class ModsActivity : Activity() {
         /** Optionally, a mod to start on. */
         const val FOCUS = "focus"
         private const val RESET = "reset"
-        private const val HEALTH = "Hasn't removed anything in a week. It may not be working."
+        private const val CARD_DUE = "It shows the next time you use the controller in the picker or while browsing."
+        private const val HEALTH ="Hasn't removed anything in a week. It may not be working."
         private val BACKGROUND = Look.BACKGROUND
         private val TEXT = Look.TEXT
         private val DIM = Look.DIM
