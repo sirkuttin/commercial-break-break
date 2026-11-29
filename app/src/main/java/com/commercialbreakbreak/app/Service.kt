@@ -171,7 +171,7 @@ data class Service(
                 layoutWidth = 1280,
                 // Pluto's mobile site covers the page with a "Download App" screen and its strings
                 // speak of a free preview ending in a download wall; the desktop site has neither.
-                phone = Phone(url = "https://pluto.tv/", pageAssets = listOf("widevine-web.js"), desktopSite = true, domains = listOf("pluto.tv", "plutotv.net"), backgroundPlay = true),
+                phone = Phone(url = "https://pluto.tv/", pageAssets = listOf("widevine-web.js", "pluto-phone.js"), desktopSite = true, domains = listOf("pluto.tv", "plutotv.net"), backgroundPlay = true),
             ),
             // Paramount+ runs on the same TV platform as Pluto (same code, version 7.8). Its builds
             // are on www.paramountplus.com under /smart-console-apps/<platform>/; the platform is

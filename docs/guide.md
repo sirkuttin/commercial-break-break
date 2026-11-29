@@ -266,7 +266,8 @@ For YouTube, Pluto TV and the music services: go Home, switch apps or turn the s
 - Tap the notification to return to the video where it is.
 - The notification goes when the video has been paused for 10 minutes, when it's closed, or when you leave the service with Back or swipe it away in the recent apps.
 - Android 13 and later ask once whether the app may show notifications; background play also works without.
-- A muted video doesn't play on in the background. Pluto TV starts its live channels muted: tap the speaker on the player to hear it, and it plays on.
+- A muted video doesn't play on in the background. Pluto TV starts its live channels muted: tap the speaker on the player to hear it, and it plays on. A movie or episode started after that muted preview plays with sound (the app lifts the preview's mute), unless you muted it yourself with Pluto's speaker button.
+- **Pluto TV's player** on a phone shows no controls over a playing movie: a tap pauses or plays it, and **Back** returns to the title's page, where the small player has Pluto's speaker and other buttons.
 - **Pluto TV:** movies and episodes show their title (an episode with its show, season and episode) and picture, with previous (back to the start) and a seek bar. A live channel shows the programme and channel, with play/pause and close only: live TV can't seek or go back. The programme name is the one on when you tuned in; once that programme has ended, the notification shows just the channel. Live channels keep their ads, in the background too.
 
 ![The media notification of a YouTube video playing in the background](screenshots/phone-background-play.png)
