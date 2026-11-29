@@ -44,6 +44,8 @@ abstract class ServiceActivity : Activity() {
     private var tv = true
     private lateinit var phone: PhoneScreen
     private var phoneRequests: Requests? = null
+    /** Phones, for services with background play: keeps a video playing with the app in the background. */
+    private var backgroundPlay: BackgroundPlay? = null
     /** TVs only: which controller button does what, shown while a controller is in use. */
     private var hints: ButtonHints? = null
     /** True while a key made from controller input is handled, so the hints don't take it for the remote. */
@@ -161,6 +163,7 @@ abstract class ServiceActivity : Activity() {
             }
         }
         addPageAssets()
+        if (service.backgroundPlay) backgroundPlay = BackgroundPlay(this, view, pageOrigins())
 
         if (tv) {
             val hints = ButtonHints(this).apply { setHints(controllerHints()) }
@@ -207,15 +210,22 @@ abstract class ServiceActivity : Activity() {
             "(() => {\n${assets.open("page/playback.js").use { it.readBytes().decodeToString() }}\n})();"
         } else {
             null
+        }, if (service.backgroundPlay) {
+            // Phones: keeps the page playing when hidden, and reports what plays (see BackgroundPlay).
+            "(() => {\n${assets.open("page/background-play.js").use { it.readBytes().decodeToString() }}\n})();"
+        } else {
+            null
         })
         if (scripts.isEmpty()) return
-        val origins = setOf(service.origin) + if (service.onPhone) service.phone!!.otherOrigins else emptyList()
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(view, scripts.joinToString("\n"), origins)
+            WebViewCompat.addDocumentStartJavaScript(view, scripts.joinToString("\n"), pageOrigins())
         } else {
             Log.w(TAG, "this WebView can't add page scripts; ad filters and fixes are off")
         }
     }
+
+    /** The service's own pages: those that get its page scripts. */
+    private fun pageOrigins() = setOf(service.origin) + if (service.onPhone) service.phone!!.otherOrigins else emptyList()
 
     /**
      * What a game controller's buttons do on the current screen (see [Gamepad]), for [ButtonHints]:
@@ -409,10 +419,13 @@ abstract class ServiceActivity : Activity() {
     override fun onPause() {
         super.onPause()
         // Sign-ins must survive the app being stopped; WebView only writes cookies out now and then.
+        // The WebView itself isn't paused (WebView.onPause, pauseTimers): Home leaves the service
+        // running, and background play (see BackgroundPlay) needs the page going.
         CookieManager.getInstance().flush()
     }
 
     override fun onDestroy() {
+        backgroundPlay?.close()
         phoneRequests?.let { Requests.forget(it) }
         if (::view.isInitialized) view.destroy() // not when onCreate found no service
         super.onDestroy()

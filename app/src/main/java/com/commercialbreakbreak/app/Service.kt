@@ -65,7 +65,15 @@ data class Service(
          * this service's rules (see [Requests.watchServiceWorkers]).
          */
         val domains: List<String> = emptyList(),
+        /**
+         * Keeps a playing video going (as sound) when the app goes to the background or the screen
+         * turns off, with a media notification to control it (see [BackgroundPlay]).
+         */
+        val backgroundPlay: Boolean = false,
     )
+
+    /** The phone version of a service with background play (see [Phone.backgroundPlay]). */
+    val backgroundPlay: Boolean get() = onPhone && phone?.backgroundPlay == true
 
     /** The service as phones and tablets show it: its mobile website, touch only (no keys translated). */
     fun forPhone(): Service {
@@ -118,6 +126,8 @@ data class Service(
                     otherOrigins = listOf("https://www.youtube.com"),
                     pageAssets = listOf("youtube-ads.js", "youtube.js", "youtube-chapters.js", "widevine-web.js"),
                     domains = listOf("youtube.com"),
+                    // The website keeps background play for YouTube Premium.
+                    backgroundPlay = true,
                 ),
             ),
             // Pluto's current TV app (the LG webOS build) is served to a Fire TV user agent; desktop
