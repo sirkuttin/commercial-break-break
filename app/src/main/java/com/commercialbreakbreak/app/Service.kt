@@ -17,7 +17,10 @@ data class Service(
     val menuKey: Int? = null,
     /** Remote keys sent to the page as other keys, for TV apps that expect different ones. */
     val keyMap: Map<Int, Int> = emptyMap(),
-    /** Page scripts and style sheets (in assets/page) added to the service's pages as they start. */
+    /**
+     * Page scripts and style sheets (in assets/page) added to the service's pages as they start: the
+     * ones it needs to work at all. Those of its mods (see [Mods]) are added while each mod is on.
+     */
     val pageAssets: List<String> = emptyList(),
     /**
      * Width in CSS pixels to lay the pages out at, scaled to fit the screen, for TV apps designed for
@@ -31,7 +34,7 @@ data class Service(
     val videoDecoders: Boolean = false,
     /**
      * During a video with chapters, a controller's Y or holding OK opens the TV app's chapter list
-     * (see youtube-tv-chapters.js, which must be in [pageAssets]).
+     * (see youtube-tv-chapters.js, the youtube.tvChapters mod, while it is on).
      */
     val chapters: Boolean = false,
     /** What phones and tablets get instead of the TV app: the service's mobile website. */
@@ -97,7 +100,7 @@ data class Service(
                 // No menu key: Back steps out (player, then row, then the top chips) to the side menu.
                 // Sent straight as Escape, so holding Y never leaves the app the way holding Back does.
                 menuKey = KeyEvent.KEYCODE_ESCAPE,
-                pageAssets = listOf("tubi.js"),
+                // Its welcome screen skip (tubi.js) is a mod (tubi.guestSkip).
                 // Tubi's mobile site only offers "Play in the App"; its desktop site plays in the page,
                 // and tubi-phone.css narrows its margins to fit a phone.
                 phone = Phone(url = "https://tubitv.com/", pageAssets = listOf("widevine-web.js", "tubi-phone.css"), desktopSite = true, domains = listOf("tubitv.com", "tubi.io", "tubi.video")),
@@ -114,7 +117,8 @@ data class Service(
                 backKey = KeyEvent.KEYCODE_ESCAPE,
                 // Opens search with the sidebar menu (youtube-keys.js gives it the keyCode YouTube expects).
                 menuKey = KeyEvent.KEYCODE_SEARCH,
-                pageAssets = listOf("youtube-media.js", "youtube-ads.js", "youtube-keys.js", "youtube.js", "youtube-tv-chapters.js", "viewport.js"),
+                // Ad removal, SponsorBlock and the chapters shortcut are mods (see Mods).
+                pageAssets = listOf("youtube-media.js", "youtube-keys.js", "viewport.js"),
                 // youtube-media.js answers the TV app's Cobalt-style video capability queries from these.
                 videoDecoders = true,
                 // Its chapter list is otherwise eleven presses away, through the video's description.
@@ -124,7 +128,7 @@ data class Service(
                 phone = Phone(
                     url = "https://m.youtube.com/",
                     otherOrigins = listOf("https://www.youtube.com"),
-                    pageAssets = listOf("youtube-ads.js", "youtube.js", "youtube-chapters.js", "widevine-web.js"),
+                    pageAssets = listOf("widevine-web.js"),
                     domains = listOf("youtube.com"),
                     // The website keeps background play for YouTube Premium.
                     backgroundPlay = true,
@@ -178,8 +182,8 @@ data class Service(
                 // Its style sheet is sized for a 1280x720 window (the root font size is fixed from
                 // 700 to 1599 px wide); at 960x540 every screen ran a quarter past the bottom.
                 layoutWidth = 1280,
-                // Makes playback use Widevine (the TV builds only set up PlayReady) and removes the
-                // ads from on-demand titles.
+                // Makes playback use Widevine (the TV builds only set up PlayReady). Removing the ads from
+                // on-demand titles is a mod (paramount.ads, paramount-ads.js).
                 pageAssets = listOf("paramount.js"),
                 // The website's live channels play (no DRM); its movies and episodes don't, as
                 // Paramount+'s license server refuses the website's licenses to Android (see

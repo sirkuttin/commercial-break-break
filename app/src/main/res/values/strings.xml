@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The phone icons' shortcut (res/xml/shortcuts_*.xml), which needs a string resource. -->
+    <!-- The phone icons' shortcuts (res/xml/shortcuts_*.xml), which need string resources. -->
     <string name="check_updates">Check for updates</string>
+    <string name="mods">Mods</string>
 </resources>

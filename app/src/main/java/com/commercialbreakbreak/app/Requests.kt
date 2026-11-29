@@ -15,27 +15,43 @@ import java.net.URL
 
 /**
  * Ad blocking and response rewriting for a service's pages, called from WebView's
- * shouldInterceptRequest (on a background thread) for every request the page makes.
+ * shouldInterceptRequest (on a background thread) for every request the page makes. The ad rules
+ * are the service's ads mod (tubi.ads, pluto.ads, ...; see [Mods]) and apply while it is on.
  */
-class Requests(private val service: Service, private val userAgent: String) {
+class Requests(
+    private val service: Service,
+    private val userAgent: String,
+    /** The service's mods as they are now (updated by the activity as they change). */
+    @Volatile var mods: Mods.State,
+    /** Tells the mod's health that it acted (see [Mods.acted]). */
+    private val acted: (String) -> Unit,
+) {
+    /** The service's ads mod is on (a service without one has no ad rules but the core ones). */
+    private val adsOn: Boolean get() = Mods.byId(ADS_MOD.format(service.id)) == null || mods.on(ADS_MOD.format(service.id))
+
+    private fun blockedAd(url: Uri): WebResourceResponse {
+        Log.i(TAG, "blocked ${url.toString().take(120)}")
+        acted(ADS_MOD.format(service.id))
+        return blocked()
+    }
+
+    /** PlutoAds.strip, reporting a manifest it changed. */
+    private fun stripPluto(manifest: ByteArray): ByteArray? = PlutoAds.strip(manifest)?.also { acted(PLUTO_ADS) }
 
     /** A replacement response, or null to let WebView load the request itself. */
     fun intercept(request: WebResourceRequest): WebResourceResponse? {
         if (service.onPhone) return interceptPhone(request)
         val url = request.url
         val host = url.host ?: return null
-        if (BLOCKLIST.any { it.matches(host) }) {
-            Log.i(TAG, "blocked ${url.toString().take(120)}")
-            return blocked()
-        }
+        if (adsOn && BLOCKLIST.any { it.matches(host) }) return blockedAd(url)
         if (request.method != "GET") return null
         val path = url.path ?: return null
         return when {
-            host.endsWith(".pluto.tv") && PLUTO_EPISODE.containsMatchIn(path) -> rewrite(request) { PlutoAds.strip(it) }
+            host.endsWith(".pluto.tv") && adsOn && PLUTO_EPISODE.containsMatchIn(path) -> rewrite(request) { stripPluto(it) }
             // Pluto's player shows a title's running time from its playout session, which lists the
             // ad clips at their original places; with the ads removed from the manifest it showed
             // a 1:32 movie as 1:15. Without the session it uses the video's own (now real) length.
-            host.endsWith(".pluto.tv") && path.endsWith("/playout/v3/session.json") -> blocked()
+            host.endsWith(".pluto.tv") && adsOn && path.endsWith("/playout/v3/session.json") -> blocked()
             host == "www.youtube.com" && path.startsWith(SPONSORBLOCK_PATH) -> sponsorBlock(url)
             else -> null
         }
@@ -48,16 +64,13 @@ class Requests(private val service: Service, private val userAgent: String) {
     private fun interceptPhone(request: WebResourceRequest): WebResourceResponse? {
         val url = request.url
         val host = url.host ?: return null
-        if (PHONE_BLOCKLISTS[service.id].orEmpty().any { it.matches(host) }) {
-            Log.i(TAG, "blocked ${url.toString().take(120)}")
-            return blocked()
-        }
+        if (adsOn && PHONE_BLOCKLISTS[service.id].orEmpty().any { it.matches(host) }) return blockedAd(url)
         if (request.method != "GET") return null
         val path = url.path ?: return null
         return when {
             // The website's on-demand manifests are the TV app's, under another path.
-            host.endsWith(".pluto.tv") && PLUTO_WEB_EPISODE.containsMatchIn(path) -> rewrite(request) { PlutoAds.strip(it) }
-            host.endsWith(".pluto.tv") && path.endsWith("/v3/session.json") && path.contains("/playout/") -> blocked()
+            host.endsWith(".pluto.tv") && adsOn && PLUTO_WEB_EPISODE.containsMatchIn(path) -> rewrite(request) { stripPluto(it) }
+            host.endsWith(".pluto.tv") && adsOn && path.endsWith("/v3/session.json") && path.contains("/playout/") -> blocked()
             YOUTUBE_HOSTS.contains(host) && path.startsWith(SPONSORBLOCK_PATH) -> sponsorBlock(url)
             else -> null
         }
@@ -185,6 +198,10 @@ class Requests(private val service: Service, private val userAgent: String) {
         }
 
         const val SPONSORBLOCK_PATH = "/cb2-sponsorblock/"
+
+        /** Each service's ads mod: tubi.ads, pluto.ads, ... */
+        private const val ADS_MOD = "%s.ads"
+        private const val PLUTO_ADS = "pluto.ads"
 
         // On-demand titles only; live channels use .../stitch/dash/channel/...
         private val PLUTO_EPISODE = Regex("^/apps-api/playout/[^/]+/stitch/dash/episode/")

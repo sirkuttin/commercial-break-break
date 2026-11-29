@@ -25,6 +25,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONObject
@@ -60,6 +61,15 @@ abstract class ServiceActivity : Activity() {
     private var heldSelect: KeyEvent? = null
     /** A key whose press opened the chapters: the rest of that press (repeats, release) goes nowhere. */
     private var swallowed: Int? = null
+    /** The service's mods as its pages were set up with (see [applyMods]). */
+    private lateinit var mods: Mods.State
+    private lateinit var requests: Requests
+    /** The page scripts added for [mods], replaced when they change. */
+    private var scripts: ScriptHandler? = null
+    /** The page that last reported over cb2Mod (see [watchMods]): it gets OK while it shows a prompt. */
+    private var modPage: JavaScriptReplyProxy? = null
+    /** True while a mod's prompt ("Skip intro?") is on screen, which OK accepts (TVs). */
+    private var prompt = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,12 +93,14 @@ abstract class ServiceActivity : Activity() {
             return
         }
         service = if (tv) base else base.forPhone()
+        mods = Mods.state(this, service.id, tv)
+        Mods.noteOn(this, mods)
         gamepad = Gamepad(service.menuKey) { replay(it) }
 
         // Debug builds can be inspected over adb (chrome://inspect).
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
 
-        val pageView = if (service.backgroundPlay) BackgroundPlay.PageView(this) else null
+        val pageView = if (service.backgroundPlay && mods.on(BACKGROUND_PLAY)) BackgroundPlay.PageView(this) else null
         view = pageView ?: WebView(this)
         view.settings.apply {
             javaScriptEnabled = true
@@ -108,7 +120,9 @@ abstract class ServiceActivity : Activity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
         if (!tv) phone = PhoneScreen(this, view, service.phone?.desktopSite == true)
 
-        val requests = Requests(service, view.settings.userAgentString)
+        val appContext = applicationContext
+        val serviceId = service.id
+        requests = Requests(service, view.settings.userAgentString, mods) { mod -> Mods.acted(appContext, serviceId, mod) }
         if (!tv) {
             Requests.watchServiceWorkers(requests)
             phoneRequests = requests
@@ -164,12 +178,14 @@ abstract class ServiceActivity : Activity() {
             }
         }
         addPageAssets()
+        watchMods()
         if (pageView != null) backgroundPlay = BackgroundPlay(this, pageView, pageOrigins())
 
         if (tv) {
             val hints = ButtonHints(this).apply { setHints(controllerHints()) }
             this.hints = hints
             watchPlayback()
+            // Listened for even with the mod off: the mod can be turned on while the service is open.
             if (service.chapters) watchChapters()
             setContentView(FrameLayout(this).apply {
                 addView(view)
@@ -181,19 +197,123 @@ abstract class ServiceActivity : Activity() {
         Updates.onOpen(this)
         view.requestFocus()
 
-        // A launch can name a page within the service (e.g. a YouTube video); anything else opens its home.
-        view.loadUrl(intent.dataString?.takeIf { it.startsWith(service.url) } ?: service.url)
+        // A launch can name a page within the service (e.g. a YouTube video); anything else opens its
+        // home. A screen rebuilt for a mod (see applyMods) returns to the page it showed.
+        val page = savedInstanceState?.getString(PAGE) ?: intent.dataString
+        view.loadUrl(page?.takeIf { it.startsWith(service.url) } ?: service.url)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::view.isInitialized) view.url?.let { outState.putString(PAGE, it) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::view.isInitialized) applyMods()
     }
 
     /**
-     * Adds the service's page scripts and style sheets to its pages before the page's own scripts
-     * run, so they can hook what they need to (YouTube's ad filters patch JSON.parse).
+     * Brings the open service up to date with its mods, as changed in the Mods screen (opened from
+     * here or elsewhere): page scripts and flags take a reload at the same address, a mod that
+     * decides how the screen is built rebuilds it (see [Mods.Apply]).
+     */
+    private fun applyMods() {
+        val next = Mods.state(this, service.id, tv)
+        val change = mods.change(next)
+        mods = next
+        requests.mods = next
+        Mods.noteOn(this, next)
+        when (change) {
+            Mods.Apply.RESTART -> recreate()
+            Mods.Apply.RELOAD -> {
+                Log.i(TAG, "mods changed, reloading ${view.url}")
+                scripts?.remove()
+                scripts = null
+                addPageAssets()
+                chapterState = NO_CHAPTERS
+                chapterPage = null
+                prompt = false
+                hints?.setHints(controllerHints())
+                view.reload()
+            }
+            else -> {}
+        }
+    }
+
+    /** Opens the Mods screen for this service (see [ModsActivity]); coming back applies its changes. */
+    private fun openMods() {
+        startActivity(Intent(this, ModsActivity::class.java).putExtra(ModsActivity.SERVICE, service.id))
+    }
+
+    /**
+     * Keeps up with what the mods' page scripts report over cb2Mod (the service's own pages only):
+     * that a mod acted (`{"acted": id}`, for its health), and on TVs whether a prompt such as "Skip
+     * intro? Press OK" is on screen (`{"prompt": true|false}`), during which OK accepts it.
+     */
+    private fun watchMods() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        WebViewCompat.addWebMessageListener(view, "cb2Mod", pageOrigins()) { _, message, _, isMainFrame, reply ->
+            val report = message.data?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@addWebMessageListener
+            report.optString("acted").takeIf { it.isNotEmpty() }?.let { Mods.acted(this, service.id, it) }
+            if (isMainFrame) modPage = reply
+            if (isMainFrame && report.has("prompt")) prompt = report.optBoolean("prompt")
+        }
+    }
+
+    /** A remote's Menu key, held back until it is let go (a press, for the page) or held (the Mods screen). */
+    private var heldMenu: KeyEvent? = null
+
+    /** The keys that open the Mods screen (see dispatchKeyEvent); true if the key was taken. */
+    private fun modsKey(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_MENU) {
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) openMods()
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val held = heldMenu
+            if (event.repeatCount == 0) {
+                heldMenu = event
+            } else if (held != null && (event.isLongPress || event.eventTime - held.downTime >= ViewConfiguration.getLongPressTimeout())) {
+                heldMenu = null
+                openMods()
+            }
+            return true
+        }
+        val held = heldMenu ?: return true // the end of a press that opened the Mods screen
+        heldMenu = null
+        super.dispatchKeyEvent(held)
+        super.dispatchKeyEvent(event)
+        return true
+    }
+
+    /** OK (or A) while a mod's prompt shows accepts it; the rest of that press goes nowhere. */
+    private fun promptKey(event: KeyEvent): Boolean {
+        val key = event.keyCode
+        if (key == swallowed) {
+            if (event.action == KeyEvent.ACTION_UP) swallowed = null
+            return true
+        }
+        if (!prompt || key !in SELECT_KEYS || event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return false
+        swallowed = key
+        prompt = false
+        modPage?.postMessage(ACCEPT)
+        return true
+    }
+
+    /**
+     * Adds the service's page scripts and style sheets (its own, then those of its mods that are on)
+     * to its pages before the page's own scripts run, so they can hook what they need to (YouTube's
+     * ad filters patch JSON.parse). Each script gets `cb2Mods`, the mods' settings (see [Mods]), and
+     * `cb2Acted(id)`, for a mod to say it acted. Kept in the page's own scopes, not on window.
      */
     private fun addPageAssets() {
         @Suppress("DEPRECATION") // Activity.getDisplay is API 30
         val screen = if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay
         val decoders = if (service.videoDecoders) "const videoDecoders = ${VideoDecoders.json(screen)};\n" else ""
-        val scripts = service.pageAssets.map { name ->
+        val prelude = "const cb2Mods = ${mods.json()};\n" +
+            "const cb2Acted = (id) => { try { cb2Mod.postMessage(JSON.stringify({ acted: id })); } catch (e) {} };\n" + decoders
+        val sources = (service.pageAssets + mods.assets).map { name ->
             val source = assets.open("page/$name").use { it.readBytes().decodeToString() }
             if (name.endsWith(".css")) {
                 // A constructed style sheet: pages with a strict style-src (YouTube) refuse <style> elements.
@@ -201,7 +321,7 @@ abstract class ServiceActivity : Activity() {
                     "document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; })();"
             } else {
                 // Each script in its own scope, so they can't clash with each other or the page.
-                "(() => {\n$decoders$source\n})();"
+                "(() => {\n$prelude$source\n})();"
             }
         } + listOfNotNull(service.layoutWidth?.let { width ->
             val source = assets.open("page/layout-width.js").use { it.readBytes().decodeToString() }
@@ -211,15 +331,15 @@ abstract class ServiceActivity : Activity() {
             "(() => {\n${assets.open("page/playback.js").use { it.readBytes().decodeToString() }}\n})();"
         } else {
             null
-        }, if (service.backgroundPlay) {
+        }, if (view is BackgroundPlay.PageView) {
             // Phones: keeps the page playing when hidden, and reports what plays (see BackgroundPlay).
-            "(() => {\n${assets.open("page/background-play.js").use { it.readBytes().decodeToString() }}\n})();"
+            "(() => {\n$prelude${assets.open("page/background-play.js").use { it.readBytes().decodeToString() }}\n})();"
         } else {
             null
         })
-        if (scripts.isEmpty()) return
+        if (sources.isEmpty()) return
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(view, scripts.joinToString("\n"), pageOrigins())
+            scripts = WebViewCompat.addDocumentStartJavaScript(view, sources.joinToString("\n"), pageOrigins())
         } else {
             Log.w(TAG, "this WebView can't add page scripts; ad filters and fixes are off")
         }
@@ -368,9 +488,19 @@ abstract class ServiceActivity : Activity() {
         // Phones and tablets are touch only: other keys (a keyboard's) are left to Android and the page.
         if (!tv || !::view.isInitialized) return super.dispatchKeyEvent(event)
         if (!replaying) hints?.onKey(event)
+        // The Mods screen: a controller's left stick press (L3) or Select, or holding a remote's Menu
+        // key where it has one (a short Menu press still goes to the page). None of these does
+        // anything in the TV apps.
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL || event.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT ||
+            event.keyCode == KeyEvent.KEYCODE_MENU
+        ) {
+            if (modsKey(event)) return true
+        }
+        // A mod's prompt takes OK while it shows (before the chapters, which also want a held OK).
+        if (promptKey(event)) return true
         // Before the controller's buttons are translated (Y would become search), and again for the
         // keys they are translated to (A becomes OK).
-        if (service.chapters && chapterKey(event)) return true
+        if (service.chapters && mods.on(TV_CHAPTERS) && chapterKey(event)) return true
         // A game controller's buttons act as the remote's keys, then go through the same handling.
         // Always consumed: if the page ignored the key, Android would otherwise send the button's
         // fallback key (Start falls back to select, for instance).
@@ -413,6 +543,7 @@ abstract class ServiceActivity : Activity() {
         // A press cut short (the rest of it won't come): forget it.
         if (!hasFocus) {
             heldSelect = null
+            heldMenu = null
             swallowed = null
         }
     }
@@ -445,5 +576,12 @@ abstract class ServiceActivity : Activity() {
         const val NO_CHAPTERS = "none"
         const val IN_PLAYER = "player"
         const val OPEN_CHAPTERS = "open"
+        // cb2Mod: OK accepted the prompt on screen.
+        const val ACCEPT = "accept"
+        const val PAGE = "page"
+        val SELECT_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
+        // Mods the app itself carries out here (see Mods).
+        const val BACKGROUND_PLAY = "phone.backgroundPlay"
+        const val TV_CHAPTERS = "youtube.tvChapters"
     }
 }

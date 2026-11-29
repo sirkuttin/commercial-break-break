@@ -78,6 +78,7 @@ function skipIfInSegment(video) {
       video.currentTime = end;
       console.log(`CB2 sponsorblock skipped ${category} ${Math.round(start)}-${Math.round(end)}`);
       showToast(`Skipped ${CATEGORY_LABELS[category] || category}`);
+      cb2Acted("youtube.sponsorblock");
       return;
     }
   }

@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A phone icon's long-press menu: "Check for updates" (UpdateActivity). One file per icon, since
+<!-- A phone icon's long-press menu: its Mods screen (ModsActivity) and "Check for updates"
+     (UpdateActivity). One file per icon, since
      shortcut ids must be unique within the app. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="mods_tubi"
+        android:shortcutShortLabel="@string/mods"
+        android:icon="@mipmap/ic_tubi">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.commercialbreakbreak.app"
+            android:targetClass="com.commercialbreakbreak.app.ModsActivity">
+            <extra android:name="service" android:value="tubi" />
+        </intent>
+    </shortcut>
     <shortcut
         android:shortcutId="check_updates_tubi"
         android:shortcutShortLabel="@string/check_updates"

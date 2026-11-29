@@ -1,0 +1,287 @@
+package com.commercialbreakbreak.app
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONObject
+
+/**
+ * Mods: the app's changes to a service that the user can turn on and off (in [ModsActivity]), such
+ * as ad removal, SponsorBlock or background play. Everything else the app does to make a service
+ * work at all (Widevine set-up, layout, keys, video quality) is the service's core and not a mod.
+ *
+ * Adding a mod: give it an entry in [all] with a permanent id ("<service>.<name>", or "app.<name>"
+ * for one that isn't a service's), the services and form factors it applies to, and how it works:
+ * - page scripts or style sheets (in assets/page) added only while it is on: [Mod.tvAssets],
+ *   [Mod.phoneAssets];
+ * - or a flag that a shared page script reads from `cb2Mods` (every page script gets it:
+ *   `cb2Mods["youtube.sponsorblock"]` is `{ sponsor: "skip", ... }` while that mod is on and missing
+ *   while it is off), or that app code reads from [State.on] and [State.choice].
+ * A page script tells the app it acted with `cb2Acted("<mod id>")`, which feeds the health signal
+ * (see [Mod.healthDays]). Nothing is stored until the user changes a mod: untouched mods follow
+ * their current default, so a new default reaches everyone who never touched it.
+ */
+object Mods {
+
+    enum class Group(val title: String) {
+        ADS("Ads"), SKIPS("Skips"), FEED("Feed"), PLAYBACK("Playback"), PRIVACY("Privacy"), LOOK("Look"), NATIVE("Tools"),
+    }
+
+    /** What changing a mod takes in a service that is open. */
+    enum class Apply {
+        /** Nothing: the app reads it as it goes (the sleep timer). */
+        NOW,
+        /** The page reloads at the same address, with the new page scripts and flags. */
+        RELOAD,
+        /** The service's screen is rebuilt (the mod decides how the WebView is set up). */
+        RESTART,
+    }
+
+    /** One of a mod's options: [values] are (stored value, label), the first being the default unless [default] says. */
+    class Choice(
+        val key: String,
+        val title: String,
+        val values: List<Pair<String, String>>,
+        val default: String = values.first().first,
+        /** Another default on some services (SponsorBlock's off-topic music: skipped on YouTube Music). */
+        val serviceDefaults: Map<String, String> = emptyMap(),
+    ) {
+        fun defaultFor(service: String) = serviceDefaults[service] ?: default
+        fun label(value: String) = values.firstOrNull { it.first == value }?.second ?: value
+    }
+
+    class Mod(
+        val id: String,
+        /** Service ids; null for every service (an app feature). */
+        val services: Set<String>?,
+        val tv: Boolean = true,
+        val phone: Boolean = true,
+        val group: Group,
+        val title: String,
+        /** One line: what it does. */
+        val summary: String,
+        val defaultTv: Boolean = true,
+        val defaultPhone: Boolean = true,
+        val choices: List<Choice> = emptyList(),
+        val tvAssets: List<String> = emptyList(),
+        val phoneAssets: List<String> = emptyList(),
+        val apply: Apply = Apply.RELOAD,
+        /** Shown with the mod, in a warning colour: what turning it on may cost. */
+        val risk: String? = null,
+        /** Whose work or data it uses (code under a permissive licence, or a public API). */
+        val credit: String? = null,
+        /**
+         * Mods that act on nearly every visit (ad removal) say they may not be working when they have
+         * been on for this many days without acting once; null for those that act rarely.
+         */
+        val healthDays: Int? = null,
+    ) {
+        fun appliesTo(service: String, tv: Boolean) =
+            (services == null || service in services) && (if (tv) this.tv else phone)
+
+        fun default(tv: Boolean) = if (tv) defaultTv else defaultPhone
+    }
+
+    /** Every mod, in the order the Mods screen lists them within a group. */
+    val all: List<Mod> = listOf(
+        // Ads.
+        Mod(
+            id = "youtube.ads", services = setOf("youtube"), group = Group.ADS,
+            title = "Remove ads",
+            summary = "Video ads and \"Sponsored\" banners and tiles are taken out of YouTube's data.",
+            tvAssets = listOf("youtube-ads.js"), phoneAssets = listOf("youtube-ads.js"),
+            credit = "Approach from youtube-webos and TizenTube (no code copied).",
+            healthDays = 7,
+        ),
+        Mod(
+            id = "tubi.ads", services = setOf("tubi"), group = Group.ADS,
+            title = "Skip ad breaks",
+            summary = "Tubi's ad server is blocked, so movies start at once and play with no breaks.",
+            healthDays = 7,
+        ),
+        Mod(
+            id = "pluto.ads", services = setOf("pluto"), group = Group.ADS,
+            title = "Remove ad breaks",
+            summary = "Ads are cut out of movies and episodes (live channels keep theirs).",
+            healthDays = 7,
+        ),
+        Mod(
+            id = "paramount.ads", services = setOf("paramount"), phone = false, group = Group.ADS,
+            title = "Remove ad breaks",
+            summary = "On ad-supported plans, ads are cut out of movies and episodes (live channels keep theirs).",
+            tvAssets = listOf("paramount-ads.js"),
+        ),
+        Mod(
+            id = "x.ads", services = setOf("x"), tv = false, group = Group.ADS,
+            title = "Remove promoted posts",
+            summary = "Promoted posts, accounts and trends are taken out of the timelines.",
+            phoneAssets = listOf("x-ads.js", "x-ads.css"),
+            credit = "Follows uBlock Origin's and EasyList's x.com rules (no code copied).",
+            healthDays = 7,
+        ),
+        // Spotify (added separately): its ad blocking risks the account, so it stays off until chosen.
+        // The Spotify service reads this id (State.on("spotify.ads")) for its implementation.
+        Mod(
+            id = "spotify.ads", services = setOf("spotify"), tv = false, group = Group.ADS,
+            title = "Block ads",
+            summary = "Audio and banner ads are blocked.",
+            defaultTv = false, defaultPhone = false,
+            risk = "Spotify bans accounts it catches blocking ads. Use it at your own risk; a free account you can lose is safest.",
+        ),
+
+        // Skips.
+        Mod(
+            id = "youtube.sponsorblock", services = setOf("youtube"), group = Group.SKIPS,
+            title = "SponsorBlock",
+            summary = "Skips sponsors, self-promotion and subscribe reminders that viewers have marked.",
+            tvAssets = listOf("youtube.js"), phoneAssets = listOf("youtube.js"),
+            credit = "Segments from SponsorBlock (sponsor.ajay.app), a community database.",
+        ),
+        Mod(
+            id = "tubi.guestSkip", services = setOf("tubi"), phone = false, group = Group.SKIPS,
+            title = "Skip the welcome screen",
+            summary = "Chooses \"Watch as Guest\" (sign in any time from Tubi's menu).",
+            tvAssets = listOf("tubi.js"),
+        ),
+
+        // Playback.
+        Mod(
+            id = "youtube.tvChapters", services = setOf("youtube"), phone = false, group = Group.PLAYBACK,
+            title = "Chapters in one press",
+            summary = "Hold OK in a video (or press Y on a controller) to open its chapter list.",
+            tvAssets = listOf("youtube-tv-chapters.js"),
+        ),
+        Mod(
+            id = "youtube.chaptersButton", services = setOf("youtube"), tv = false, group = Group.PLAYBACK,
+            title = "Chapters button",
+            summary = "A button under the video names the chapter playing and opens the chapter list.",
+            phoneAssets = listOf("youtube-chapters.js"),
+        ),
+        Mod(
+            id = "phone.backgroundPlay", services = setOf("youtube"), tv = false, group = Group.PLAYBACK,
+            title = "Background play",
+            summary = "A video plays on as sound with the app in the background or the screen off.",
+            apply = Apply.RESTART,
+        ),
+    )
+
+    private val byId = all.associateBy { it.id }
+
+    fun byId(id: String): Mod? = byId[id]
+
+    /** The mods of a service on this form factor, in the screen's order: by group, then as listed. */
+    fun of(service: String, tv: Boolean): List<Mod> =
+        all.filter { it.appliesTo(service, tv) }.sortedBy { it.group.ordinal }
+
+    fun prefs(context: Context): SharedPreferences = context.getSharedPreferences("mods", Context.MODE_PRIVATE)
+
+    // Stored per service, so a mod shared by services (background play) is chosen for each.
+    private fun key(service: String, mod: Mod) = "$service|${mod.id}"
+    private fun choiceKey(service: String, mod: Mod, choice: Choice) = "$service|${mod.id}.${choice.key}"
+
+    fun isOn(context: Context, service: String, tv: Boolean, mod: Mod): Boolean =
+        prefs(context).getBoolean(key(service, mod), mod.default(tv))
+
+    fun choice(context: Context, service: String, mod: Mod, choice: Choice): String =
+        prefs(context).getString(choiceKey(service, mod, choice), null)?.takeIf { v -> choice.values.any { it.first == v } }
+            ?: choice.defaultFor(service)
+
+    fun set(context: Context, service: String, mod: Mod, on: Boolean) {
+        prefs(context).edit().putBoolean(key(service, mod), on).apply()
+    }
+
+    fun setChoice(context: Context, service: String, mod: Mod, choice: Choice, value: String) {
+        prefs(context).edit().putString(choiceKey(service, mod, choice), value).apply()
+    }
+
+    /** "Turn all mods off for this service". */
+    fun allOff(context: Context, service: String, tv: Boolean) {
+        val edit = prefs(context).edit()
+        for (mod in of(service, tv)) edit.putBoolean(key(service, mod), false)
+        edit.apply()
+    }
+
+    /** "Reset to defaults": forgets every choice made for the service, so its mods follow the defaults again. */
+    fun reset(context: Context, service: String) {
+        val prefs = prefs(context)
+        val edit = prefs.edit()
+        for (name in prefs.all.keys) if (name.startsWith("$service|")) edit.remove(name)
+        edit.apply()
+    }
+
+    /**
+     * A service's mods as they are set: which are on, and their choices. Equal states mean nothing
+     * to apply (a service compares the one it was built with against the current one as it returns
+     * to the screen).
+     */
+    data class State(val service: String, val tv: Boolean, val choices: Map<String, Map<String, String>>) {
+        fun on(id: String) = id in choices
+
+        fun choice(id: String, key: String): String? = choices[id]?.get(key)
+
+        /** The page scripts and style sheets of the mods that are on, in the registry's order. */
+        val assets: List<String>
+            get() = all.filter { it.id in choices }.flatMap { if (tv) it.tvAssets else it.phoneAssets }.distinct()
+
+        /** `cb2Mods` for the page scripts: { "<id>": { <choice>: <value>, ... } } for each mod that is on. */
+        fun json(): String = JSONObject().apply {
+            for ((id, values) in choices) put(id, JSONObject(values))
+        }.toString()
+
+        /** How much applying [next] takes in an open service (see [Apply]), or null for nothing. */
+        fun change(next: State): Apply? {
+            val changed = all.filter { choices[it.id] != next.choices[it.id] }.map { it.apply }
+            return changed.maxOrNull()?.takeIf { it != Apply.NOW }
+        }
+    }
+
+    fun state(context: Context, service: String, tv: Boolean): State = State(
+        service, tv,
+        of(service, tv).filter { isOn(context, service, tv, it) }.associate { mod ->
+            mod.id to mod.choices.associate { it.key to choice(context, service, mod, it) }
+        },
+    )
+
+    // Health: when each mod last acted, and since when it has been on (preferences "mods-health").
+
+    private fun health(context: Context) = context.getSharedPreferences("mods-health", Context.MODE_PRIVATE)
+    private val lastWrite = mutableMapOf<String, Long>()
+
+    /** A mod did its work (removed an ad, skipped a segment). Written at most once an hour per mod. */
+    fun acted(context: Context, service: String, id: String) {
+        val now = System.currentTimeMillis()
+        val name = "$service|$id"
+        synchronized(lastWrite) {
+            if (now - (lastWrite[name] ?: 0) < HOUR) return
+            lastWrite[name] = now
+        }
+        health(context).edit().putLong("$name.acted", now).apply()
+    }
+
+    /** Notes since when each of the service's mods has been on (for [mayNotWork]). */
+    fun noteOn(context: Context, state: State) {
+        val health = health(context)
+        val edit = health.edit()
+        val now = System.currentTimeMillis()
+        for (mod in of(state.service, state.tv)) {
+            val name = "${state.service}|${mod.id}.since"
+            if (state.on(mod.id)) {
+                if (!health.contains(name)) edit.putLong(name, now)
+            } else {
+                edit.remove(name)
+            }
+        }
+        edit.apply()
+    }
+
+    /** True for a mod that has been on for its [Mod.healthDays] without acting once in that time. */
+    fun mayNotWork(context: Context, service: String, mod: Mod): Boolean {
+        val days = mod.healthDays ?: return false
+        val health = health(context)
+        val since = health.getLong("$service|${mod.id}.since", 0)
+        if (since == 0L || System.currentTimeMillis() - since < days * DAY) return false
+        return health.getLong("$service|${mod.id}.acted", 0) < System.currentTimeMillis() - days * DAY
+    }
+
+    private const val HOUR = 60 * 60 * 1000L
+    private const val DAY = 24 * HOUR
+}

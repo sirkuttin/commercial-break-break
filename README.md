@@ -23,10 +23,10 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 
 ### On a TV
 
-- **One app, one tile.** It opens a service picker. Hold **OK** (or **A** on a controller) on a service to add its own tile to the home screen.
+- **One app, one tile.** It opens a service picker. Hold **OK** (or **A** on a controller) on a service for its menu: open it, its **Mods**, or add its own tile to the home screen.
 - **Only the services you use.** On first launch the picker asks which services you use, shows only those, and can add a home-screen tile for each in one go (Projectivy adds them straight away; launchers that don't take shortcuts say so). Change the choice any time with **Choose services** below the picker (or **Y** on a controller). Updating from an earlier version keeps every service and doesn't ask.
 - **Each service keeps its own window**, so you can switch from YouTube to Pluto and back without losing your place.
-- **Remote:** D-pad, select, Back and media keys behave as in the official apps. Hold **Back** to return to the picker. In a YouTube video with chapters, hold **OK** to open the chapter list (on the video or its controls; a short press works as usual).
+- **Remote:** D-pad, select, Back and media keys behave as in the official apps. Hold **Back** to return to the picker. Hold **Menu** (on remotes that have one) for the service's Mods screen. In a YouTube video with chapters, hold **OK** to open the chapter list (on the video or its controls; a short press works as usual).
 - **Game controllers** (e.g. the Shield controller):
 
   | Button | Action |
@@ -37,6 +37,7 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
   | X, Start | Play / pause |
   | Y | Menu (YouTube: search, or the chapter list during a video with chapters; in the picker: choose services) |
   | L1 / R1 | Rewind / fast-forward |
+  | L3 (press the left stick), Select | The service's Mods screen |
 
   While a controller is in use, a bar along the bottom of the screen shows the buttons that matter on the current screen and what they do there: in a video's player **X** Pause (or Play), **L1 / R1** Rewind / Forward, **B** Back and **Y** Menu (or Chapters); while browsing, and over live TV that can't be paused, **A** Select, **B** Back and **Y** Search or Menu. It fades 4 seconds after the last controller input, disappears as soon as the remote is used, and keeps out of the first seconds of a video unless a button is pressed.
 
@@ -49,6 +50,30 @@ The app notices it isn't on a TV (no TV mode, no TV "leanback" feature) and show
 - Sign-ins are kept per service.
 - Links to app stores and to other apps are ignored, so a service never hands you over to its official app or to Google Play.
 - **Background play (YouTube):** go Home, switch apps or turn the screen off while a video plays, and its sound goes on. A media notification (also on the lock screen) shows the video's title, channel and picture, with previous, play/pause, next (where YouTube has a next video), a seek bar and close; headset and Bluetooth buttons work too, and the video pauses when headphones are unplugged. Tap the notification to return to the video where it is. The notification goes when the video has been paused for 10 minutes, when it's closed, or when you leave YouTube with Back or swipe it away in the recent apps. Android 13 and later ask once whether the app may show notifications; background play also works without.
+
+### Mods
+
+What the app changes in a service (removing ads, SponsorBlock, background play, ...) is a **mod** you can turn off, and some mods have options. Each service has a Mods screen:
+
+- **On a TV:** hold **OK** on a service in the picker and choose **Mods**, or from inside a service press **L3** (the left stick) or **Select** on a controller, or hold **Menu** on a remote that has one. Groups (Ads, Skips, Playback, ...) are on the left, their mods on the right: **OK** turns the focused mod on or off, **Right** shows its options (**OK** changes one, **Left** or **Back** returns).
+- **On a phone:** long-press the service's icon and choose **Mods**: a list of switches, with each mod's options, any risk it carries and whose work it uses.
+
+Changes apply as you return to the service, which reloads at the same page. **Turn all off** and **Reset to defaults** work per service. Mods you never touched follow the app's defaults (so a better default reaches you with an update); ones you changed stay as you set them. A mod that should act on nearly every visit (ad removal) but hasn't in 7 days says it may not be working.
+
+| Mod | Services | Default | What it does |
+|---|---|---|---|
+| Remove ads (`youtube.ads`) | YouTube | On | Removes video ads and "Sponsored" items from YouTube's data. |
+| Skip ad breaks (`tubi.ads`) | Tubi | On | Blocks Tubi's ad server. |
+| Remove ad breaks (`pluto.ads`, `paramount.ads`) | Pluto TV, Paramount+ (TV) | On | Cuts the ads out of on-demand titles. |
+| Remove promoted posts (`x.ads`) | X | On | Removes promoted posts, accounts and trends. |
+| Block ads (`spotify.ads`) | Spotify | **Off** | Reserved for Spotify (Spotify bans accounts it catches blocking ads, so it is never on unless you choose it). |
+| SponsorBlock (`youtube.sponsorblock`) | YouTube | On | Skips sponsors, self-promotion and subscribe reminders. |
+| Skip the welcome screen (`tubi.guestSkip`) | Tubi (TV) | On | Chooses "Watch as Guest". |
+| Chapters in one press (`youtube.tvChapters`) | YouTube (TV) | On | Hold OK in a video (Y on a controller) for its chapters. |
+| Chapters button (`youtube.chaptersButton`) | YouTube (phone) | On | A Chapters button under the video. |
+| Background play (`phone.backgroundPlay`) | YouTube (phone) | On | Plays on with the app in the background or the screen off. |
+
+What makes a service work at all (Widevine for Paramount+, layout fixes, keys, video quality) isn't a mod.
 
 ### Everywhere
 
@@ -84,9 +109,20 @@ Tested on an NVIDIA Shield TV (2017, Android 11), an onn 4K Pro (Google TV, Andr
 - **[`Updates.kt`](app/src/main/java/com/commercialbreakbreak/app/Updates.kt)** asks GitHub for the latest release once a day and shows the "Update available" bar; **[`UpdateActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/UpdateActivity.kt)** checks on request, downloads the APK, checks it and installs it with Android's PackageInstaller.
 - **[`BackgroundPlay.kt`](app/src/main/java/com/commercialbreakbreak/app/BackgroundPlay.kt)** and **[`PlaybackService.kt`](app/src/main/java/com/commercialbreakbreak/app/PlaybackService.kt)** are phone background play, for services with `backgroundPlay` set (YouTube): the WebView is kept shown to the page while a video plays (WebView itself pauses media in a hidden page), `assets/page/background-play.js` also tells the page it is visible, gives it a Media Session (WebView has none) and reports what plays; the foreground service holds the media session and notification and passes its buttons back to the page.
 
+- **[`Mods.kt`](app/src/main/java/com/commercialbreakbreak/app/Mods.kt)** is the list of mods and their settings, and **[`ModsActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/ModsActivity.kt)** the Mods screen (D-pad on a TV, touch on a phone).
+
+### Adding a mod
+
+Add an entry to `Mods.all` in `Mods.kt`: a permanent id (`<service>.<name>`, or `app.<name>`), the services and form factors (TV, phone) it applies to, its group, title, one-line summary, default (per form factor), any options (`Choice`), and how it works:
+
+- page scripts or style sheets in `assets/page` that are added to the service's pages only while it is on (`tvAssets`, `phoneAssets`);
+- or a flag read by a shared script, which sees `cb2Mods["<id>"]` (the mod's options, or nothing while it is off), or by the app's own code (`Mods.State.on(id)`).
+
+Say whether a change takes a page reload (the default) or a rebuilt screen (`apply`), and add `risk` text for anything that could cost the user (shown in a warning colour), and a `credit` line for code under a permissive licence (keep its notice in the copied file) or a public API used. GPL code (uBlock Origin, the SponsorBlock extension and the like) is inspiration only. A page script calls `cb2Acted("<id>")` when it acts, which feeds the "may not be working" signal for mods with `healthDays`. Nothing else needs registering: the Mods screens list the mods from `Mods.all`.
+
 ### Adding a service
 
-Find the service's hosted TV web app (often an `ott-…`, `tv.…` or `<platform>.…` address that serves a TV interface to a TV user agent), add it to `Service.kt`, add a tile activity in `Tiles.kt` and `AndroidManifest.xml`, and draw its tile with `tools/banner.ps1`. Then work out how its ads are delivered: separate ad requests can be blocked, while ads stitched into the video stream need playlist rewriting (like Pluto's) or can't be removed.
+Find the service's hosted TV web app (often an `ott-…`, `tv.…` or `<platform>.…` address that serves a TV interface to a TV user agent), add it to `Service.kt`, add a tile activity in `Tiles.kt` and `AndroidManifest.xml`, and draw its tile with `tools/banner.ps1`. Then work out how its ads are delivered: separate ad requests can be blocked, while ads stitched into the video stream need playlist rewriting (like Pluto's) or can't be removed. Make the ad removal (and any other change a user might not want) a mod, as above.
 
 ## Build
 

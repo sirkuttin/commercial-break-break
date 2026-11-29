@@ -49,7 +49,10 @@ function filter(data) {
   try {
     if (data && typeof data === "object" && "data" in data) {
       const removed = removePromoted(data);
-      if (removed) console.log(`CB2 x: removed ${removed} promoted item(s)`);
+      if (removed) {
+        console.log(`CB2 x: removed ${removed} promoted item(s)`);
+        cb2Acted("x.ads");
+      }
     }
   } catch (e) {
     console.log(`CB2 x: response left unchanged: ${e}`);

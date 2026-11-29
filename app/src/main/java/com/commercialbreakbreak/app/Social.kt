@@ -20,7 +20,7 @@ val socialServices = listOf(
         backKey = KeyEvent.KEYCODE_ESCAPE,
         phone = Service.Phone(
             url = "https://x.com/",
-            pageAssets = listOf("x-ads.js", "x-ads.css"),
+            // Promoted posts are removed by a mod (x.ads: x-ads.js, x-ads.css).
             domains = listOf("x.com", "twitter.com", "twimg.com"),
         ),
     ),

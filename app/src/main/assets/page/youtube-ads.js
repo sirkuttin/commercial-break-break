@@ -57,7 +57,10 @@ function filter(data) {
   try {
     if (data && typeof data === "object" && "responseContext" in data) {
       const removed = removeAds(data);
-      if (removed) console.log(`CB2 youtube: removed ${removed} ad item(s)`);
+      if (removed) {
+        console.log(`CB2 youtube: removed ${removed} ad item(s)`);
+        cb2Acted("youtube.ads");
+      }
     }
   } catch (e) {
     console.log(`CB2 youtube: response left unchanged: ${e}`);

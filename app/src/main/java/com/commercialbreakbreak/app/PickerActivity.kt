@@ -38,6 +38,9 @@ class PickerActivity : Activity() {
     private var replaying = false // a key made from controller input is being handled (see replay)
     private var setup = false // the "which services" checklist is showing
     private var pickerTitle: View? = null // the picker's title (see showUpdate)
+    private lateinit var root: FrameLayout
+    private var menu: View? = null // a service's menu (see showMenu)
+    private var menuTile: Tile? = null // whose it is
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,11 +53,12 @@ class PickerActivity : Activity() {
         // The bottom is kept free for the controller's button hints, so they never cover a button.
         content = FrameLayout(this).apply { setPadding(0, 0, 0, dp(72)) }
         hints = ButtonHints(this)
-        setContentView(FrameLayout(this).apply {
+        root = FrameLayout(this).apply {
             setBackgroundColor(BACKGROUND)
             addView(content)
             addView(hints, ButtonHints.overlayParams(context))
-        })
+        }
+        setContentView(root)
 
         // Asked once, on a fresh install. Installs from before this question existed have a service
         // opened last and keep showing every service, as they did.
@@ -115,7 +119,7 @@ class PickerActivity : Activity() {
             cards[tile.id] = card
             row.addView(card, cardParams())
         }
-        val hint = text("Hold OK on a service to add its own tile to the home screen", 16f, DIM_TEXT)
+        val hint = text("Hold OK on a service for its mods, or to add its own tile to the home screen", 16f, DIM_TEXT)
         val choose = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(button("Choose services") { showSetup(firstRun = false) })
@@ -131,12 +135,7 @@ class PickerActivity : Activity() {
             hint to 20,
             choose to 0,
         ), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        hints.setHints(listOf(
-            ButtonHints.Hint(listOf("A"), "Open"),
-            ButtonHints.Hint(listOf("B"), "Exit"),
-            ButtonHints.Hint(listOf("A"), "Add tile", hold = true),
-            ButtonHints.Hint(listOf("Y"), "Choose services"),
-        ))
+        hints.setHints(pickerHints)
         focusLast()
     }
 
@@ -216,6 +215,54 @@ class PickerActivity : Activity() {
     }
 
     private var backFromSetup: () -> Unit = {}
+
+    /**
+     * A service's menu, from holding OK (or A) on its card: open it, its Mods screen, or add its own
+     * tile to the home screen. Back closes it. The cards behind can't take the focus meanwhile.
+     */
+    private fun showMenu(tile: Tile) {
+        closeMenu()
+        val buttons = listOfNotNull(
+            button("Open ${tile.name}") { closeMenu(); open(tile) },
+            button("Mods") {
+                closeMenu()
+                startActivity(Intent(this, ModsActivity::class.java).putExtra(ModsActivity.SERVICE, tile.id))
+            },
+            if (pinSupported()) button("Add its tile to the home screen") { closeMenu(); pin(listOf(tile)) } else null,
+        )
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(title(tile.name), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(24) })
+            for (button in buttons) {
+                addView(button, LinearLayout.LayoutParams(dp(360), LinearLayout.LayoutParams.WRAP_CONTENT)
+                    .apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(12) })
+            }
+        }
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(0xE6, 0x10, 0x10, 0x16))
+            isClickable = true // touches don't reach the cards behind
+            addView(column, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        content.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        root.addView(overlay, root.indexOfChild(hints))
+        menu = overlay
+        menuTile = tile
+        hints.setHints(listOf(ButtonHints.Hint(listOf("A"), "Select"), ButtonHints.Hint(listOf("B"), "Close")))
+        buttons.first().requestFocus()
+    }
+
+    private fun closeMenu() {
+        val overlay = menu ?: return
+        menu = null
+        root.removeView(overlay)
+        content.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        if (!setup) {
+            hints.setHints(pickerHints)
+            menuTile?.let { cards[it.id] }?.requestFocus() ?: focusLast()
+        }
+    }
 
     /** A service's card: its picture (with [badge] in a corner, if any) and name. */
     private fun card(tile: Tile, badge: View?): View = LinearLayout(this).apply {
@@ -367,6 +414,14 @@ class PickerActivity : Activity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (!replaying) hints.onKey(event)
         gamepad.translate(event)?.let { return replay(it) }
+        if (menu != null) {
+            if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) closeMenu()
+                return true
+            }
+            if (event.keyCode == KeyEvent.KEYCODE_BUTTON_Y || event.keyCode == KeyEvent.KEYCODE_MENU) return true
+            if (event.keyCode !in selectKeys || !held) return super.dispatchKeyEvent(event)
+        }
         // Y on a controller, or a remote's Menu key, opens the checklist of services.
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_Y || event.keyCode == KeyEvent.KEYCODE_MENU) {
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled && !setup) showSetup(firstRun = false)
@@ -379,13 +434,13 @@ class PickerActivity : Activity() {
             }
             return super.dispatchKeyEvent(event)
         }
-        // Holding select (or A) adds the focused service's shortcut. Taken from the key's long-press
+        // Holding select (or A) opens the focused service's menu (see showMenu). Taken from the key's long-press
         // event rather than a long-click listener so a held key is handled the same way however it
-        // arrives; its release then reaches the card as cancelled, so it doesn't also open the service.
+        // arrives; its release then reaches the menu as cancelled, so it doesn't also choose its first item.
         if (event.keyCode in selectKeys) {
             if (event.action == KeyEvent.ACTION_DOWN && event.isLongPress) {
                 held = true
-                tiles.firstOrNull { cards[it.id]?.isFocused == true }?.let { pin(listOf(it)) }
+                tiles.firstOrNull { cards[it.id]?.isFocused == true }?.let { showMenu(it) }
                 return true
             }
             if (held) {
@@ -418,6 +473,12 @@ class PickerActivity : Activity() {
         /** The first-launch question was answered or skipped. */
         const val SET_UP = "set_up"
         const val PICTURE = "picture"
+        val pickerHints = listOf(
+            ButtonHints.Hint(listOf("A"), "Open"),
+            ButtonHints.Hint(listOf("B"), "Exit"),
+            ButtonHints.Hint(listOf("A"), "Mods, add tile", hold = true),
+            ButtonHints.Hint(listOf("Y"), "Choose services"),
+        )
         val selectKeys = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
         // dp; the pictures are 16:9. Sized so four cards and their gaps fit a 960 dp wide TV screen.
         const val TILE_WIDTH = 192

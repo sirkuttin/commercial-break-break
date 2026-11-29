@@ -97,6 +97,16 @@
             android:excludeFromRecents="true"
             android:exported="true" />
 
+        <!-- A service's Mods screen (ModsActivity). Exported for the phone icons' "Mods" shortcut. No
+             history: left open, a shortcut for another service would only bring the old one back. -->
+        <activity
+            android:name=".ModsActivity"
+            android:label="Mods"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="true" />
+
         <!-- Phones and tablets: one launcher icon per service (phone launchers show every LAUNCHER
              entry of an app), opening the same service activities. On by default so they show up
              straight after installing; a TV turns them off (Device.hidePhoneIcons), leaving its one
