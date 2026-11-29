@@ -176,6 +176,25 @@ object Mods {
 
         // Playback.
         Mod(
+            id = "youtube.stillWatching", services = setOf("youtube"), group = Group.PLAYBACK,
+            title = "Keep playing",
+            summary = "No \"Video paused. Continue watching?\": YouTube's timer for it is taken out of its data.",
+            defaultPhone = false,
+            tvAssets = listOf("still-watching.js"), phoneAssets = listOf("still-watching.js"),
+        ),
+        Mod(
+            id = "tubi.stillWatching", services = setOf("tubi"), phone = false, group = Group.PLAYBACK,
+            title = "Keep playing",
+            summary = "Answers \"Are you still watching?\" with Continue Watching.",
+            tvAssets = listOf("still-watching.js"),
+        ),
+        Mod(
+            id = "paramount.stillWatching", services = setOf("paramount"), phone = false, group = Group.PLAYBACK,
+            title = "Keep playing",
+            summary = "Answers \"Are you still watching?\" (live TV asks after 3 hours) by continuing.",
+            tvAssets = listOf("still-watching.js"),
+        ),
+        Mod(
             id = "youtube.tvChapters", services = setOf("youtube"), phone = false, group = Group.PLAYBACK,
             title = "Chapters in one press",
             summary = "Hold OK in a video (or press Y on a controller) to open its chapter list.",
