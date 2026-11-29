@@ -64,6 +64,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private var screen = Screen(UNKNOWN, "", emptyList(), emptyList(), emptyList())
     private var entered = false // the first known screen (entering a service) was seen
+    private var enteredWithout = false // ... while no controller was known: its first input shows the prompt instead
     private var quietUntil = 0L // a video just started: no prompt
     private var passing = false // a key handed back through [send]: not ours again
     private var swallowed: Int? = null // a key whose press opened or closed something: the rest of it goes nowhere
@@ -110,6 +111,8 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         addView(prompt, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36), Gravity.TOP or Gravity.END)
             .apply { topMargin = dp(32); marginEnd = dp(48) })
         forgetRetirement()
+        // A controller still in hand from the last visit counts from the start (see Controllers.restore).
+        Controllers.restore(context)
     }
 
     /**
@@ -138,6 +141,8 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         when {
             !entered && new.kind != UNKNOWN -> {
                 entered = true
+                // Without a controller known yet, the entering prompt waits for its first input.
+                enteredWithout = !Controllers.lastWasController
                 trigger()
             }
             old.kind == PLAYING && new.kind == PAUSED -> trigger()
@@ -322,7 +327,13 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         val idle = now - lastControllerAt > IDLE_MS
         lastControllerAt = now
         if (screen.intro && showCard()) return true
-        if (idle && screen.group == "player") trigger()
+        if (enteredWithout) {
+            // The prompt entering would have shown, had the controller been known then.
+            enteredWithout = false
+            trigger()
+        } else if (idle && screen.group == "player") {
+            trigger()
+        }
         return false
     }
 

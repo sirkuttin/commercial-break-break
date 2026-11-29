@@ -92,7 +92,7 @@ The services only show the remote's controls, so the app teaches the controller'
 The prompt stays out of the way:
 
 - It shows for 3 seconds on entering a service, on a pause, when browsing and a player take turns for over a second, and on the first controller input in a player after 30 seconds without.
-- It never shows in a video's first 6 seconds, at most once a minute per kind of screen, not while the card or the guide is up, and only while a controller was the last input (the remote hides it at once).
+- It never shows in a video's first 6 seconds, at most once a minute per kind of screen, not while the card or the guide is up, and only while a controller was the last input (the remote hides it at once). The app remembers that across restarts while the controller stays connected, so a service opened from the home screen with the controller shows the prompt on entering; if the app couldn't tell yet (the controller was asleep), the prompt shows at your first controller press in the service instead.
 - It keeps showing under these rules for as long as you use the app. To stop it, turn off **Button hints** in the [controller settings](#controller-settings).
 
 **Drawn as your controller.** Buttons are drawn as on the controller in use, told by its USB/Bluetooth ids (or name):

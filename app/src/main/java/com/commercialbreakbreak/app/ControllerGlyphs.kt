@@ -115,8 +115,12 @@ object Controllers {
 
     /** Notes an input event from a device; true if it came from a game controller. */
     fun onInput(context: Context, event: InputEvent): Boolean {
+        restore(context)
         val controller = isController(event)
         val newFamily = if (controller) familyOf(context, event.deviceId) else family
+        if (controller != lastWasController) {
+            context.getSharedPreferences(ButtonHints.PREFS, Context.MODE_PRIVATE).edit().putBoolean(LAST_WAS_CONTROLLER, controller).apply()
+        }
         if (controller != lastWasController || newFamily != family) {
             lastWasController = controller
             family = newFamily
@@ -124,6 +128,33 @@ object Controllers {
         }
         return controller
     }
+
+    private var restored = false
+
+    /**
+     * A new process (the app was closed, or killed in the background) starts out knowing nothing,
+     * and a controller's presses in the launcher never reach the app: a service opened from the
+     * launcher with the controller showed no prompt on entering. So the last input's kind is kept,
+     * and taken back as the app starts, while a controller is still connected (one put away, or
+     * asleep, doesn't count). Once a process.
+     */
+    fun restore(context: Context) {
+        if (restored) return
+        restored = true
+        if (!context.getSharedPreferences(ButtonHints.PREFS, Context.MODE_PRIVATE).getBoolean(LAST_WAS_CONTROLLER, false)) return
+        val pad = connectedController() ?: return
+        lastWasController = true
+        family = familyOf(context, pad)
+        listeners.toList().forEach { it() }
+    }
+
+    /** A game controller connected now (its input device id), or null. */
+    private fun connectedController(): Int? = InputDevice.getDeviceIds().firstOrNull { id ->
+        val device = InputDevice.getDevice(id) ?: return@firstOrNull false
+        !device.isVirtual && (device.supportsSource(InputDevice.SOURCE_GAMEPAD) || device.supportsSource(InputDevice.SOURCE_JOYSTICK))
+    }
+
+    private const val LAST_WAS_CONTROLLER = "last_was_controller"
 
     fun isController(event: InputEvent) =
         event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_JOYSTICK)
