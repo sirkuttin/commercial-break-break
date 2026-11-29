@@ -1,0 +1,18 @@
+package com.commercialbreakbreak.app
+
+import android.content.Context
+import android.widget.TextView
+
+/**
+ * The line under the picker's tiles that says how to use them with the remote: "[OK] open   Hold
+ * [OK] for Mods and home-screen tile". Its wording lives only here; while a controller is in use,
+ * [ButtonHints.pickerLine] shows the controller's version ([ButtonHints.PICKER_LINE]) in its place.
+ */
+class PickerHintLine(context: Context) : TextView(context) {
+
+    init {
+        setTextColor(Look.DIM)
+        textSize = 18f
+        text = Look.withKeys(context, "[OK] open    Hold [OK] for Mods and home-screen tile")
+    }
+}

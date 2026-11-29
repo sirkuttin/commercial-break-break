@@ -613,7 +613,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
 
         fun setupScreen(firstRun: Boolean) = Screen(
             "setup", "Which services do you use?",
-            listOf(Action(listOf(PadKey.A), "Tick / untick"), Action(listOf(PadKey.B), if (firstRun) "Skip" else "Cancel"), MOVE),
+            listOf(Action(listOf(PadKey.A), "Select / tick"), Action(listOf(PadKey.B), if (firstRun) "Back" else "Cancel"), MOVE),
             listOf(OFF_PLAY, Action(listOf(PadKey.Y), "Choose services"), OFF_SEEK), emptyList(),
         )
 
@@ -626,7 +626,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
 
         private val BACK_ONLY = Action(listOf(PadKey.B), "Back")
 
-        /** A service's menu in the picker (hold OK on its card): Open, Mods, Add its tile. */
+        /** A service's sheet in the picker (hold OK on its tile): Mods, Add tile to home screen, Cancel. */
         fun menuScreen(name: String) = Screen(
             "menu", "$name · menu",
             listOf(SELECT, Action(listOf(PadKey.B), "Close"), MOVE),
@@ -635,7 +635,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
 
         /**
          * The picker's line for controller users, in place of the remote's (see [pickerLine]). Holding
-         * A opens the service's menu (Open, Mods, Add its tile).
+         * A opens the service's sheet (Mods, Add tile to home screen).
          */
         val PICKER_LINE = listOf(
             LineItem(listOf(PadKey.A), "Open"),

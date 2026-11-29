@@ -181,33 +181,47 @@ object Updates {
         if (content.findViewWithTag<View>(PROMPT) != null) return
         val tv = Device.isTv(activity)
         fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
+        // In the picker ([place]) it is a flat bar across the screen above the tiles, in the picker's look.
+        val placed = place != null
         val bar = LinearLayout(activity).apply {
             tag = PROMPT
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(8), dp(8), dp(8))
-            background = GradientDrawable().apply {
-                setColor(Color.argb(0xF0, 0x24, 0x24, 0x2E))
-                cornerRadius = dp(28).toFloat()
+            if (placed) {
+                setPadding(dp(14), 0, dp(6), 0)
+                background = Look.rounded(Look.UPDATE_BAR, dp(8).toFloat())
+            } else {
+                setPadding(dp(20), dp(8), dp(8), dp(8))
+                background = GradientDrawable().apply {
+                    setColor(Color.argb(0xF0, 0x24, 0x24, 0x2E))
+                    cornerRadius = dp(28).toFloat()
+                }
+                elevation = dp(6).toFloat()
             }
-            elevation = dp(6).toFloat()
         }
         val text = TextView(activity).apply {
             text = "Update available: v${release.version}"
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (tv) 18f else 15f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (placed) 16f else if (tv) 18f else 15f)
         }
         bar.addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(12) })
         fun close() = (bar.parent as? ViewGroup)?.removeView(bar)
-        bar.addView(button(activity, "Update", tv) {
+        val update = {
             close()
             activity.startActivity(UpdateActivity.install(activity, release))
-        })
-        bar.addView(button(activity, "Later", tv) {
+        }
+        val snooze = {
             close()
             later(activity)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
-        if (place != null) return place(bar)
+        }
+        val gap = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) }
+        if (place != null) {
+            bar.addView(Look.button(activity, "Update", primary = true, height = 32, size = 16f, onClick = update))
+            bar.addView(Look.button(activity, "Later", primary = false, height = 32, size = 16f, onClick = snooze), gap)
+            return place(bar)
+        }
+        bar.addView(button(activity, "Update", tv, update))
+        bar.addView(button(activity, "Later", tv, snooze), gap)
         val params = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM)
         params.setMargins(dp(16), dp(24), dp(16), dp(24))

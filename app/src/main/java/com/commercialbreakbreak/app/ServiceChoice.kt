@@ -1,0 +1,160 @@
+package com.commercialbreakbreak.app
+
+import android.app.Activity
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentSender
+import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
+import java.io.File
+
+/**
+ * Which services someone uses. On a TV that is the services the picker shows (all until chosen);
+ * on a phone, the services whose launcher icons are shown (the activity-aliases in the manifest).
+ * Either can also ask the launcher for a home-screen shortcut per service ([pin]).
+ */
+object ServiceChoice {
+
+    // TV: the picker's preferences ("picker").
+    /** The service opened last. Installs from before the first-run question have one. */
+    const val LAST = "last"
+    /** The services to show (a set of ids); absent means all. */
+    const val SERVICES = "services"
+    /** The first-launch question was answered (or a service was opened). */
+    const val SET_UP = "set_up"
+
+    fun tvPrefs(context: Context) = context.getSharedPreferences("picker", Context.MODE_PRIVATE)
+
+    /**
+     * Asked once, on a fresh install. Installs from before this question existed have a service
+     * opened last and keep showing every service, as they did.
+     */
+    fun tvFirstRun(context: Context): Boolean {
+        val prefs = tvPrefs(context)
+        return !prefs.getBoolean(SET_UP, false) && !prefs.contains(SERVICES) && !prefs.contains(LAST)
+    }
+
+    /** The services the picker shows (all of them until chosen). */
+    fun tvChosen(context: Context): List<Tile> {
+        val ids = tvPrefs(context).getStringSet(SERVICES, null) ?: return tiles
+        return tiles.filter { it.id in ids }.ifEmpty { tiles }
+    }
+
+    fun setTvChosen(context: Context, ids: Set<String>) {
+        tvPrefs(context).edit().putStringSet(SERVICES, ids).putBoolean(SET_UP, true).apply()
+    }
+
+    /** A service on a phone: its launcher icon (an activity-alias) and how the choice lists it. */
+    class PhoneService(
+        val id: String,
+        val name: String,
+        /** The home-screen label, as on its launcher icon. */
+        val label: String,
+        val alias: String,
+        val activity: Class<out Activity>,
+        /** Its TV tile, for the services that have one; else its phone icon is drawn. */
+        val tile: Int?,
+        val icon: Int,
+        val iconForeground: Int,
+        val iconColor: Int,
+        val description: String,
+        /** Video services come first; the rest are under "Music and social (phone only)". */
+        val video: Boolean,
+    )
+
+    val phone = listOf(
+        PhoneService("youtube", "YouTube", "YouTube CB²", "YouTubePhone", YouTubeCB2::class.java, R.drawable.tile_youtube,
+            R.mipmap.ic_youtube, R.drawable.icon_youtube, R.color.icon_youtube, "Ads removed, SponsorBlock, background play", true),
+        PhoneService("tubi", "Tubi", "Tubi CB²", "TubiPhone", TubiCB2::class.java, R.drawable.tile_tubi,
+            R.mipmap.ic_tubi, R.drawable.icon_tubi, R.color.icon_tubi, "Ad breaks skipped, free", true),
+        PhoneService("pluto", "Pluto TV", "Pluto TV CB²", "PlutoPhone", PlutoCB2::class.java, R.drawable.tile_pluto,
+            R.mipmap.ic_pluto, R.drawable.icon_pluto, R.color.icon_pluto, "Movie ads removed", true),
+        PhoneService("paramount", "Paramount+", "Paramount+ CB²", "ParamountPhone", ParamountCB2::class.java, R.drawable.tile_paramount,
+            R.mipmap.ic_paramount, R.drawable.icon_paramount, R.color.icon_paramount, "Live channels only on phones", true),
+        PhoneService("spotify", "Spotify", "Spotify CB²", "SpotifyPhone", SpotifyCB2::class.java, null,
+            R.mipmap.ic_spotify, R.drawable.icon_spotify, R.color.icon_spotify, "Ads blocked, sign in for full songs", false),
+        PhoneService("soundcloud", "SoundCloud", "SoundCloud CB²", "SoundCloudPhone", SoundCloudCB2::class.java, null,
+            R.mipmap.ic_soundcloud, R.drawable.icon_soundcloud, R.color.icon_soundcloud, "Plays straight away", false),
+        PhoneService("ytmusic", "YouTube Music", "YT Music CB²", "YouTubeMusicPhone", YouTubeMusicCB2::class.java, null,
+            R.mipmap.ic_ytmusic, R.drawable.icon_ytmusic, R.color.icon_ytmusic, "Ads removed, background play", false),
+        PhoneService("x", "X", "X CB²", "XPhone", XCB2::class.java, null,
+            R.mipmap.ic_x, R.drawable.icon_x, R.color.icon_x, "Promoted posts removed", false),
+        PhoneService("bluesky", "Bluesky", "Bluesky CB²", "BlueskyPhone", BlueskyCB2::class.java, null,
+            R.mipmap.ic_bluesky, R.drawable.icon_bluesky, R.color.icon_bluesky, "No ads to remove", false),
+    )
+
+    // Phone: its own preferences ("choice").
+    private const val PHONE_ASKED = "phone_asked"
+
+    private fun phonePrefs(context: Context) = context.getSharedPreferences("choice", Context.MODE_PRIVATE)
+
+    /**
+     * True the first time a service is opened on a fresh install: the phone then asks which services
+     * to show first. An install that already opened a service (it has WebView data) keeps its icons
+     * and isn't asked. Call it before the service makes its WebView.
+     */
+    fun askOnPhone(context: Context): Boolean {
+        val prefs = phonePrefs(context)
+        if (prefs.getBoolean(PHONE_ASKED, false)) return false
+        if (File(context.applicationInfo.dataDir, "app_webview").exists()) {
+            prefs.edit().putBoolean(PHONE_ASKED, true).apply()
+            return false
+        }
+        return true
+    }
+
+    /** The question was answered or put off ("Not now"): it isn't asked again by itself. */
+    fun phoneAsked(context: Context) {
+        phonePrefs(context).edit().putBoolean(PHONE_ASKED, true).apply()
+    }
+
+    private fun alias(context: Context, service: PhoneService) = ComponentName(context, "${context.packageName}.${service.alias}")
+
+    /** The services whose launcher icons are shown. */
+    fun phoneShown(context: Context): Set<String> = phone.filter {
+        context.packageManager.getComponentEnabledSetting(alias(context, it)) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+    }.map { it.id }.toSet()
+
+    /** Shows the launcher icons of [ids] and hides the others (most launchers then drop them from the home screen too). */
+    fun setPhoneShown(context: Context, ids: Set<String>) {
+        val packages = context.packageManager
+        for (service in phone) {
+            val state = if (service.id in ids) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            if (packages.getComponentEnabledSetting(alias(context, service)) != state) {
+                packages.setComponentEnabledSetting(alias(context, service), state, PackageManager.DONT_KILL_APP)
+            }
+        }
+        phoneAsked(context)
+    }
+
+    fun pinSupported(context: Context) = context.getSystemService(ShortcutManager::class.java).isRequestPinShortcutSupported
+
+    /** The ids of this app's shortcuts already on the home screen. */
+    fun pinned(context: Context): Set<String> =
+        context.getSystemService(ShortcutManager::class.java).pinnedShortcuts.filter { it.isEnabled }.map { it.id }.toSet()
+
+    /**
+     * Asks the launcher for a home-screen shortcut straight to a service ([activity]). Projectivy adds
+     * it to its "Shortcuts" row without asking; phone launchers ask first; some ignore the request.
+     * [done] is told when the launcher has added it. False if the launcher doesn't take shortcuts.
+     */
+    fun pin(context: Context, id: String, label: CharSequence, icon: Icon, activity: Class<out Activity>, done: IntentSender? = null): Boolean {
+        val shortcuts = context.getSystemService(ShortcutManager::class.java)
+        if (!shortcuts.isRequestPinShortcutSupported) return false
+        // A shortcut the app disabled can't be pinned again until it is re-enabled.
+        shortcuts.enableShortcuts(listOf(id))
+        return runCatching {
+            shortcuts.requestPinShortcut(
+                ShortcutInfo.Builder(context, id)
+                    .setShortLabel(label)
+                    .setIcon(icon)
+                    .setIntent(Intent(Intent.ACTION_MAIN).setClass(context, activity))
+                    .build(),
+                done,
+            )
+        }.getOrDefault(false)
+    }
+}

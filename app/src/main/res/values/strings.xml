@@ -3,4 +3,5 @@
     <!-- The phone icons' shortcuts (res/xml/shortcuts_*.xml), which need string resources. -->
     <string name="check_updates">Check for updates</string>
     <string name="mods">Mods</string>
+    <string name="choose_services">Choose services</string>
 </resources>
