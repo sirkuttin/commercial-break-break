@@ -2,15 +2,16 @@
 // YouTube): a playing video keeps playing, as sound, when the app goes to the background or the screen
 // turns off, and the app shows a media notification for it (BackgroundPlay.kt, PlaybackService.kt).
 //
-// - Sites pause their video when the page is hidden (YouTube keeps background play for Premium). When
-//   the page is hidden while something plays, it is told it is still visible: document.visibilityState
-//   and document.hidden say "visible", and the visibilitychange (and pagehide/freeze) events stop here,
+// - Sites pause their video when the page is hidden (YouTube keeps background play for Premium). The
+//   app keeps the page shown to WebView meanwhile (BackgroundPlay.PageView); should the page still be
+//   hidden while something plays, it is told it is visible: document.visibilityState and
+//   document.hidden say "visible", and the visibilitychange (and pagehide/freeze) events stop here,
 //   until the page is really shown again. Hidden while nothing plays, the page is told as usual.
 // - Reports what plays (title, channel, picture, position, whether there's a next video) to the app
 //   through cb2Media, the app's message channel, given only to the service's own pages.
 // - Takes the notification's buttons from the app: play, pause, next, previous, seek. The page's own
 //   Media Session handlers (the ones Chrome's media notification would call) do them where it has set
-//   any, the video element otherwise.
+//   any, the video element (or YouTube's player, for next) otherwise.
 
 if (window !== window.top) return;
 
@@ -78,29 +79,36 @@ for (const type of ["pagehide", "freeze"]) {
   }, true);
 }
 
-// The page's Media Session handlers (YouTube sets next and previous for playlists and autoplay).
+// The page's Media Session: what it says plays (title, channel, picture) and its handlers for the
+// media buttons (YouTube's next and previous follow its playlists and autoplay). WebView has no
+// Media Session API, so sites wouldn't give either: it gets a stand-in that keeps them for the app.
 const handlers = {};
-if (window.MediaSession) {
-  const setActionHandler = MediaSession.prototype.setActionHandler;
-  MediaSession.prototype.setActionHandler = function (action, handler) {
-    handlers[action] = handler;
-    report();
-    return setActionHandler.call(this, action, handler);
+let metadata = null;
+if (!("mediaSession" in navigator)) {
+  window.MediaMetadata = class MediaMetadata {
+    constructor({ title = "", artist = "", album = "", artwork = [] } = {}) {
+      Object.assign(this, { title, artist, album, artwork: [...artwork] });
+    }
   };
-  const metadata = Object.getOwnPropertyDescriptor(MediaSession.prototype, "metadata");
-  if (metadata?.set) {
-    Object.defineProperty(MediaSession.prototype, "metadata", {
-      configurable: true,
-      enumerable: metadata.enumerable,
-      get() {
-        return metadata.get.call(this);
-      },
-      set(value) {
-        metadata.set.call(this, value);
-        report();
-      },
-    });
-  }
+  const session = {
+    playbackState: "none",
+    get metadata() {
+      return metadata;
+    },
+    set metadata(value) {
+      metadata = value ?? null;
+      report();
+    },
+    setActionHandler(action, handler) {
+      if (handler) handlers[action] = handler;
+      else delete handlers[action];
+      report();
+    },
+    setPositionState() {},
+    setMicrophoneActive() {},
+    setCameraActive() {},
+  };
+  Object.defineProperty(Navigator.prototype, "mediaSession", { configurable: true, enumerable: true, get: () => session });
 }
 
 function largestArtwork(artwork) {
@@ -116,6 +124,11 @@ function largestArtwork(artwork) {
   return best;
 }
 
+// YouTube's player element, whose API says what it plays and can skip to the next video.
+function youTubePlayer() {
+  return document.getElementById("movie_player");
+}
+
 let lastReport = "";
 
 function report(force = false) {
@@ -123,15 +136,17 @@ function report(force = false) {
   const m = media();
   if (!m) return;
   const meta = navigator.mediaSession?.metadata;
+  // Where the page sets no metadata: YouTube's player says what it plays, other sites have their title.
+  const video = youTubePlayer()?.getVideoData?.();
   const state = {
     playing: !m.paused && !m.ended,
-    title: meta?.title || document.title.replace(/ - YouTube$/, ""),
-    artist: meta?.artist || "",
-    artwork: largestArtwork(meta?.artwork),
+    title: meta?.title || video?.title || document.title.replace(/ - YouTube$/, ""),
+    artist: meta?.artist || video?.author || "",
+    artwork: largestArtwork(meta?.artwork) ?? (video?.video_id ? `https://i.ytimg.com/vi/${video.video_id}/hqdefault.jpg` : null),
     duration: Number.isFinite(m.duration) ? m.duration : 0,
     position: m.currentTime || 0,
     rate: m.playbackRate || 1,
-    next: Boolean(handlers.nexttrack),
+    next: Boolean(handlers.nexttrack || youTubePlayer()?.nextVideo),
   };
   // Position aside, only changes are sent; the app works the position out from the rate meanwhile.
   const key = JSON.stringify({ ...state, position: 0 });
@@ -173,7 +188,8 @@ function command({ action, position }) {
       else m?.pause();
       break;
     case "next":
-      handler?.({ action: "nexttrack" });
+      if (handler) handler({ action: "nexttrack" });
+      else youTubePlayer()?.nextVideo?.();
       break;
     case "previous":
       if (handler) handler({ action: "previoustrack" });

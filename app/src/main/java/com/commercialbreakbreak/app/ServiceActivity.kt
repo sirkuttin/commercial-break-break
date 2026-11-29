@@ -88,7 +88,8 @@ abstract class ServiceActivity : Activity() {
         // Debug builds can be inspected over adb (chrome://inspect).
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
 
-        view = WebView(this)
+        val pageView = if (service.backgroundPlay) BackgroundPlay.PageView(this) else null
+        view = pageView ?: WebView(this)
         view.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true // the TV apps keep their state (guest choice, settings) there
@@ -163,7 +164,7 @@ abstract class ServiceActivity : Activity() {
             }
         }
         addPageAssets()
-        if (service.backgroundPlay) backgroundPlay = BackgroundPlay(this, view, pageOrigins())
+        if (pageView != null) backgroundPlay = BackgroundPlay(this, pageView, pageOrigins())
 
         if (tv) {
             val hints = ButtonHints(this).apply { setHints(controllerHints()) }

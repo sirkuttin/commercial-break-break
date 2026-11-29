@@ -2,6 +2,7 @@ package com.commercialbreakbreak.app
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -18,17 +19,47 @@ import org.json.JSONObject
  * with a media notification ([PlaybackService]) to control it. Tapping the notification returns to
  * the video where it is.
  *
- * Sites pause their video when their page is hidden; background-play.js tells the page it is still
- * visible while something plays, and reports what plays here. The activity never pauses the WebView
- * (WebView.onPause, pauseTimers), so the page keeps running in the background; it only uses the
- * processor while something plays (the video isn't drawn, and the service's wake lock goes on pause).
+ * Two things pause a hidden page's video: WebView itself (Chromium pauses media in a page that isn't
+ * shown, and again at every play), and the site (YouTube pauses on visibilitychange). So while a
+ * video plays in the background, or is paused with its notification still there, [PageView] keeps
+ * the page shown as far as WebView is concerned, and background-play.js tells the page it is still
+ * visible should it hear otherwise. When the notification goes, WebView learns the page is hidden.
+ * The activity never pauses the WebView (WebView.onPause, pauseTimers). Nothing is drawn while the
+ * app is out of sight, and the service's wake lock is only held while something plays.
  */
-class BackgroundPlay(private val activity: Activity, view: WebView, origins: Set<String>) : PlaybackService.Player {
+class BackgroundPlay(private val activity: Activity, private val view: PageView, origins: Set<String>) : PlaybackService.Player {
+
+    /**
+     * The service's WebView, which can be kept shown to the page while the app isn't: WebView hears
+     * that its window is hidden (Home, another app, the screen off) through onWindowVisibilityChanged.
+     */
+    class PageView(context: Context) : WebView(context) {
+        private var windowVisibility = VISIBLE
+
+        /** Keeps the page shown to WebView whatever the window does. */
+        var keepShown = false
+            set(value) {
+                if (field == value) return
+                field = value
+                // Only a change WebView hasn't heard of: the window is out of sight.
+                if (windowVisibility != VISIBLE) super.onWindowVisibilityChanged(if (value) VISIBLE else windowVisibility)
+            }
+
+        override fun onWindowVisibilityChanged(visibility: Int) {
+            windowVisibility = visibility
+            if (visibility == VISIBLE || !keepShown) super.onWindowVisibilityChanged(visibility)
+        }
+    }
 
     /** The page's end of cb2Media, for sending it the media controls. */
     private var page: JavaScriptReplyProxy? = null
 
     override val activityIntent: Intent get() = Intent(activity, activity.javaClass)
+
+    /** The notification went: the page is shown as hidden when it is. */
+    override fun ended() {
+        view.keepShown = false
+    }
 
     init {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
@@ -59,7 +90,10 @@ class BackgroundPlay(private val activity: Activity, view: WebView, origins: Set
             Log.w(TAG, "bad playback report: $it")
             return
         }
-        if (state.playing) askForNotifications()
+        if (state.playing) {
+            view.keepShown = true
+            askForNotifications()
+        }
         PlaybackService.update(activity, this, state)
     }
 

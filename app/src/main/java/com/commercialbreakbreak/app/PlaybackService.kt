@@ -13,8 +13,6 @@ import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
@@ -50,6 +48,9 @@ class PlaybackService : Service() {
 
         /** Opens the service's activity (the notification's tap). */
         val activityIntent: Intent
+
+        /** The notification is gone: no more media controls until the page plays again. */
+        fun ended()
     }
 
     /** What the page plays, as background-play.js reports it. Times in seconds. */
@@ -68,16 +69,11 @@ class PlaybackService : Service() {
 
     private lateinit var session: MediaSession
     private lateinit var wakeLock: PowerManager.WakeLock
-    private lateinit var audio: AudioManager
-    private lateinit var focus: AudioFocusRequest
     private val handler = Handler(Looper.getMainLooper())
     private val stopWhenPaused = Runnable { end() }
     /** The picture of what plays, fetched from [artworkUrl]. */
     private var artwork: Bitmap? = null
     private var artworkUrl: String? = null
-    private var hasFocus = false
-    /** Paused by Android for a while (a call, another app's short sound); resumes when that ends. */
-    private var pausedForFocus = false
 
     // Headphones unplugged or a Bluetooth headset gone: pause rather than play out loud.
     private val noisy = object : BroadcastReceiver() {
@@ -110,11 +106,8 @@ class PlaybackService : Service() {
         }
         wakeLock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "cb2:playback")
         wakeLock.setReferenceCounted(false)
-        audio = getSystemService(AudioManager::class.java)
-        focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
-            .setOnAudioFocusChangeListener({ change -> onFocusChange(change) }, handler)
-            .build()
+        // Audio focus (pausing for a call or another app's sound) is left to WebView, which asks for
+        // it whenever the page plays sound: asking here too would take it from WebView and pause.
         registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
     }
 
@@ -139,17 +132,13 @@ class PlaybackService : Service() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         unregisterReceiver(noisy)
-        audio.abandonAudioFocusRequest(focus)
         if (wakeLock.isHeld) wakeLock.release()
         session.release()
         if (instance === this) instance = null
         super.onDestroy()
     }
 
-    private fun control(action: String, position: Double = 0.0) {
-        if (action == "play") pausedForFocus = false
-        player?.command(action, position)
-    }
+    private fun control(action: String, position: Double = 0.0) = player?.command(action, position) ?: Unit
 
     /** The notification's close button or the media controls' stop: pauses the video and goes. */
     private fun close() {
@@ -159,29 +148,11 @@ class PlaybackService : Service() {
 
     private fun end() {
         handler.removeCallbacks(stopWhenPaused)
+        player?.ended()
         state = null
         if (instance === this) instance = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
-    }
-
-    private fun onFocusChange(change: Int) {
-        val playing = state?.playing == true
-        when (change) {
-            AudioManager.AUDIOFOCUS_LOSS -> {
-                // Another app plays now; asked again the next time the video plays.
-                hasFocus = false
-                if (playing) player?.command("pause")
-            }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> if (playing) {
-                pausedForFocus = true
-                player?.command("pause")
-            }
-            AudioManager.AUDIOFOCUS_GAIN -> if (pausedForFocus) {
-                pausedForFocus = false
-                player?.command("play")
-            }
-        }
     }
 
     /** Shows [state] in the media session and the notification. */
@@ -192,7 +163,6 @@ class PlaybackService : Service() {
         if (playing) {
             // The page's sound and network need the processor with the screen off.
             wakeLock.acquire(WAKE_LOCK_FOR)
-            if (!hasFocus) hasFocus = audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         } else {
             if (wakeLock.isHeld) wakeLock.release()
             handler.postDelayed(stopWhenPaused, PAUSED_FOR)
