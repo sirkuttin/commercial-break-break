@@ -158,5 +158,58 @@
             android:name=".PlaybackService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="false" />
+
+        <!-- Social networks (Social.kt): phones and tablets only, so a launcher icon and no TV tile. -->
+        <activity
+            android:name=".XCB2"
+            android:label="X CB²"
+            android:icon="@mipmap/ic_x"
+            android:taskAffinity="com.commercialbreakbreak.app.x"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="true">
+            <meta-data android:name="service" android:value="x" />
+        </activity>
+
+        <activity
+            android:name=".BlueskyCB2"
+            android:label="Bluesky CB²"
+            android:icon="@mipmap/ic_bluesky"
+            android:taskAffinity="com.commercialbreakbreak.app.bluesky"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="true">
+            <meta-data android:name="service" android:value="bluesky" />
+        </activity>
+
+        <activity-alias
+            android:name=".XPhone"
+            android:targetActivity=".XCB2"
+            android:label="X CB²"
+            android:icon="@mipmap/ic_x"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_x" />
+            <!-- ServiceActivity reads the service from the alias that opened it; unlike the TV
+                 services, these have no tile in Tiles.kt for it to fall back on. -->
+            <meta-data android:name="service" android:value="x" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".BlueskyPhone"
+            android:targetActivity=".BlueskyCB2"
+            android:label="Bluesky CB²"
+            android:icon="@mipmap/ic_bluesky"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_bluesky" />
+            <meta-data android:name="service" android:value="bluesky" />
+        </activity-alias>
     </application>
 </manifest>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phone icon backgrounds of the social networks (Social.kt), in their own colours. -->
+    <color name="icon_x">#000000</color>
+    <color name="icon_bluesky">#0085FF</color>
+</resources>

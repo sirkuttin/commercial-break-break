@@ -1,0 +1,10 @@
+/* X's promoted items that x-ads.js didn't catch in the data, hidden on the page (EasyList's x.com
+   rules): a promoted post's tracking wrapper in a timeline cell, items with an ad impression pixel,
+   and promoted trends (their links say src=promoted_trend_click). */
+div[data-testid="cellInnerDiv"] > div > div[class] > div[class][data-testid="placementTracking"],
+div[data-testid="placementTracking"]:has(div[data-testid$="-impression-pixel"]),
+div[data-testid="cellInnerDiv"]:has(a[href*="src=promoted_trend_click"]),
+div[data-testid="trend"]:has(a[href*="src=promoted_trend_click"]),
+a[href*="src=promoted_trend_click"] {
+  display: none !important;
+}
