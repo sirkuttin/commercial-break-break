@@ -145,7 +145,25 @@ object Mods {
         Mod(
             id = "youtube.sponsorblock", services = setOf("youtube"), group = Group.SKIPS,
             title = "SponsorBlock",
-            summary = "Skips sponsors, self-promotion and subscribe reminders that viewers have marked.",
+            summary = "Skips, or offers to skip, the parts of videos that viewers have marked.",
+            // Skipped as before: sponsors, self-promotion and subscribe reminders. Asked ("Skip
+            // intro?"): parts some viewers want to see. Off-topic parts of music videos are for music
+            // services (YouTube Music gets it on once SponsorBlock runs there).
+            choices = listOf(
+                "sponsor" to "Sponsors", "selfpromo" to "Self-promotion", "interaction" to "Subscribe reminders",
+                "intro" to "Intros", "outro" to "End cards and credits", "preview" to "Previews and recaps",
+                "filler" to "Filler and tangents", "music_offtopic" to "Non-music parts of music videos",
+            ).map { (key, title) ->
+                Choice(
+                    key, title, listOf("skip" to "Skip", "ask" to "Ask", "off" to "Off"),
+                    default = when (key) {
+                        "sponsor", "selfpromo", "interaction" -> "skip"
+                        "music_offtopic" -> "off"
+                        else -> "ask"
+                    },
+                    serviceDefaults = if (key == "music_offtopic") mapOf("ytmusic" to "skip") else emptyMap(),
+                )
+            } + Choice("highlight", "Jump to the highlight", listOf("ask" to "Ask", "off" to "Off")),
             tvAssets = listOf("youtube.js"), phoneAssets = listOf("youtube.js"),
             credit = "Segments from SponsorBlock (sponsor.ajay.app), a community database.",
         ),

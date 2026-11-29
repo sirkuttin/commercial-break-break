@@ -504,6 +504,11 @@ abstract class ServiceActivity : Activity() {
         }
         // A mod's prompt takes OK while it shows (before the chapters, which also want a held OK).
         if (promptKey(event)) return true
+        // A controller's R3 (the right stick pressed): SponsorBlock's jump to the video's highlight.
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) modPage?.postMessage(HIGHLIGHT)
+            return true
+        }
         // Before the controller's buttons are translated (Y would become search), and again for the
         // keys they are translated to (A becomes OK).
         if (service.chapters && mods.on(TV_CHAPTERS) && chapterKey(event)) return true
@@ -584,6 +589,8 @@ abstract class ServiceActivity : Activity() {
         const val OPEN_CHAPTERS = "open"
         // cb2Mod: OK accepted the prompt on screen.
         const val ACCEPT = "accept"
+        // cb2Mod: jump to the video's highlight (youtube.js).
+        const val HIGHLIGHT = "highlight"
         const val PAGE = "page"
         val SELECT_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
         // Mods the app itself carries out here (see Mods).

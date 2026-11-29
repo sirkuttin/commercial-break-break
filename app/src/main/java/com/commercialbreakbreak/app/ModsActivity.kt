@@ -50,6 +50,14 @@ class ModsActivity : Activity() {
     private lateinit var detail: TextView
     /** The mod whose options are shown, or null for the group's list. */
     private var optionsOf: Mods.Mod? = null
+    /** True while the right side is rebuilt: the focus it loses lands on a group, which mustn't switch groups. */
+    private var rebuilding = false
+
+    private fun clearList() {
+        rebuilding = true
+        list.removeAllViews()
+        rebuilding = false
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         tv = Device.isTv(this)
@@ -134,7 +142,7 @@ class ModsActivity : Activity() {
             val button = pill(g.title) { }
             button.setOnFocusChangeListener { _, focused ->
                 styleGroup(button, g, focused)
-                if (focused && (group != g || optionsOf != null)) showGroup(g)
+                if (focused && !rebuilding && (group != g || optionsOf != null)) showGroup(g)
             }
             button.setOnKeyListener { _, keyCode, event ->
                 if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && event.action == KeyEvent.ACTION_DOWN) {
@@ -193,7 +201,7 @@ class ModsActivity : Activity() {
         group = g
         optionsOf = null
         for ((other, button) in groupButtons) styleGroup(button, other, button.isFocused)
-        list.removeAllViews()
+        clearList()
         for (mod in mods.filter { it.group == g }) list.addView(modRow(mod), rowParams())
         detail.text = ""
         hints?.setHints(listOf(
@@ -245,7 +253,7 @@ class ModsActivity : Activity() {
     /** A mod's options in place of the list: OK steps through an option's values, Left or Back returns. */
     private fun showOptions(mod: Mods.Mod) {
         optionsOf = mod
-        list.removeAllViews()
+        clearList()
         list.addView(text("${mod.title}: options", 20f, Color.WHITE).apply { gravity = Gravity.START; typeface = Typeface.DEFAULT_BOLD },
             rowParams())
         for (choice in mod.choices) {

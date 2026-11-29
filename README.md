@@ -48,6 +48,7 @@ These have no TV interface, so they have phone icons only, not TV tiles. All thr
   | Y | Menu (YouTube: search, or the chapter list during a video with chapters; in the picker: choose services) |
   | L1 / R1 | Rewind / fast-forward |
   | L3 (press the left stick), Select | The service's Mods screen |
+  | R3 (press the right stick) | YouTube: jump to the video's SponsorBlock highlight |
 
   While a controller is in use, a bar along the bottom of the screen shows the buttons that matter on the current screen and what they do there: in a video's player **X** Pause (or Play), **L1 / R1** Rewind / Forward, **B** Back and **Y** Menu (or Chapters); while browsing, and over live TV that can't be paused, **A** Select, **B** Back and **Y** Search or Menu. It fades 4 seconds after the last controller input, disappears as soon as the remote is used, and keeps out of the first seconds of a video unless a button is pressed.
 
@@ -79,7 +80,7 @@ Changes apply as you return to the service, which reloads at the same page. **Tu
 | Block audio ads (`soundcloud.ads`) | SoundCloud | On | Blocks SoundCloud's ad requests. |
 | Remove ads (`ytmusic.ads`) | YouTube Music | On | Removes ads from YouTube Music's data. |
 | Block ads (`spotify.ads`) | Spotify | **Off** | Blocks Spotify's ad audio, pictures and ad decisions. Spotify's terms forbid ad blocking and it can suspend or close accounts that do it, so it is never on unless you turn it on (the Mods screen says so). |
-| SponsorBlock (`youtube.sponsorblock`) | YouTube | On | Skips sponsors, self-promotion and subscribe reminders. |
+| SponsorBlock (`youtube.sponsorblock`) | YouTube | On | Per category, **Skip**, **Ask** or **Off**: sponsors, self-promotion and subscribe reminders are skipped; intros, end cards, previews/recaps and filler are asked about ("Skip intro? Press OK" on a TV for up to 8 seconds, a tappable "Skip intro? ›" on a phone; asked again if you play back into it); non-music parts of music videos are off (for YouTube Music). A video's highlight is offered as it starts ("Jump to highlight?"), and **R3** (the right stick) on a controller jumps to it any time. |
 | Skip the welcome screen (`tubi.guestSkip`) | Tubi (TV) | On | Chooses "Watch as Guest". |
 | Chapters in one press (`youtube.tvChapters`) | YouTube (TV) | On | Hold OK in a video (Y on a controller) for its chapters. |
 | Chapters button (`youtube.chaptersButton`) | YouTube (phone) | On | A Chapters button under the video. |
