@@ -103,6 +103,15 @@ abstract class ServiceActivity : Activity() {
             finish()
             return
         }
+        // A phone's first service on a fresh install asks which services to show first, then opens
+        // (see PhoneSetupActivity). Before any WebView: an install with WebView data isn't asked.
+        // Debug builds: `--ez first_run true` asks anyway, to check it on a set-up phone.
+        val askFirst = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 && intent.getBooleanExtra("first_run", false)
+        if (!tv && savedInstanceState == null && (askFirst || ServiceChoice.askOnPhone(this))) {
+            startActivity(PhoneSetupActivity.firstRun(this, base.id))
+            finish()
+            return
+        }
         service = if (tv) base else base.forPhone()
         mods = Mods.state(this, service.id, tv)
         Mods.noteOn(this, mods)
