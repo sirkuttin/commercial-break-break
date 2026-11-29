@@ -22,18 +22,20 @@ import android.widget.TextView
 /**
  * A bar of controller buttons and what they do, drawn over the screen's bottom edge while a game
  * controller is in use: the TV apps only ever show the remote's keys, so nothing else tells a
- * controller user that Y opens a menu or L1 rewinds. It never takes focus or keys; the activity
- * passes it each input event (before translating controller buttons, see [onKey]).
+ * controller user that Y opens a menu or L1 rewinds. The activity sets the buttons that matter on
+ * the current screen (see [setHints]). It never takes focus or keys; the activity passes it each
+ * input event (before translating controller buttons, see [onKey]).
  */
 class ButtonHints(context: Context) : LinearLayout(context) {
 
     /** One entry: "[A] Select", or with [hold], "Hold [A] Add tile". */
-    class Hint(val buttons: List<String>, val label: String, val hold: Boolean = false)
+    data class Hint(val buttons: List<String>, val label: String, val hold: Boolean = false)
 
     private val handler = Handler(Looper.getMainLooper())
     private val fade = Runnable { animate().alpha(0f).setDuration(FADE_MS).withEndAction { visibility = GONE }.start() }
     private var quietUntil = 0L // playback just started: only a button press shows the bar
     private var lastPlayPause = 0L
+    private var shown: List<Hint>? = null
 
     init {
         orientation = HORIZONTAL
@@ -50,7 +52,10 @@ class ButtonHints(context: Context) : LinearLayout(context) {
         visibility = GONE
     }
 
+    /** Shows [hints] from now on (at once if the bar is up); the same hints again change nothing. */
     fun setHints(hints: List<Hint>) {
+        if (hints == shown) return
+        shown = hints
         removeAllViews()
         hints.forEachIndexed { index, hint ->
             val item = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }

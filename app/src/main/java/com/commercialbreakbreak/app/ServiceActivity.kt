@@ -48,6 +48,8 @@ abstract class ServiceActivity : Activity() {
     private var hints: ButtonHints? = null
     /** True while a key made from controller input is handled, so the hints don't take it for the remote. */
     private var replaying = false
+    /** What playback.js last reported: [PLAYING], [PAUSED], [LIVE], [BROWSE], or null before it has (see [watchPlayback]). */
+    private var playerState: String? = null
     /** What youtube-tv-chapters.js last reported: [NO_CHAPTERS], "watching" or [IN_PLAYER] (see [watchChapters]). */
     private var chapterState = NO_CHAPTERS
     /** The page that reported it, which opens the chapters when asked. */
@@ -201,7 +203,7 @@ abstract class ServiceActivity : Activity() {
             val source = assets.open("page/layout-width.js").use { it.readBytes().decodeToString() }
             "(() => {\nconst layoutWidth = $width;\n$source\n})();"
         }, if (tv) {
-            // Every TV service: tells the controller hints when a video starts (see watchPlayback).
+            // Every TV service: tells the controller hints what the player is doing (see watchPlayback).
             "(() => {\n${assets.open("page/playback.js").use { it.readBytes().decodeToString() }}\n})();"
         } else {
             null
@@ -215,33 +217,53 @@ abstract class ServiceActivity : Activity() {
         }
     }
 
-    /** What a game controller's buttons do in this service (see [Gamepad]), for [ButtonHints]. */
-    private fun controllerHints() = listOfNotNull(
-        ButtonHints.Hint(listOf("A"), "Select"),
-        ButtonHints.Hint(listOf("B"), "Back"),
-        ButtonHints.Hint(listOf("X"), "Play/Pause"),
-        // YouTube's menu key opens search (or, during a video with chapters, the chapters); the
-        // others' is a Back step towards their side menu.
-        service.menuKey?.let {
-            val label = when {
-                chapterState != NO_CHAPTERS -> "Chapters"
-                it == KeyEvent.KEYCODE_SEARCH -> "Search"
-                else -> "Menu"
-            }
-            ButtonHints.Hint(listOf("Y"), label)
-        },
-        ButtonHints.Hint(listOf("L1", "R1"), "Rewind / Forward"),
-    )
+    /**
+     * What a game controller's buttons do on the current screen (see [Gamepad]), for [ButtonHints]:
+     * in the player the media buttons, while browsing (or over a live stream, which can't be paused
+     * or wound) A to select; until the page has said which (or without playback.js's reports) all.
+     */
+    private fun controllerHints(): List<ButtonHints.Hint> {
+        val player = playerState != BROWSE && playerState != LIVE
+        val playPause = when (playerState) {
+            PLAYING -> "Pause"
+            PAUSED -> "Play"
+            else -> "Play/Pause"
+        }
+        return listOfNotNull(
+            ButtonHints.Hint(listOf("A"), "Select").takeIf { playerState != PLAYING && playerState != PAUSED },
+            ButtonHints.Hint(listOf("B"), "Back"),
+            ButtonHints.Hint(listOf("X"), playPause).takeIf { player },
+            // YouTube's menu key opens search (or, during a video with chapters, the chapters); the
+            // others' is a Back step towards their side menu.
+            service.menuKey?.let {
+                val label = when {
+                    chapterState != NO_CHAPTERS -> "Chapters"
+                    it == KeyEvent.KEYCODE_SEARCH -> "Search"
+                    else -> "Menu"
+                }
+                ButtonHints.Hint(listOf("Y"), label)
+            },
+            ButtonHints.Hint(listOf("L1", "R1"), "Rewind / Forward").takeIf { player },
+        )
+    }
 
     /**
-     * Lets the hints keep out of a video's first seconds: playback.js reports each start or resume
-     * of a video here. (The app's audio can't tell: WebView keeps its audio stream running through
-     * pauses.) Only the service's own pages get the reporting object.
+     * Keeps up with what playback.js reports: each start or resume of a video, so the hints keep out
+     * of its first seconds, and whether a video fills the screen and plays, which decides the hints'
+     * buttons. (The app's audio can't tell: WebView keeps its audio stream running through pauses.)
+     * Only the service's own pages get the reporting object; the player state counts from the page
+     * itself, not its frames.
      */
     private fun watchPlayback() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
-        WebViewCompat.addWebMessageListener(view, "cb2Playback", setOf(service.origin)) { _, _, _, _, _ ->
-            hints?.playbackStarted()
+        WebViewCompat.addWebMessageListener(view, "cb2Playback", setOf(service.origin)) { _, message, _, isMainFrame, _ ->
+            when (val state = message.data) {
+                PLAY -> hints?.playbackStarted()
+                PLAYING, PAUSED, LIVE, BROWSE -> if (isMainFrame && state != playerState) {
+                    playerState = state
+                    hints?.setHints(controllerHints())
+                }
+            }
         }
     }
 
@@ -399,6 +421,12 @@ abstract class ServiceActivity : Activity() {
     private companion object {
         const val TAG = "CB2"
         const val CONSOLE_TAG = "CB2Console"
+        // playback.js's messages.
+        const val PLAY = "play"
+        const val PLAYING = "playing"
+        const val PAUSED = "paused"
+        const val LIVE = "live"
+        const val BROWSE = "browse"
         // youtube-tv-chapters.js's messages.
         const val NO_CHAPTERS = "none"
         const val IN_PLAYER = "player"
