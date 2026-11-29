@@ -145,8 +145,10 @@ class UpdateActivity : Activity() {
     private fun update() {
         val release = release ?: return finish()
         if (!packageManager.canRequestPackageInstalls()) {
-            // TVs show the list of apps rather than this app's own switch.
-            show("To update, allow Commercial Break² to install unknown apps in the next screen, then press Back.",
+            // TVs show the list of apps rather than this app's own switch, and some Android versions close
+            // the app when the switch is turned on, so the message says what to do either way.
+            show("To update, turn on Commercial Break² in the next list (\"Install unknown apps\"), then press Back. " +
+                "If the app closes, open it again and choose Update once more.",
                 "Open settings" to ::openPermission, "Cancel" to ::finish)
             return
         }
