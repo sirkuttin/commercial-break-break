@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Commercial Break² icon's long-press menu (phones): its hub (PhoneHomeActivity), where every
+     service's Settings, "Choose services" and "Check for updates" are. Home-screen shortcuts to a
+     service have no long-press menu of their own on launchers like Nova, so this is the way in. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="hub_settings"
+        android:shortcutShortLabel="@string/hub_settings_short"
+        android:shortcutLongLabel="@string/hub_settings"
+        android:icon="@mipmap/ic_hub">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.commercialbreakbreak.app"
+            android:targetClass="com.commercialbreakbreak.app.PhoneHomeActivity" />
+    </shortcut>
+</shortcuts>

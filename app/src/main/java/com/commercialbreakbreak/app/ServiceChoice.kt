@@ -142,7 +142,7 @@ object ServiceChoice {
      * it to its "Shortcuts" row without asking; phone launchers ask first; some ignore the request.
      * [done] is told when the launcher has added it. False if the launcher doesn't take shortcuts.
      * [owner] is the launcher icon the shortcut belongs to: launchers badge a shortcut with its owner's
-     * icon, which is otherwise the app's first launcher icon (Tubi CB² on phones).
+     * icon, which is otherwise the app's first launcher icon (Commercial Break², the hub, on phones).
      */
     fun pin(context: Context, id: String, label: CharSequence, icon: Icon, activity: Class<out Activity>, done: IntentSender? = null, owner: ComponentName? = null): Boolean {
         val shortcuts = context.getSystemService(ShortcutManager::class.java)

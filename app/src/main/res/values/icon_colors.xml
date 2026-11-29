@@ -9,4 +9,6 @@
     <color name="icon_soundcloud">#FF5500</color>
     <color name="icon_spotify">#1DB954</color>
     <color name="icon_ytmusic">#FF0000</color>
+    <!-- The phone hub (Commercial Break² itself): the app tile's background. -->
+    <color name="icon_hub">#101016</color>
 </resources>

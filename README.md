@@ -53,7 +53,7 @@ Commercial Break² is sideload-only (Google Play doesn't allow ad-blocking apps)
    or copy it to the TV or phone and open it with a file manager (allow installing from unknown sources). Installing over an earlier version keeps your sign-ins and settings.
 3. **From then on it updates itself.** When a new version is out you'll see an "Update available" bar; the first time, Android asks you once to allow **Install unknown apps** for Commercial Break². Versions before 0.5 can't update themselves, so install 0.5 or later by hand once. More in [Updates](docs/guide.md#updates).
 
-On a TV the app then asks which services you use; on a phone, the first service you open does.
+On a TV the app then asks which services you use; on a phone, the first service you open (or the **Commercial Break²** icon, home of every service's Settings) does.
 
 Tested on an NVIDIA Shield TV (2017, Android 11), an onn 4K Pro (Google TV, Android 14), a vivo V2509A (Android 17), an ASUS ZenFone 8 (Android 13) and an ASUS ZenFone 10 (Android 15).
 

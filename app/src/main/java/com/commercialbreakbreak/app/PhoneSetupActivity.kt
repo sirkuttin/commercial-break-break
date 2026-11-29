@@ -1,23 +1,16 @@
 package com.commercialbreakbreak.app
 
 import android.app.Activity
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.graphics.Color
-import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -28,49 +21,39 @@ import android.widget.Toast
  * "Which services do you use?" on a phone or tablet: the services as a list to tick, in two groups
  * (video, then music and social). "Add N to home screen" shows the launcher icons of the ticked
  * services only (see [ServiceChoice.setPhoneShown]) and asks the launcher for a home-screen
- * shortcut to each one that has none yet, one after another (phone launchers ask about each).
+ * shortcut to each one that has none yet, one after another ([PinQueue]; phone launchers ask about each).
  *
- * Shown once, as a fresh install opens its first service ([firstRun]; that service then opens),
- * and any time from "Choose services" on a service icon's long-press menu.
+ * Shown once on a fresh install: as it opens its first service ([firstRun]; that service then opens)
+ * or the Commercial Break² icon ([fromHub]; the hub is then shown). Any time from the hub's "Choose
+ * services", or "Choose services" on a service icon's long-press menu.
  */
 class PhoneSetupActivity : Activity() {
 
     private val picked = mutableSetOf<String>()
     private lateinit var pinned: Set<String> // services "Add" doesn't ask a shortcut for
     private var service: String? = null // the service whose icon was opened (first run)
+    private var hub = false // first run from the Commercial Break² icon (PhoneHomeActivity), which is underneath
     private lateinit var action: TextView
     private val marks = mutableListOf<() -> Unit>()
-
-    // Shortcuts are asked for one at a time: a phone launcher shows a "Add to home screen?" question
-    // for each, and a second request while one is showing would replace it.
-    private val queue = ArrayDeque<ServiceChoice.PhoneService>()
-    private var waiting = false // a request is out
-    private var asked = false // and the launcher's question took the screen (this activity paused)
-    private val handler = Handler(Looper.getMainLooper())
-    private val silent = Runnable { next() } // a launcher that neither asks nor answers
-    private val answered = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (waiting && !asked) next()
-        }
-    }
+    private lateinit var pins: PinQueue
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         service = intent.getStringExtra(SERVICE)
+        hub = intent.getBooleanExtra(HUB, false)
         // Later visits only offer shortcuts for services being added now: the ones already shown have
         // their icons (and were offered theirs before).
         pinned = ServiceChoice.pinned(this) + if (firstRun()) emptySet() else ServiceChoice.phoneShown(this)
         // First run starts from the service just opened; later, from the icons shown now.
         if (firstRun()) service?.let { picked += it } else picked += ServiceChoice.phoneShown(this)
 
-        val filter = IntentFilter(PINNED)
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(answered, filter, RECEIVER_NOT_EXPORTED) else registerReceiver(answered, filter)
+        pins = PinQueue(this) { done() }
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Look.BACKGROUND))
         setContentView(layout())
         refresh()
     }
 
-    private fun firstRun() = service != null || (debuggable() && intent.getBooleanExtra("first_run", false))
+    private fun firstRun() = service != null || hub || (debuggable() && intent.getBooleanExtra("first_run", false))
 
     private fun debuggable() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
@@ -83,6 +66,7 @@ class PhoneSetupActivity : Activity() {
             addView(Look.brand(context))
             addView(Look.text(context, "Which services do you use?", 26f, bold = true), wrap(top = 14))
             addView(Look.text(context, "Tap to choose. Each gets its own icon on your home screen.", 15f, Look.DIM), wrap(top = 4))
+            addView(Look.text(context, "Change these any time from the Commercial Break² icon.", 15f, Look.DIM), wrap(top = 2))
             addView(group("VIDEO"), wrap(top = 10))
             for (s in ServiceChoice.phone.filter { it.video }) addView(row(s), rowParams())
             addView(group("MUSIC AND SOCIAL (PHONE ONLY)"), wrap(top = 10))
@@ -198,37 +182,18 @@ class PhoneSetupActivity : Activity() {
         }
         ServiceChoice.setPhoneShown(this, picked.toSet())
         if (!ServiceChoice.pinSupported(this)) return done()
-        queue.clear()
-        queue.addAll(toAdd())
         action.isEnabled = false
-        next()
-    }
-
-    /** Asks for the next shortcut, or finishes when none are left. */
-    private fun next() {
-        handler.removeCallbacks(silent)
-        waiting = false
-        asked = false
-        val s = queue.removeFirstOrNull() ?: return done()
-        val callback = PendingIntent.getBroadcast(this, s.id.hashCode(), Intent(PINNED).setPackage(packageName),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT).intentSender
-        if (!ServiceChoice.pin(this, s.id, s.label, Icon.createWithResource(this, s.icon), s.activity, callback, ServiceChoice.alias(this, s))) return next()
-        waiting = true
-        handler.postDelayed(silent, SILENT_MS)
+        pins.start(toAdd())
     }
 
     override fun onPause() {
         super.onPause()
-        // The launcher's question is up: wait for it to go, however it was answered.
-        if (waiting) {
-            asked = true
-            handler.removeCallbacks(silent)
-        }
+        pins.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        if (waiting && asked) next()
+        pins.onResume()
     }
 
     private fun done() {
@@ -261,18 +226,22 @@ class PhoneSetupActivity : Activity() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(silent)
-        unregisterReceiver(answered)
+        pins.release()
         super.onDestroy()
     }
 
     companion object {
         private const val SERVICE = "service"
-        private const val PINNED = "com.commercialbreakbreak.app.SHORTCUT_PINNED"
-        private const val SILENT_MS = 2500L
+        private const val HUB = "hub"
 
         /** Asks first, then opens [service] (its icon was opened for the first time). */
         fun firstRun(context: Context, service: String): Intent =
             Intent(context, PhoneSetupActivity::class.java).putExtra(SERVICE, service).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        /** Asks first, over the hub (the Commercial Break² icon was opened for the first time), which then shows. */
+        fun fromHub(context: Context): Intent = Intent(context, PhoneSetupActivity::class.java).putExtra(HUB, true)
+
+        /** "Choose services" from the hub, in its task (Back returns to it). */
+        fun choose(context: Context): Intent = Intent(context, PhoneSetupActivity::class.java)
     }
 }

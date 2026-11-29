@@ -18,7 +18,8 @@ object Device {
             context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 
     /**
-     * Hides the phone launcher icons (the per-service activity-aliases in the manifest) on a TV. They
+     * Hides the phone launcher icons (the per-service activity-aliases in the manifest, and the
+     * Commercial Break² hub's) on a TV. They
      * are on by default so a phone shows them straight after installing; a TV launcher that also lists
      * phone apps (Projectivy can) would otherwise show them next to the app's one TV tile.
      */
@@ -33,7 +34,7 @@ object Device {
     }
 
     private val PHONE_ICONS = listOf(
-        "TubiPhone", "YouTubePhone", "PlutoPhone", "ParamountPhone", "XPhone", "BlueskyPhone",
+        "HubPhone", "TubiPhone", "YouTubePhone", "PlutoPhone", "ParamountPhone", "XPhone", "BlueskyPhone",
         "SoundCloudPhone", "SpotifyPhone", "YouTubeMusicPhone",
     )
 }

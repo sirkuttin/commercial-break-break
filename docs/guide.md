@@ -11,6 +11,7 @@ The full guide, with screenshots. For what the app is, the list of services and 
   - [With a game controller](#with-a-game-controller)
   - [What changes in each service](#what-changes-in-each-service)
 - [On a phone or tablet](#on-a-phone-or-tablet)
+  - [The settings hub](#the-settings-hub)
   - [Choosing your services](#choosing-your-services)
   - [Using a service](#using-a-service)
   - [Background play](#background-play)
@@ -122,18 +123,34 @@ The prompt stays out of the way:
 
 ## On a phone or tablet
 
-The same app notices it isn't on a TV and shows each service's website instead, driven by touch (the TV interfaces only respond to a remote). There is no picker: each service has its own launcher icon (Tubi CB², YouTube CB², Pluto TV CB², Paramount+ CB², X CB², Bluesky CB², SoundCloud CB², Spotify CB², YT Music CB²). TVs hide these icons and keep their one tile.
+The same app notices it isn't on a TV and shows each service's website instead, driven by touch (the TV interfaces only respond to a remote). There is no picker: each service has its own launcher icon (Tubi CB², YouTube CB², Pluto TV CB², Paramount+ CB², X CB², Bluesky CB², SoundCloud CB², Spotify CB², YT Music CB²), and the **Commercial Break²** icon is where its settings live. TVs hide these icons and keep their one tile.
+
+### The settings hub
+
+The **Commercial Break²** icon (the white CB² badge on a dark tile) is in the app list on every phone, whatever services you chose. It opens the app's hub:
+
+- **Your services:** a row per service you chose, with its picture and name. Tap the row to open the service; tap **Settings** on its right for that service's [Settings](#settings).
+- **Choose services:** which services you use (see below).
+- **Add icons to home screen:** asks the home screen for an icon for each of your services that hasn't one there yet, one after another (icons already on it are skipped).
+- **Check for updates:** looks for a new version now (see [Updates](#updates)). When there is one, the "Update available" bar also shows at the top of the hub.
+- At the foot: the version, and a link to this guide (it opens in your browser).
+
+Long-press the Commercial Break² icon for **Commercial Break² settings** (shown as "CB² settings" on some home screens), which opens the hub too.
+
+The icons "Add to home screen" puts on the home screen are shortcuts: some home screens (Nova, for one) show no menu when you long-press one. The Commercial Break² icon is then the way to a service's Settings.
+
+<img src="screenshots/phone-hub.png" alt="The Commercial Break² hub: Your services, each with its picture, name and a Settings button" width="270">
 
 ### Choosing your services
 
-The first time a fresh install opens a service, it first asks **Which services do you use?**: all nine as a list to tap, in two groups (Video; Music and social, phone only), the one just opened already ticked.
+The first time a fresh install opens a service or the Commercial Break² icon, it first asks **Which services do you use?**: all nine as a list to tap, in two groups (Video; Music and social, phone only). A service just opened is already ticked.
 
 - **Add N to home screen** keeps the launcher icons of the ticked services only (the others are hidden) and asks the launcher for a home-screen shortcut to each, one after another.
 - **Not now** changes nothing.
 
-Either way the service then opens. Installs that already opened a service aren't asked.
+Either way the service (or the hub) then opens. Installs that already opened a service aren't asked. Change the choice any time with **Choose services** in the Commercial Break² icon's hub: icons already shown stay as they are, newly ticked ones are offered a home-screen shortcut.
 
-Long-press any service's icon for its menu: **Settings**, **Choose services** (to change the choice: icons already shown stay as they are, newly ticked ones are offered a home-screen shortcut) and **Check for updates**.
+Long-press a service's icon in the app list for its menu: **Settings**, **Choose services** and **Check for updates**.
 
 | | | |
 |---|---|---|
@@ -194,7 +211,7 @@ These are phone-only (they have no TV interface).
 What the app changes in a service (removing ads, skipping sponsors, background play, ...) is a setting you can turn off. Each service has a Settings screen, titled "*Service* settings" with the CB² badge:
 
 - **On a TV:** hold **OK** on a service in the picker and choose **Settings**. While watching, hold **Menu** on a remote that has one, or open the controller guide (hold **Start** or press **Select**) and press **A** for its **CB² settings** button. It is one list: **Up** and **Down** move, **OK** turns the highlighted setting on or off, **Back** leaves.
-- **On a phone:** long-press the service's icon and choose **Settings**: the same list; tap a row to turn it on or off. Leave with **Back** or the **←** arrow.
+- **On a phone:** open the **Commercial Break²** icon and tap **Settings** beside the service (or long-press the service's icon in the app list and choose **Settings**): the same list; tap a row to turn it on or off. Leave with **Back** or the **←** arrow.
 
 An on/off extra sits as a small switch under its setting while that is on (Tubi's "Also go to the next episode"). A row with **›** opens a page of its own ("Choose what to skip", "Sleep timer"); **Back** returns from it.
 
@@ -240,9 +257,9 @@ What makes a service work at all (Widevine for Paramount+, layout fixes, keys, v
 
 Once a day, as it opens, the app asks GitHub for the [latest release](https://github.com/sirkuttin/commercial-break-break/releases/latest). This is its only network request of its own, and nothing is sent but the request.
 
-- If there's a newer version, a small bar says "Update available: v… — Update / Later". On a TV it's at the top of the picker (press **Up** to reach it); on a phone, at the bottom of the screen. A TV service opened from its own tile says once that an update is waiting in the picker.
+- If there's a newer version, a small bar says "Update available: v… — Update / Later". On a TV it's at the top of the picker (press **Up** to reach it); on a phone, at the top of the Commercial Break² icon's hub, or at the bottom of a service's screen. A TV service opened from its own tile says once that an update is waiting in the picker.
 - **Update** downloads the APK (with progress), checks that it comes from this project's releases and is signed with the app's key, and installs it. Sign-ins and settings are kept. **Later** asks again the next day.
-- To check any time: **Check for updates** in the TV picker, or in the long-press menu of any service's icon on a phone.
+- To check any time: **Check for updates** in the TV picker, or on a phone in the Commercial Break² icon's hub (or the long-press menu of a service's icon in the app list).
 
 The first update asks you once to allow Commercial Break² to install apps ("Install unknown apps"); the app opens that setting for you. On Android 12 and later the update then installs without a further question; earlier versions ask Android's usual "Do you want to update this app?". The app closes as it updates; open it again from the home screen.
 

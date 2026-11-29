@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The phone hub's launcher icon, Commercial Break² itself (tools/icon.ps1 -Brand): the CB² badge on
+     the app tile's dark background. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/icon_hub" />
+    <foreground android:drawable="@drawable/icon_hub" />
+</adaptive-icon>

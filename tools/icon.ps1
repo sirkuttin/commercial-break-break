@@ -1,8 +1,9 @@
 param(
     [Parameter(Mandatory)] [string] $Out,
-    [Parameter(Mandatory)] [string] $Text,
-    [Parameter(Mandatory)] [string] $Fg,
-    [int] $Size = 72
+    [string] $Text = '',
+    [string] $Fg = '#FFFFFF',
+    [int] $Size = 72,
+    [switch] $Brand
 )
 # Draws the foreground of a phone launcher icon (an adaptive icon, 108 dp drawn at 432x432 px) in
 # the style of banner.ps1's TV tiles: the service name, with a "CB²" badge below it. The background is
@@ -10,6 +11,9 @@ param(
 # their own shape, so everything stays inside the central 66 dp (264 px) circle every shape keeps.
 # The name shrinks from -Size until it fits.
 # Example: tools\icon.ps1 -Out app\src\main\res\drawable-nodpi\icon_tubi.png -Text tubi -Fg "#FFFF13"
+# -Brand draws the app's own icon instead (the phone hub, on the app tile's dark background): the
+# "CB²" badge alone, large and centred.
+#   tools\icon.ps1 -Out app\src\main\res\drawable-nodpi\icon_hub.png -Brand
 Add-Type -AssemblyName System.Drawing
 $px = 432
 $bmp = [System.Drawing.Bitmap]::new($px, $px)
@@ -21,6 +25,23 @@ $g.Clear([System.Drawing.Color]::Transparent)
 $center = [System.Drawing.StringFormat]::new()
 $center.Alignment = 'Center'
 $center.LineAlignment = 'Center'
+
+if ($Brand) {
+    # The badge alone: 232x100, its round ends inside the safe circle.
+    $badge = [System.Drawing.RectangleF]::new(($px - 232) / 2, ($px - 100) / 2, 232, 100)
+    $path = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $r = 50
+    $path.AddArc($badge.X, $badge.Y, 2 * $r, 2 * $r, 90, 180)
+    $path.AddArc($badge.Right - 2 * $r, $badge.Y, 2 * $r, 2 * $r, 270, 180)
+    $path.CloseFigure()
+    $g.FillPath([System.Drawing.Brushes]::White, $path)
+    $badgeFont = [System.Drawing.Font]::new('Arial', 66, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $g.DrawString('CB²', $badgeFont, [System.Drawing.Brushes]::Black, $badge, $center)
+    $bmp.Save($Out, [System.Drawing.Imaging.ImageFormat]::Png)
+    $g.Dispose(); $bmp.Dispose()
+    "saved $Out (brand)"
+    return
+}
 
 # The name: as large as fits 236 px across (a little inside the safe circle at its height).
 do {

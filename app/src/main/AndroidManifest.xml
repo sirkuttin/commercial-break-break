@@ -11,6 +11,16 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Phones: the hub's guide link opens in the default browser (PhoneHomeActivity.openGuide), which
+         Android only names to apps that say they look for browsers. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -159,6 +169,36 @@
             android:excludeFromRecents="true"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true" />
+
+        <!-- Phones and tablets: the Commercial Break² hub (PhoneHomeActivity): the chosen services with
+             their Settings, "Choose services", "Add icons to home screen" and "Check for updates".
+             Its own task (singleTask), so returning to it never stacks hubs; the screens it opens join
+             that task, so Back returns to it. Exported for its icon's shortcut (shortcuts_hub.xml). -->
+        <activity
+            android:name=".PhoneHomeActivity"
+            android:label="Commercial Break²"
+            android:icon="@mipmap/ic_hub"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:taskAffinity="com.commercialbreakbreak.app.hub"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="true" />
+
+        <!-- Its launcher icon: always shown on phones (whatever services are chosen), hidden on a TV
+             with the service icons below (Device.hidePhoneIcons). First, so it is the app's main
+             launcher entry on a phone ("Open" in the app's info). -->
+        <activity-alias
+            android:name=".HubPhone"
+            android:targetActivity=".PhoneHomeActivity"
+            android:label="Commercial Break²"
+            android:icon="@mipmap/ic_hub"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_hub" />
+        </activity-alias>
 
         <!-- Phones and tablets: one launcher icon per service (phone launchers show every LAUNCHER
              entry of an app), opening the same service activities. On by default so they show up
