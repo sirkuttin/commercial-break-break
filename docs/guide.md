@@ -346,6 +346,8 @@ Once a day, as it opens, the app asks GitHub for the [latest release](https://gi
 - **Update** downloads the APK (with progress), checks that it comes from this project's releases and is signed with the app's key, and installs it. Sign-ins and settings are kept. **Later** asks again the next day.
 - To check any time: **Check for updates** in the TV picker, or on a phone in the Commercial Break² icon's hub (or the long-press menu of a service's icon in the app list).
 
-The first update asks you once to allow Commercial Break² to install apps ("Install unknown apps"); the app opens that setting for you. On Android 12 and later the update then installs without a further question; earlier versions ask Android's usual "Do you want to update this app?". The app closes as it updates; open it again from the home screen.
+The first update asks you once to allow Commercial Break² to install apps ("Install unknown apps"); the app opens that setting for you (on a phone its switch, on a TV a list of apps), and you press **Back** after turning it on. On Android 12 and later the update then installs without a further question from Android; earlier versions ask Android's usual "Do you want to update this app?". The app closes as it updates; open it again from the home screen.
+
+On a phone with Google Play, **Google Play Protect** may then step in once with "App scan recommended": tap **Scan app**, wait for "This app looks safe" (about 15 seconds), then tap **Install**. ("Don't install app" stops the update; "Install without scanning", under More details, asks for your PIN or fingerprint.)
 
 Versions before 0.5 can't update themselves, so 0.5 has to be installed by hand once (see the README's [Install](../README.md#install)).
