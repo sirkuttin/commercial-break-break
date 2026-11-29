@@ -97,8 +97,11 @@ object VideoDecoders {
 
     private fun align(value: Int, alignment: Int) = (value + alignment - 1) / alignment * alignment
 
-    @Suppress("DEPRECATION") // Display.HdrCapabilities.getSupportedHdrTypes before API 34
-    private fun hdrTypes(display: Display): IntArray =
-        if (Build.VERSION.SDK_INT >= 34) display.mode.supportedHdrTypes
-        else display.hdrCapabilities?.supportedHdrTypes ?: intArrayOf()
+    /**
+     * The HDR types the display shows in its current mode, less any the user turned off (Google TV's
+     * HDR format settings). Display.getHdrCapabilities leaves those out; the API 34 replacement for
+     * reading its types, Display.Mode.getSupportedHdrTypes, lists them anyway.
+     */
+    @Suppress("DEPRECATION") // Display.HdrCapabilities.getSupportedHdrTypes from API 34
+    private fun hdrTypes(display: Display): IntArray = display.hdrCapabilities?.supportedHdrTypes ?: intArrayOf()
 }
