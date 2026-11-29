@@ -50,6 +50,7 @@ class PhoneSetupActivity : Activity() {
         pins = PinQueue(this) { done() }
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Look.BACKGROUND))
         setContentView(layout())
+        Look.lightBarIcons(window)
         refresh()
     }
 

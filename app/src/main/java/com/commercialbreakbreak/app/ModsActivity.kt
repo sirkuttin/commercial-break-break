@@ -93,6 +93,7 @@ class ModsActivity : Activity() {
             }
         }
         setContentView(root)
+        if (!tv) Look.lightBarIcons(window)
         show()
     }
 

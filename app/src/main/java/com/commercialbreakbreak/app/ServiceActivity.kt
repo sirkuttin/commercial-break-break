@@ -231,6 +231,7 @@ abstract class ServiceActivity : Activity() {
             })
         } else {
             setContentView(phone.root)
+            Look.lightBarIcons(window) // the page sits below the status bar, on black
             if (service.id == "paramount") watchParamount()
         }
         Updates.onOpen(this)

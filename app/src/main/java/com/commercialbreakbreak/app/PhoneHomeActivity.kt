@@ -55,6 +55,7 @@ class PhoneHomeActivity : Activity() {
         pins = PinQueue(this) {}
         window.setBackgroundDrawable(ColorDrawable(Look.BACKGROUND))
         setContentView(layout())
+        Look.lightBarIcons(window)
         // A fresh install asks which services to show first; the hub shows when that is answered.
         // Debug builds: `--ez first_run true` asks anyway, to check it on a set-up phone.
         val askFirst = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 && intent.getBooleanExtra("first_run", false)

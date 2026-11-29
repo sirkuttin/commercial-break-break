@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ReplacementSpan
@@ -15,6 +16,8 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.view.Window
+import android.view.WindowInsetsController
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -45,6 +48,23 @@ object Look {
     /** TV safe area: content stays this far from the screen's sides and top/bottom. */
     const val SAFE_SIDE = 48
     const val SAFE_TOP = 27
+
+    /**
+     * Phones: light (white) status and navigation bar icons, for the app's dark screens. Left to the
+     * theme they could come out dark on the dark background (the first-run checklist on Android 17),
+     * so every phone screen sets them; call after setContentView.
+     */
+    fun lightBarIcons(window: Window) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.insetsController?.setSystemBarsAppearance(
+                0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = window.decorView.systemUiVisibility and
+                (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
+        }
+    }
 
     fun dp(context: Context, value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
     fun dpf(context: Context, value: Float): Float = value * context.resources.displayMetrics.density

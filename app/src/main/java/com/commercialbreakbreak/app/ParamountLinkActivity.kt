@@ -85,6 +85,7 @@ class ParamountLinkActivity : Activity() {
             addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         })
+        Look.lightBarIcons(window)
         background.execute {
             val code = runCatching { ParamountSession.activationCode(applicationContext) }
             handler.post {
