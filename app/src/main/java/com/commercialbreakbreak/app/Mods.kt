@@ -311,7 +311,7 @@ object Mods {
         Mod(
             id = "youtube.tvChapters", services = setOf("youtube"), phone = false, group = Group.PLAYBACK,
             title = "Chapters in one press",
-            summary = "Hold OK during a video to see its chapters.",
+            summary = "Hold OK (or press Y on a controller) during a video to see its chapters.",
             tvAssets = listOf("youtube-tv-chapters.js"),
         ),
         Mod(

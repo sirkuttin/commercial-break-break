@@ -1,17 +1,11 @@
 package com.commercialbreakbreak.app
 
 import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Outline
-import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.ReplacementSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -24,7 +18,7 @@ import android.widget.TextView
 
 /**
  * The CB² look of the picker and the service choice screens (TV and phone): colours, type and the
- * few shared pieces (buttons, the brand line, the step dots, key chips). Sizes are in dp, laid out
+ * few shared pieces (buttons, the brand line, the step dots; key chips are drawn by ButtonHints.keys). Sizes are in dp, laid out
  * for a 960x540 dp TV screen.
  */
 object Look {
@@ -171,57 +165,5 @@ object Look {
             }
         }
         view.clipToOutline = true
-    }
-
-    /** Text with key names drawn as chips ("[OK] open"): each `[name]` in [template] becomes one. */
-    fun withKeys(context: Context, template: String): CharSequence {
-        val out = SpannableStringBuilder()
-        var rest = template
-        while (true) {
-            val start = rest.indexOf('[')
-            val end = rest.indexOf(']', start + 1)
-            if (start < 0 || end < 0) break
-            out.append(rest, 0, start)
-            val name = rest.substring(start + 1, end)
-            val at = out.length
-            out.append(name)
-            out.setSpan(KeyChip(context), at, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            rest = rest.substring(end + 1)
-        }
-        return out.append(rest)
-    }
-
-    /** A key's name in a dark pill, as in "[OK] open". */
-    private class KeyChip(context: Context) : ReplacementSpan() {
-        private val height = dpf(context, 26f)
-        private val padding = dpf(context, 8f)
-        private val textSize = dpf(context, 14f) * context.resources.configuration.fontScale
-        private val chip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = KEY }
-        private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            typeface = Typeface.DEFAULT_BOLD
-            this.textSize = this@KeyChip.textSize
-        }
-
-        override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
-            fm?.let {
-                val font = paint.fontMetricsInt
-                val extra = ((height - (font.descent - font.ascent)) / 2).toInt().coerceAtLeast(0)
-                it.ascent = font.ascent - extra
-                it.top = it.ascent
-                it.descent = font.descent + extra
-                it.bottom = it.descent
-            }
-            return (maxOf(height, label.measureText(text, start, end) + 2 * padding)).toInt()
-        }
-
-        override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
-            val width = maxOf(height, label.measureText(text, start, end) + 2 * padding)
-            val middle = (top + bottom) / 2f
-            canvas.drawRoundRect(RectF(x, middle - height / 2, x + width, middle + height / 2), height / 2, height / 2, chip)
-            val textWidth = label.measureText(text, start, end)
-            val baseline = middle - (label.descent() + label.ascent()) / 2
-            canvas.drawText(text, start, end, x + (width - textWidth) / 2, baseline, label)
-        }
     }
 }

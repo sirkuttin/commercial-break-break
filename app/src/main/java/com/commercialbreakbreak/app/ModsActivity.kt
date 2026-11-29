@@ -100,6 +100,8 @@ class ModsActivity : Activity() {
     private fun show() {
         service = serviceOf(intent) ?: return finish()
         serviceName = serviceName(service)
+        // A service's Settings: the guide ends with the way to the Controller settings (not on those).
+        hints?.controllerSettings = if (service == ControllerSettings.SCREEN) null else ({ startActivity(ControllerSettings.intent(this)) })
         mods = Mods.of(service, tv)
         page = null
         closeDialog()
@@ -149,6 +151,8 @@ class ModsActivity : Activity() {
      * on a phone where it was scrolled to.
      */
     private fun render(focus: String? = null, keepScroll: Boolean = true) {
+        // The Controller settings: a changed (or reset) Button style redraws every glyph in it.
+        if (service == ControllerSettings.SCREEN) Controllers.restyle(this)
         val scrollY = if (keepScroll) scroll?.scrollY ?: 0 else 0
         pageHolder.removeAllViews()
         rows.clear()
@@ -170,7 +174,7 @@ class ModsActivity : Activity() {
             addView(body)
         }
         this.scroll = scroll
-        val help = current?.choicesHelp?.let { if (tv && !opensPage(current)) "$it OK turns a row on or off." else it }
+        val help = current?.choicesHelp?.let { if (tv && !opensPage(current)) "$it [OK|A] turns a row on or off." else it }
         if (tv) {
             val column = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -180,7 +184,7 @@ class ModsActivity : Activity() {
             }
             column.addView(header(title, badge = current == null, 28f), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)))
             if (help != null) {
-                column.addView(text(help, 16f, DIM), params(top = 6))
+                column.addView(ButtonHints.KeyHint(this, help, 16f, DIM), params(top = 6))
             }
             // The list is 640 dp wide; the scroll runs to the screen's foot, its end kept in the safe area.
             body.setPadding(dp(8), dp(6), dp(8), dp(Look.SAFE_TOP))
@@ -316,6 +320,11 @@ class ModsActivity : Activity() {
             val tag = "${mod.id}.$value"
             val row = pageRow(tag)
             row.addView(text(label, if (tv) 19f else 16f, TEXT, bold = tv), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            // Button style: each style's buttons as it draws them (Automatic: the controller last used).
+            if (mod.id == ControllerSettings.STYLE) {
+                row.addView(ButtonHints.stylePreview(this, ControllerSettings.family(value, Controllers.detected)),
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(16) })
+            }
             row.addView(text(if (value == chosen) "✓" else "", if (tv) 22f else 20f, ON, bold = true).apply { gravity = Gravity.CENTER },
                 LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.WRAP_CONTENT))
             row.setOnClickListener {

@@ -49,7 +49,7 @@ X, Bluesky and the music services have no TV interface, so a TV doesn't offer th
 - A short press of **OK** opens a service. **Each service keeps its own window**, so you can switch from YouTube to Pluto and back without losing your place.
 - Hold **OK** (or **A** on a controller) on a service for a small menu beside it: its **Settings**, **Add tile to home screen** (its own tile), or **Cancel**.
 - **Choose services** changes which services the picker shows; **Check for updates** looks for a new version now (see [Updates](#updates)); **Controller** opens the [controller settings](#controller-settings).
-- The line under the tiles shows what the buttons do: with the remote "**OK** open · Hold **OK** for Settings and home-screen tile", with a controller "**A** Open · Hold **A** More (Settings, add tile) · **Y** Choose services".
+- The line under the tiles shows what the buttons do: with the remote "**OK** open · Hold **OK** for Settings and home-screen tile", with a controller "**A** Open · Hold **A** Settings and home-screen tile · **Y** Choose services", drawn as your controller's buttons. It follows your last input: press a remote key and it shows the remote's again.
 
 ![Holding OK on YouTube opens a menu: Settings, Add tile to home screen, Cancel](screenshots/tv-hold-ok.png)
 
@@ -85,14 +85,14 @@ The services only show the remote's controls, so the app teaches the controller'
 |---|---|
 | ![The controller guide over a paused YouTube video, with Xbox-style X, L1 R1, Y, B, A and R3, ending with the CB² settings and Controller settings buttons](screenshots/tv-guide-xbox.png) | ![The same guide drawn for a PlayStation controller: square, triangle, circle and cross](screenshots/tv-guide-playstation.png) |
 
-**Now and then**, a small prompt in the top-right corner names one or two buttons the remote doesn't teach, never A or B: in a player **X** Pause (or Play) and **L1 R1** Seek, or **Y** Chapters during a YouTube video with chapters; over live TV and while browsing **Y** Menu (YouTube: Search).
+**Now and then**, a small prompt in the top-right corner names one or two buttons the remote doesn't teach, never A or B: in a player **X** Pause (or Play) and **L1 R1** Seek, or **Y** Chapters during a YouTube video with chapters; over live TV and while browsing **Y** Menu (YouTube: Search). In the HD player, a pause shows **X** Play and **L1 R1** Seek. Where a service has its logo in that corner, the prompt moves aside: beside the YouTube logo while browsing YouTube, under the Tubi logo in Tubi.
 
 ![A paused YouTube video with the corner prompt "Y Chapters | L1 R1 Seek" at the top right](screenshots/tv-corner-prompt.png)
 
 The prompt stays out of the way:
 
-- It shows for 3 seconds on entering a service, on a pause, when browsing and a player take turns for over a second, and on the first controller input in a player after 30 seconds without.
-- It never shows in a video's first 6 seconds, at most once a minute per kind of screen, not while the card or the guide is up, and only while a controller was the last input (the remote hides it at once). The app remembers that across restarts while the controller stays connected, so a service opened from the home screen with the controller shows the prompt on entering; if the app couldn't tell yet (the controller was asleep), the prompt shows at your first controller press in the service instead.
+- It shows for 3 seconds on entering a service (also coming back to one still open, from the picker, its home-screen tile or a settings screen), on every pause, when browsing and a player take turns for over a second, and on the first controller input in a player after 30 seconds without. Entering, it waits for the service's screen to be drawn, not its splash or intro.
+- It never shows in a video's first 6 seconds, at most once a minute per kind of screen in each service (a pause always shows it), not while the card or the guide is up, and only while a controller was the last input (the remote hides it at once). The app remembers that across restarts while the controller stays connected, so a service opened from the home screen with the controller shows the prompt on entering; if the app couldn't tell yet (the controller was asleep), the prompt shows at your first controller press in the service instead.
 - It keeps showing under these rules for as long as you use the app. To stop it, turn off **Button hints** in the [controller settings](#controller-settings).
 
 **Drawn as your controller.** Buttons are drawn as on the controller in use, told by its USB/Bluetooth ids (or name):
@@ -103,6 +103,8 @@ The prompt stays out of the way:
 
 If your controller's buttons are drawn wrong (some controllers give no useful ids), choose its style in the [controller settings](#controller-settings).
 
+**Every hint follows your last input.** The app's own lines that name keys show the remote's keys after a remote key and the controller's buttons after a controller press: the picker's line, "Press **OK** (or **A**) to tick or untick" when choosing services, the settings pages' "**OK** turns a row on or off", and the HD player's keys line and its Subtitles & audio panel.
+
 ### Controller settings
 
 ![Controller settings: Button hints (on), Controller card (Show again) and Button style (Automatic)](screenshots/tv-controller-settings.png)
@@ -111,7 +113,7 @@ One screen for the controller guidance in every service, titled "Controller sett
 
 - **Button hints** (on): the small reminder of useful buttons in the top-right corner. Off, the corner prompt never shows, in any service.
 - **Controller card:** **OK** (*Show again*) brings back the one-time card: it shows the next time you use the controller in the picker or while browsing. The row then says so, with a tick.
-- **Button style:** **Automatic** (follows the controller in use), **Xbox / Shield**, **PlayStation** or **Nintendo**, on a page of its own, the chosen one ticked. Pick one if your controller is taken for another kind.
+- **Button style:** **Automatic** (follows the controller in use), **Xbox / Shield**, **PlayStation** or **Nintendo**, on a page of its own, the chosen one ticked. Each choice shows its buttons as it draws them (A B X Y, the shoulders and Start; Automatic as the controller you last used), so you can pick the one that looks like yours if your controller is taken for another kind. The change shows at once, everywhere.
 - The guide (hold **Start** or press **Select**) always works; it isn't a setting.
 - **Use recommended settings** appears once anything differs from the defaults (hints on, Automatic).
 
@@ -156,7 +158,7 @@ Pluto TV's web app only gets 576p, so on a TV box whose copy protection is hardw
 | Back | B | Closes the player, back to Pluto |
 | Home (or a PiP key) | | Picture-in-picture (below) |
 
-The overlay shows the title (for an episode the show, season, episode and name), the quality on screen at the moment (**HD 1080p**, **HD 720p**, or the height, such as **576p**), a progress bar with the time played and left, and the keys. It goes after 4 seconds while playing and stays while paused. With a controller, hold **Start** or press **Select** for the controller guide of the player.
+The overlay shows the title (for an episode the show, season, episode and name), the quality on screen at the moment (**HD 1080p**, **HD 720p**, or the height, such as **576p**), a progress bar with the time played and left, and the keys (the remote's, or with a controller its buttons: **X** Pause, **L1 R1** Back / forward, **Y** Subtitles & audio, **B** Close). It goes after 4 seconds while playing and stays while paused. With a controller, a pause shows the corner prompt (**X** Play, **L1 R1** Seek), and holding **Start** or pressing **Select** opens the controller guide of the player.
 
 **Subtitles & audio:** Pluto's subtitles (most titles have English) and, where a title has more than one, its audio languages. Your choice is kept for the next titles.
 

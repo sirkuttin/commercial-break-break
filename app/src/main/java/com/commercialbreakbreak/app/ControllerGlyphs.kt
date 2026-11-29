@@ -8,11 +8,13 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.text.style.ReplacementSpan
 import android.util.TypedValue
 import android.view.InputDevice
 import android.view.InputEvent
 import android.view.View
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * A controller button as the app knows it: Android's key codes, which name the face buttons by
@@ -108,7 +110,11 @@ enum class PadFamily(val start: String, val select: String, val l1: String, val 
 object Controllers {
     var lastWasController = false
         private set
+    /** The family the buttons are drawn as: [detected], or the Controller settings' "Button style". */
     var family = PadFamily.STANDARD
+        private set
+    /** The family of the controller last used, as told by its ids (the "Automatic" button style). */
+    var detected = PadFamily.STANDARD
         private set
     private val families = mutableMapOf<Int, PadFamily>() // by input device id
     private val listeners = mutableSetOf<() -> Unit>()
@@ -117,17 +123,28 @@ object Controllers {
     fun onInput(context: Context, event: InputEvent): Boolean {
         restore(context)
         val controller = isController(event)
-        val newFamily = if (controller) familyOf(context, event.deviceId) else family
+        if (controller) detected = detectedOf(context, event.deviceId)
+        val newFamily = if (controller) ControllerSettings.family(ControllerSettings.style(context), detected) else family
         if (controller != lastWasController) {
             context.getSharedPreferences(ButtonHints.PREFS, Context.MODE_PRIVATE).edit().putBoolean(LAST_WAS_CONTROLLER, controller).apply()
         }
         if (controller != lastWasController || newFamily != family) {
             lastWasController = controller
             family = newFamily
-            listeners.toList().forEach { it() }
+            changed()
         }
         return controller
     }
+
+    /** The Controller settings' "Button style" changed: everything on screen is drawn again in it. */
+    fun restyle(context: Context) {
+        val newFamily = ControllerSettings.family(ControllerSettings.style(context), detected)
+        if (newFamily == family) return
+        family = newFamily
+        changed()
+    }
+
+    private fun changed() = listeners.toList().forEach { it() }
 
     private var restored = false
 
@@ -144,8 +161,9 @@ object Controllers {
         if (!context.getSharedPreferences(ButtonHints.PREFS, Context.MODE_PRIVATE).getBoolean(LAST_WAS_CONTROLLER, false)) return
         val pad = connectedController() ?: return
         lastWasController = true
-        family = familyOf(context, pad)
-        listeners.toList().forEach { it() }
+        detected = detectedOf(context, pad)
+        family = ControllerSettings.family(ControllerSettings.style(context), detected)
+        changed()
     }
 
     /** A game controller connected now (its input device id), or null. */
@@ -163,31 +181,36 @@ object Controllers {
     fun listen(listener: () -> Unit) = listeners.add(listener)
     fun forget(listener: () -> Unit) = listeners.remove(listener)
 
-    private fun familyOf(context: Context, deviceId: Int): PadFamily {
+    /** The family of the controller [deviceId] by its ids (see [PadFamily.of]). */
+    private fun detectedOf(context: Context, deviceId: Int): PadFamily {
         // Debug builds: "debug_family" in the "controller" preferences (set over run-as) stands in
-        // for a PlayStation or Nintendo pad, which can't be simulated over adb.
+        // for a controller's ids.
         if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             val forced = context.getSharedPreferences(ButtonHints.PREFS, Context.MODE_PRIVATE).getString("debug_family", null)
             PadFamily.entries.firstOrNull { it.name == forced }?.let { return it }
         }
-        val detected = families.getOrPut(deviceId) {
+        return families.getOrPut(deviceId) {
             val device = InputDevice.getDevice(deviceId)
             if (device == null) PadFamily.STANDARD else PadFamily.of(device.vendorId, device.productId, device.name ?: "")
         }
-        // The Controller screen's "Button style", for a controller that is misdetected.
-        return ControllerSettings.family(ControllerSettings.style(context), detected)
     }
 }
 
 /**
- * One controller button, drawn as on the controller in use: Xbox-style letters in their colours,
- * PlayStation shapes, Nintendo letters, shoulder and Start/Select pills, a cross for the D-pad.
- * Simple shapes and text only. [size] is the glyph's height in dp, [textSp] its letter size.
+ * Draws one controller button as on the controller in use: Xbox-style letters in their colours,
+ * PlayStation shapes in theirs, Nintendo letters as printed, shoulder and Start/Select pills, a
+ * cross for the D-pad. Simple shapes and text only, so no font needs the symbols. [size] is the
+ * glyph's height in dp, [textSp] its letter size (the mockup's: 24 dp with 14 sp letters in the
+ * corner prompt, 32 with 18 in the guide). The one drawing of a button in the app: the [Glyph] view
+ * and the [GlyphSpan] in running text both use it.
+ *
+ * Sizes are rounded to whole pixels and the letters' baseline too, so a glyph stays sharp at any
+ * density (2.0 on a 1080p TV, 1.33 on a 720p one).
  */
-class Glyph(context: Context, private val key: PadKey, private val family: PadFamily, size: Int, textSp: Float) : View(context) {
+class GlyphPainter(context: Context, private val key: PadKey, private val family: PadFamily, size: Float, textSp: Float) {
 
-    private val density = resources.displayMetrics.density
-    private val glyphHeight = (size * density).toInt()
+    private val density = context.resources.displayMetrics.density
+    val height = (size * density).roundToInt()
     private val label = family.label(key)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -197,50 +220,54 @@ class Glyph(context: Context, private val key: PadKey, private val family: PadFa
             TypedValue.COMPLEX_UNIT_SP,
             when (key) {
                 PadKey.L1, PadKey.R1, PadKey.L3, PadKey.R3 -> textSp - 2
-                PadKey.START, PadKey.SELECT -> if (family == PadFamily.NINTENDO) textSp else textSp - 3
+                // Nintendo's + and − are single signs: as large as a letter.
+                PadKey.START, PadKey.SELECT -> if (family == PadFamily.NINTENDO) textSp + 2 else textSp - 3
+                PadKey.MOVE -> textSp - 1
                 else -> textSp
             },
-            resources.displayMetrics,
+            context.resources.displayMetrics,
         )
     }
-    private val glyphWidth = when (key) {
-        // Shoulders: pills at least 1.4 times as wide as high (34 x 24 dp at 24 dp).
-        PadKey.L1, PadKey.R1, PadKey.L3, PadKey.R3 -> max((glyphHeight * 1.4f).toInt(), (ink.measureText(label) + 10 * density).toInt())
-        PadKey.START, PadKey.SELECT -> max(glyphHeight, (ink.measureText(label) + 14 * density).toInt())
-        else -> glyphHeight
+    val width = when (key) {
+        // Shoulders: pills at least 1.4 times as wide as high (34 x 24 dp at 24 dp), 5 dp beside the name.
+        PadKey.L1, PadKey.R1, PadKey.L3, PadKey.R3 -> max((height * 1.4f).roundToInt(), (ink.measureText(label) + 10 * density).roundToInt())
+        // Start and Select: 7 dp beside the name, never narrower than high.
+        PadKey.START, PadKey.SELECT -> max(height, (ink.measureText(label) + 14 * density).roundToInt())
+        else -> height
     }
 
-    init {
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(glyphWidth, glyphHeight)
-
-    override fun onDraw(canvas: Canvas) {
-        val w = glyphWidth.toFloat()
-        val h = glyphHeight.toFloat()
+    /** Draws the glyph with its top left at ([left], [top]). */
+    fun draw(canvas: Canvas, left: Float, top: Float) {
+        canvas.save()
+        canvas.translate(left.roundToInt().toFloat(), top.roundToInt().toFloat())
+        val w = width.toFloat()
+        val h = height.toFloat()
         val (fill, text) = colours()
         paint.style = Paint.Style.FILL
         paint.color = fill
         when (key) {
-            PadKey.A, PadKey.B, PadKey.X, PadKey.Y -> canvas.drawCircle(w / 2, h / 2, h / 2, paint)
-            PadKey.MOVE -> canvas.drawRoundRect(RectF(0f, 0f, w, h), h / 4, h / 4, paint)
+            // Half a pixel in, so the anti-aliased edge isn't cut off by the view's bounds.
+            PadKey.A, PadKey.B, PadKey.X, PadKey.Y -> canvas.drawCircle(w / 2, h / 2, h / 2 - 0.5f, paint)
+            // The mockup's corners: 6 dp for the D-pad, 7 for the pills, whatever the size.
+            PadKey.MOVE -> canvas.drawRoundRect(RectF(0f, 0f, w, h), 6 * density, 6 * density, paint)
             else -> canvas.drawRoundRect(RectF(0f, 0f, w, h), 7 * density, 7 * density, paint)
         }
         when {
             key == PadKey.MOVE -> drawCross(canvas, w, h)
-            family.playStation && key in faceKeys -> drawShape(canvas, w, h, text)
+            family.playStation && key in FACE_KEYS -> drawShape(canvas, w, h, text)
             else -> {
                 ink.color = text
-                // Centred on the letters' middle, not their baseline.
-                canvas.drawText(label, w / 2, h / 2 - (ink.descent() + ink.ascent()) / 2, ink)
+                // Centred on the letters' middle, not their baseline, on a whole pixel.
+                val baseline = (h / 2 - (ink.descent() + ink.ascent()) / 2).roundToInt().toFloat()
+                canvas.drawText(label, w / 2, baseline, ink)
             }
         }
+        canvas.restore()
     }
 
     /** Background and ink (letter or shape) colours. */
     private fun colours(): Pair<Int, Int> = when {
-        key !in faceKeys -> SHOULDER to Color.WHITE
+        key !in FACE_KEYS -> SHOULDER to Color.WHITE
         // PlayStation: the shapes in their colours on a dark button.
         family.playStation -> PS_BUTTON to when (key) {
             PadKey.A -> Color.rgb(0x7C, 0xB2, 0xE8) // cross
@@ -249,7 +276,7 @@ class Glyph(context: Context, private val key: PadKey, private val family: PadFa
             else -> Color.rgb(0x45, 0xC8, 0xA8) // triangle
         }
         // Nintendo's face buttons are all one colour, so none of Xbox's colours (they'd mismatch).
-        family == PadFamily.NINTENDO -> Color.rgb(0x4A, 0x4A, 0x55) to Color.WHITE
+        family == PadFamily.NINTENDO -> NINTENDO_BUTTON to Color.WHITE
         else -> when (key) {
             PadKey.A -> Color.rgb(0x3C, 0xA8, 0x45) to Color.WHITE
             PadKey.B -> Color.rgb(0xD8, 0x3A, 0x3A) to Color.WHITE
@@ -261,7 +288,8 @@ class Glyph(context: Context, private val key: PadKey, private val family: PadFa
     /** ✕ ○ □ △ as strokes, so no font has to have them. */
     private fun drawShape(canvas: Canvas, w: Float, h: Float, colour: Int) {
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = h * 0.09f
+        // At least 1.5 px, so a small glyph's shape doesn't thin out on a 720p screen.
+        paint.strokeWidth = max(h * 0.09f, 1.5f)
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeJoin = Paint.Join.ROUND
         paint.color = colour
@@ -284,19 +312,111 @@ class Glyph(context: Context, private val key: PadKey, private val family: PadFa
         }
     }
 
-    /** The D-pad: a plus of two bars. */
+    /** The D-pad: a plus of two bars, on whole pixels. */
     private fun drawCross(canvas: Canvas, w: Float, h: Float) {
         paint.style = Paint.Style.FILL
         paint.color = Color.WHITE
-        val arm = h * 0.32f
-        val bar = h * 0.11f
-        canvas.drawRoundRect(RectF(w / 2 - arm, h / 2 - bar, w / 2 + arm, h / 2 + bar), bar / 2, bar / 2, paint)
-        canvas.drawRoundRect(RectF(w / 2 - bar, h / 2 - arm, w / 2 + bar, h / 2 + arm), bar / 2, bar / 2, paint)
+        val arm = (h * 0.32f).roundToInt().toFloat()
+        val bar = max((h * 0.11f).roundToInt(), 1).toFloat()
+        val cx = (w / 2).roundToInt().toFloat()
+        val cy = (h / 2).roundToInt().toFloat()
+        canvas.drawRoundRect(RectF(cx - arm, cy - bar, cx + arm, cy + bar), bar / 2, bar / 2, paint)
+        canvas.drawRoundRect(RectF(cx - bar, cy - arm, cx + bar, cy + arm), bar / 2, bar / 2, paint)
     }
 
     private companion object {
-        val faceKeys = setOf(PadKey.A, PadKey.B, PadKey.X, PadKey.Y)
+        val FACE_KEYS = setOf(PadKey.A, PadKey.B, PadKey.X, PadKey.Y)
         val SHOULDER = Color.rgb(0x5A, 0x5A, 0x66)
         val PS_BUTTON = Color.rgb(0x33, 0x33, 0x3D)
+        val NINTENDO_BUTTON = Color.rgb(0x4A, 0x4A, 0x55)
     }
+}
+
+/** One controller button as a view (see [GlyphPainter]): [size] dp high, its letter [textSp]. */
+class Glyph(context: Context, key: PadKey, family: PadFamily, size: Int, textSp: Float) : View(context) {
+
+    private val painter = GlyphPainter(context, key, family, size.toFloat(), textSp)
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(painter.width, painter.height)
+
+    override fun onDraw(canvas: Canvas) = painter.draw(canvas, 0f, 0f)
+}
+
+/**
+ * Controller buttons in running text (see [GlyphPainter]): "[L1][R1] Back / forward", the glyphs
+ * [gap] dp apart, centred on the line. The line grows to fit them.
+ */
+class GlyphSpan(context: Context, keys: List<PadKey>, family: PadFamily, size: Float, textSp: Float, gap: Float = 4f) : ReplacementSpan() {
+
+    private val painters = keys.map { GlyphPainter(context, it, family, size, textSp) }
+    private val gapPx = (gap * context.resources.displayMetrics.density).roundToInt()
+    private val height = painters.maxOf { it.height }
+    private val width = painters.sumOf { it.width } + gapPx * (painters.size - 1)
+
+    override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+        fm?.let { growLine(paint, it, height) }
+        return width
+    }
+
+    override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        val middle = middleOfLetters(paint, y)
+        var left = x
+        for (painter in painters) {
+            painter.draw(canvas, left, middle - painter.height / 2f)
+            left += painter.width + gapPx
+        }
+    }
+}
+
+/**
+ * A remote key's name in a dark pill in running text, as in "[OK] open": what the remote's keys
+ * look like wherever a controller's would be glyphs (see [ButtonHints.keys]).
+ */
+class RemoteKeySpan(context: Context) : ReplacementSpan() {
+    private val density = context.resources.displayMetrics.density
+    private val height = (26 * density).roundToInt().toFloat()
+    private val padding = 8 * density
+    private val chip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.KEY }
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        typeface = Typeface.DEFAULT_BOLD
+        textSize = 14 * density * context.resources.configuration.fontScale
+    }
+
+    override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+        fm?.let { growLine(paint, it, height.toInt()) }
+        return width(text, start, end).roundToInt()
+    }
+
+    private fun width(text: CharSequence, start: Int, end: Int) = maxOf(height, label.measureText(text, start, end) + 2 * padding)
+
+    override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        val width = width(text, start, end)
+        val middle = middleOfLetters(paint, y)
+        val chipTop = (middle - height / 2).roundToInt().toFloat()
+        canvas.drawRoundRect(RectF(x, chipTop, x + width, chipTop + height), height / 2, height / 2, chip)
+        val textWidth = label.measureText(text, start, end)
+        val baseline = (chipTop + height / 2 - (label.descent() + label.ascent()) / 2).roundToInt().toFloat()
+        canvas.drawText(text, start, end, x + (width - textWidth) / 2, baseline, label)
+    }
+}
+
+/** Grows a text line's metrics so a key [height] px high fits it, centred on the letters. */
+private fun growLine(paint: Paint, fm: Paint.FontMetricsInt, height: Int) {
+    val font = paint.fontMetricsInt
+    val extra = ((height - (font.descent - font.ascent)) / 2).coerceAtLeast(0)
+    fm.ascent = font.ascent - extra
+    fm.top = fm.ascent
+    fm.descent = font.descent + extra
+    fm.bottom = fm.descent
+}
+
+/** The middle of the text's letters on a line with baseline [y]: where a key sits beside them. */
+private fun middleOfLetters(paint: Paint, y: Int): Float {
+    val font = paint.fontMetrics
+    return y + (font.ascent + font.descent) / 2
 }

@@ -21,6 +21,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -47,6 +48,9 @@ class UpdateActivity : Activity() {
     private lateinit var progress: ProgressBar
     private lateinit var buttons: LinearLayout
     private lateinit var gamepad: Gamepad
+    /** The controller guide (TVs only; see ButtonHints). */
+    private var hints: ButtonHints? = null
+    private var replaying = false // a key made from controller input is being handled (see replay)
     private var tv = true
     private var release: Updates.Release? = null
     /** Waiting for the user to come back from the "install unknown apps" setting. */
@@ -57,7 +61,7 @@ class UpdateActivity : Activity() {
         super.onCreate(savedInstanceState)
         tv = Device.isTv(this)
         // Arrows made from the controller's D-pad or stick move the focus here (see Gamepad.moveFocus).
-        gamepad = Gamepad(null) { if (!dispatchKeyEvent(it)) Gamepad.moveFocus(this, it) }
+        gamepad = Gamepad(null) { replay(it) }
         setFinishOnTouchOutside(false)
         val density = resources.displayMetrics.density
         message = TextView(this).apply {
@@ -72,7 +76,7 @@ class UpdateActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END
         }
-        setContentView(LinearLayout(this).apply {
+        val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val pad = (28 * density).toInt()
             setPadding(pad, pad, pad, pad)
@@ -85,9 +89,25 @@ class UpdateActivity : Activity() {
                 .apply { topMargin = (16 * density).toInt() })
             addView(buttons, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 .apply { topMargin = (24 * density).toInt() })
-        })
-        window.setLayout((minOf(560, (resources.configuration.screenWidthDp * 0.9).toInt()) * density).toInt(),
-            android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        val width = (minOf(560, (resources.configuration.screenWidthDp * 0.9).toInt()) * density).toInt()
+        if (tv) {
+            // A TV: the window fills the screen (still dimming what is behind), the box in its middle,
+            // so the controller guide can show at the side (see ButtonHints).
+            val hints = ButtonHints(this) { dispatchKeyEvent(it) }.apply {
+                controllerSettings = { startActivity(ControllerSettings.intent(this@UpdateActivity)) }
+                setScreen(ButtonHints.updateScreen())
+            }
+            this.hints = hints
+            setContentView(FrameLayout(this).apply {
+                addView(box, FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+                addView(hints, ButtonHints.overlayParams())
+            })
+            window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+        } else {
+            setContentView(box)
+            window.setLayout(width, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
         window.setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
 
         if (intent.action == INSTALLED) return installed(intent)
@@ -330,13 +350,28 @@ class UpdateActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // The system's own key for a D-pad push the hat already made (see Gamepad.duplicate).
-        if (gamepad.duplicate(event)) return true
-        gamepad.translate(event)?.let { return dispatchKeyEvent(it) }
+        if (!replaying && gamepad.duplicate(event)) return true
+        // The controller guide first (a TV); keys made from the controller's are not the remote's.
+        if (!replaying && hints?.onKey(event) == true) return true
+        gamepad.translate(event)?.let { return replay(it) }
         return super.dispatchKeyEvent(event)
     }
 
+    /**
+     * Handles a key made from controller input (a button, or the D-pad or stick, see Gamepad): not
+     * taken for the remote's by the guide; arrows nothing took move the focus.
+     */
+    private fun replay(event: KeyEvent): Boolean {
+        replaying = true
+        try {
+            return dispatchKeyEvent(event) || Gamepad.moveFocus(this, event)
+        } finally {
+            replaying = false
+        }
+    }
+
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
-        gamepad.onMotion(event) || super.dispatchGenericMotionEvent(event)
+        hints?.onMotion(event) == true || gamepad.onMotion(event) || super.dispatchGenericMotionEvent(event)
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

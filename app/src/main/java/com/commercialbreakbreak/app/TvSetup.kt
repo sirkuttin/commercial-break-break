@@ -102,7 +102,7 @@ class TvSetup(
         val top = column()
         if (firstRun) top.addView(Look.steps(activity, 2), wrap(top = 2))
         top.addView(Look.text(activity, "Which services do you use?", 34f, bold = true), wrap(top = if (firstRun) 6 else 2))
-        top.addView(Look.text(activity, "Press OK to tick or untick. The picker will show only these.", 18f, Look.DIM), wrap(top = 4))
+        top.addView(ButtonHints.KeyHint(activity, "Press [OK|A] to tick or untick. The picker will show only these.", 18f, Look.DIM), wrap(top = 4))
 
         val primary = Look.button(activity, "", primary = true) {}.apply { id = View.generateViewId(); minWidth = dp(300) }
         val all = Look.button(activity, "Select all", primary = false) {}.apply { id = View.generateViewId() }
@@ -191,7 +191,7 @@ class TvSetup(
         val chosen = tiles.filter { it.id in picked }
         val n = chosen.size
         val screen = screen()
-        val footer = Look.text(activity, "Change services or add tiles later: Choose services in the picker, or hold OK on a service.", 16f, Look.DIM)
+        val footer = ButtonHints.KeyHint(activity, "Change services or add tiles later: Choose services in the picker, or hold [OK|A] on a service.", 16f, Look.DIM)
         lateinit var add: TextView
         fun finish() {
             ServiceChoice.setTvChosen(activity, picked.toSet())
@@ -201,7 +201,7 @@ class TvSetup(
             if (add.tag == true) return@button finish()
             if (pinTiles(activity, chosen).isNotEmpty()) return@button finish()
             // The launcher took none: say so, and the button just finishes.
-            footer.text = "Your launcher can't add tiles. Hold OK on a service in the picker to try again."
+            footer.template = "Your launcher can't add tiles. Hold [OK|A] on a service in the picker to try again."
             footer.setTextColor(Look.WARN_TEXT)
             add.text = "Finish"
             add.tag = true

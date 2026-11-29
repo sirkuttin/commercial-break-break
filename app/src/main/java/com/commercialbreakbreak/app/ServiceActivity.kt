@@ -463,7 +463,23 @@ abstract class ServiceActivity : Activity() {
         val name = tiles.firstOrNull { it.id == service.id }?.name ?: service.id
         // R3 jumps to a SponsorBlock highlight on YouTube only (youtube.js).
         val r3 = if (service.id == "youtube") highlight else null
-        return ButtonHints.serviceScreen(name, playerState, y, chapterState != NO_CHAPTERS, r3)
+        return ButtonHints.serviceScreen(name, playerState, y, chapterState != NO_CHAPTERS, r3, promptCorner())
+    }
+
+    /**
+     * Where the corner prompt goes, clear of the service's logo (the design's top right, 32 dp down
+     * and 48 dp in, is free in YouTube's player and in Pluto's and Paramount+'s screens). The TV
+     * pages lay out in dp (960 wide at 1080p and 720p alike), so these hold on every TV.
+     */
+    private fun promptCorner() = when {
+        // The YouTube logo sits at the top right while browsing (about 808 to 906 dp across, 40 to 64
+        // down): the prompt goes beside it, on the line of the search bar.
+        service.id == "youtube" && playerState == BROWSE -> ButtonHints.Corner(32, 176)
+        // Tubi's logo (852 to 925 dp, 28 to 51 down) is on its browse screens and over a title's
+        // trailer: the prompt goes under it (on browse screens above the first row's posters, from
+        // 104 dp down).
+        service.id == "tubi" -> ButtonHints.Corner(60, 48)
+        else -> ButtonHints.Corner.DEFAULT
     }
 
     /**
@@ -482,6 +498,8 @@ abstract class ServiceActivity : Activity() {
                     playerState = state
                     hints?.setScreen(controllerScreen())
                 }
+                // What the page's videos were like at a change of state ("log paused; 1 video(s); ...").
+                else -> if (state?.startsWith("log ") == true) Log.i(TAG, "playback ${if (isMainFrame) "" else "(frame) "}${state.removePrefix("log ")}")
             }
         }
     }

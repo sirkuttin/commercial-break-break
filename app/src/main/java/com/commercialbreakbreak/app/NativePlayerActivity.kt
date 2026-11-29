@@ -122,7 +122,7 @@ class NativePlayerActivity : Activity() {
     private lateinit var elapsed: TextView
     private lateinit var remaining: TextView
     private lateinit var bar: SeekBarView
-    private lateinit var keysLine: TextView
+    private lateinit var keysLine: ButtonHints.KeyHint
     private lateinit var pausedBadge: TextView
     private lateinit var status: TextView
     private lateinit var spinner: ProgressBar
@@ -950,7 +950,7 @@ class NativePlayerActivity : Activity() {
         if (audioOptions(p).size <= 1) {
             panel.addView(Look.text(this, "Audio: ${audioOptions(p).firstOrNull()?.label ?: "one track"}", 15f, Look.DIM), margins(top = 12))
         }
-        if (!touch) panel.addView(Look.text(this, Look.withKeys(this, "[OK] choose   [BACK] close"), 15f, Look.DIM), margins(top = 20))
+        if (!touch) panel.addView(ButtonHints.KeyHint(this, "[OK|A] choose   [BACK|B] close", 15f, Look.DIM), margins(top = 20))
         val scroll = android.widget.ScrollView(this).apply {
             isFillViewport = true
             setBackgroundColor(Look.SHEET)
@@ -1040,7 +1040,7 @@ class NativePlayerActivity : Activity() {
         elapsed = Look.text(this, "0:00", 16f)
         remaining = Look.text(this, "", 16f, Look.DIM)
         bar = SeekBarView(this)
-        keysLine = Look.text(this, "", 15f, Look.DIM)
+        keysLine = ButtonHints.KeyHint(this, "", 15f, Look.DIM)
         val side = if (touch) 24 else Look.SAFE_SIDE
         overlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1073,6 +1073,9 @@ class NativePlayerActivity : Activity() {
         hints = ButtonHints(this) { dispatchKeyEvent(it) }.apply {
             mods = { startActivity(ModsActivity.intent(this@NativePlayerActivity, source.service)) }
             controllerSettings = { startActivity(ControllerSettings.intent(this@NativePlayerActivity)) }
+            // The title is still loading: no prompt over the spinner; the first frame starts the
+            // playback quiet again (see ButtonHints.playbackStarted).
+            playbackStarted()
             setScreen(controllerScreen())
         }
         root.addView(hints, ButtonHints.overlayParams())
@@ -1207,9 +1210,16 @@ class NativePlayerActivity : Activity() {
         elapsed.setTextColor(if (target != null) Look.PRIMARY_LIGHT else Look.TEXT)
         remaining.text = if (duration > 0) "-" + time(duration - position) else ""
         bar.set(position, p.bufferedPosition, duration, target != null)
-        if (!touch) keysLine.text = Look.withKeys(this, "[OK] ${if (playing) "Pause" else "Play"}     [◀ ▶] Back / forward (hold to scan)     [▼] Subtitles & audio     [BACK] Close")
+        if (!touch) keysLine.template = keysTemplate(playing)
         if (quality.text.isNotEmpty()) quality.visibility = View.VISIBLE
     }
+
+    /**
+     * The overlay's keys line: the remote's keys, or the controller's buttons while a controller was
+     * the last input (see ButtonHints.keys). Start's tap and A also play and pause, the D-pad also winds.
+     */
+    private fun keysTemplate(playing: Boolean) =
+        "[OK|X] ${if (playing) "Pause" else "Play"}     [◀ ▶|L1 R1] Back / forward (hold to scan)     [▼|Y] Subtitles & audio     [BACK|B] Close"
 
     /** Once a second: the overlay's times, saving the place now and then, and the next episode near the end. */
     private val tick = object : Runnable {
