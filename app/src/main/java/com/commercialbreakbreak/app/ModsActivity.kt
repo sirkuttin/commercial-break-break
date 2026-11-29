@@ -192,6 +192,8 @@ class ModsActivity : Activity() {
 
     /** The main list: each mod, its options under it while it is on, the reset and the credits. */
     private fun fillList(body: LinearLayout) {
+        // Why a phone list lacks the switches people expect from the TV (e.g. Paramount+'s ads).
+        if (!tv) PHONE_NOTES[service]?.let { note -> body.addView(text(note, 14f, DIM).apply { setPadding(dp(16), dp(12), dp(16), dp(12)) }) }
         if (mods.isEmpty()) body.addView(text("$serviceName has no settings yet.", if (tv) 18f else 16f, DIM).apply { if (!tv) setPadding(dp(16), dp(16), dp(16), 0) })
         for (mod in mods) {
             val on = isOn(mod)
@@ -687,6 +689,12 @@ class ModsActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
+        /** A line at the top of a service's phone list, where the TV's switches don't apply. */
+        private val PHONE_NOTES = mapOf(
+            "paramount" to "No ad setting on phones: Paramount+ only plays live channels here, and their ads are " +
+                "part of the broadcast. On a TV, movies and episodes play without ad breaks.",
+        )
+
         /** The service whose settings to show (an id, see [Service]); also in the intent's data, see [intent]. */
         const val SERVICE = "service"
 
