@@ -111,7 +111,8 @@ object ServiceChoice {
         phonePrefs(context).edit().putBoolean(PHONE_ASKED, true).apply()
     }
 
-    private fun alias(context: Context, service: PhoneService) = ComponentName(context, "${context.packageName}.${service.alias}")
+    /** The launcher icon (activity alias) of [service]. */
+    fun alias(context: Context, service: PhoneService) = ComponentName(context, "${context.packageName}.${service.alias}")
 
     /** The services whose launcher icons are shown. */
     fun phoneShown(context: Context): Set<String> = phone.filter {
@@ -140,8 +141,10 @@ object ServiceChoice {
      * Asks the launcher for a home-screen shortcut straight to a service ([activity]). Projectivy adds
      * it to its "Shortcuts" row without asking; phone launchers ask first; some ignore the request.
      * [done] is told when the launcher has added it. False if the launcher doesn't take shortcuts.
+     * [owner] is the launcher icon the shortcut belongs to: launchers badge a shortcut with its owner's
+     * icon, which is otherwise the app's first launcher icon (Tubi CB² on phones).
      */
-    fun pin(context: Context, id: String, label: CharSequence, icon: Icon, activity: Class<out Activity>, done: IntentSender? = null): Boolean {
+    fun pin(context: Context, id: String, label: CharSequence, icon: Icon, activity: Class<out Activity>, done: IntentSender? = null, owner: ComponentName? = null): Boolean {
         val shortcuts = context.getSystemService(ShortcutManager::class.java)
         if (!shortcuts.isRequestPinShortcutSupported) return false
         // A shortcut the app disabled can't be pinned again until it is re-enabled.
@@ -152,6 +155,7 @@ object ServiceChoice {
                     .setShortLabel(label)
                     .setIcon(icon)
                     .setIntent(Intent(Intent.ACTION_MAIN).setClass(context, activity))
+                    .apply { owner?.let { setActivity(it) } }
                     .build(),
                 done,
             )

@@ -212,7 +212,7 @@ class PhoneSetupActivity : Activity() {
         val s = queue.removeFirstOrNull() ?: return done()
         val callback = PendingIntent.getBroadcast(this, s.id.hashCode(), Intent(PINNED).setPackage(packageName),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT).intentSender
-        if (!ServiceChoice.pin(this, s.id, s.label, Icon.createWithResource(this, s.icon), s.activity, callback)) return next()
+        if (!ServiceChoice.pin(this, s.id, s.label, Icon.createWithResource(this, s.icon), s.activity, callback, ServiceChoice.alias(this, s))) return next()
         waiting = true
         handler.postDelayed(silent, SILENT_MS)
     }
