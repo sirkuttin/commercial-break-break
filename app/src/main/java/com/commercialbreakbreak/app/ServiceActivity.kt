@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Message
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -136,7 +137,11 @@ abstract class ServiceActivity : Activity() {
         }
         // Sign-ins can go through the service's other domains.
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
-        if (!tv) phone = PhoneScreen(this, view, service.phone?.desktopSite == true)
+        if (!tv) {
+            val ownHosts = listOf(service.origin.substringAfter("://")) + service.phone?.domains.orEmpty()
+            val name = info?.loadLabel(packageManager)?.toString()?.removeSuffix(" CB²") ?: service.id
+            phone = PhoneScreen(this, view, service.phone?.desktopSite == true, ownHosts, name)
+        }
 
         val appContext = applicationContext
         val serviceId = service.id
@@ -155,6 +160,11 @@ abstract class ServiceActivity : Activity() {
             // turns into a blank page: return to the picker instead.
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 if (url == "about:blank" && !isFinishing) leave()
+            }
+
+            // Phones: Google refusing to sign in here gets a message rather than its error page.
+            override fun onPageFinished(view: WebView, url: String) {
+                if (!tv) phone.pageFinished(url)
             }
 
             // WebView hands keys the page ignored back to Android, which turns an unused Escape into
@@ -188,6 +198,11 @@ abstract class ServiceActivity : Activity() {
             override fun onHideCustomView() {
                 if (tv) super.onHideCustomView() else phone.hideVideo()
             }
+
+            // Phones: "Continue with Google" and other sign-ins' popups (see SignInPopup). TVs keep
+            // WebView's single window (multiple windows are only turned on for phones).
+            override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean =
+                !tv && phone.openWindow(isUserGesture, resultMsg)
 
             // Page console messages go to logcat for diagnosis.
             override fun onConsoleMessage(message: ConsoleMessage): Boolean {
@@ -615,6 +630,7 @@ abstract class ServiceActivity : Activity() {
         if (::view.isInitialized) SleepTimer.prefs(this).unregisterOnSharedPreferenceChangeListener(sleepTimerChanged)
         backgroundPlay?.close()
         phoneRequests?.let { Requests.forget(it) }
+        if (!tv && ::phone.isInitialized) phone.closeWindow()
         if (::view.isInitialized) view.destroy() // not when onCreate found no service
         super.onDestroy()
     }

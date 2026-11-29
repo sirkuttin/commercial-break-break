@@ -142,7 +142,7 @@ Long-press any service's icon for its menu: **Settings**, **Choose services** (t
 
 ### Using a service
 
-- Full-screen, with no browser bars. The Back gesture goes back through the site, then closes the service. A video's full-screen button fills the screen in landscape.
+- Full-screen, with no browser bars. The Back gesture goes back through the site, then closes the service. Sign-in windows ("Continue with Google", Apple, Facebook) open over the site; other popups (ads) are not shown. A video's full-screen button fills the screen in landscape.
 - Sign-ins are kept per service.
 - Links to app stores and to other apps are ignored, so a service never hands you over to its official app or to Google Play.
 - On YouTube and YouTube Music, the "Open App" buttons (a signed-out watch page shows **Sign in** there again) and the Premium trial offers that slide up from the bottom are hidden.
@@ -187,7 +187,7 @@ These are phone-only (they have no TV interface).
 - **X CB²** (x.com): promoted posts, promoted accounts in "Who to follow" and promoted trends are removed.
 - **Bluesky CB²** (bsky.app): Bluesky has no ads, so it is shown as it is, full screen with its own icon.
 
-Sign in with a username or email and password: "Sign in with Google" doesn't work inside the app, and the sites can't send push notifications (see the README's Limitations).
+"Continue with Google" (and with Apple or Facebook) opens Google's sign-in page full screen over the service; when you have signed in, it closes and you're back on the service, signed in. Back closes it without signing in. Should Google ever refuse to sign in inside the app ("This browser or app may not be secure"), the app says so: sign in with your email and password instead. The sites can't send push notifications (see the README's Limitations).
 
 ## Settings
 

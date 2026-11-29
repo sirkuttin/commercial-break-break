@@ -63,7 +63,7 @@ Tested on an NVIDIA Shield TV (2017, Android 11), an onn 4K Pro (Google TV, Andr
 - **Paramount+ on phones** plays live channels only; its website's movies and episodes are refused to Android's web view.
 - **Live TV ads stay** on Pluto TV and Paramount+: they're part of the broadcast.
 - **HDR is untested** (no HDR TV on the test boxes).
-- **Phones get no push notifications** from these sites, and **"Sign in with Google"** doesn't work inside the app: sign in with your username or email and password.
+- **Phones get no push notifications** from these sites. **"Sign in with Google"** works, but Google may refuse some sign-ins inside apps; the app then says so, and email and password always work.
 - Some launchers (e.g. Projectivy) keep showing an old tile picture after an update.
 - Blocking ads may be against these services' terms of use. Personal use, at your own risk.
 
