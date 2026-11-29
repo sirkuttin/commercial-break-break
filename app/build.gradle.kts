@@ -51,7 +51,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 shrinks the release build (Media3 alone is about 3 MB unshrunk). The app uses no
+            // reflection; Media3 and AndroidX bring their own keep rules; proguard-rules.pro has the
+            // app's few (see there). Debug builds aren't shrunk.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("release")
         }
     }
@@ -65,11 +70,12 @@ android {
 dependencies {
     // Document-start page scripts (WebViewCompat.addDocumentStartJavaScript).
     implementation("androidx.webkit:webkit:1.18.0")
-    // Debug builds only: the native-player feasibility test (src/debug, NativePlayerSpike.kt).
-    // Release builds don't include Media3.
-    debugImplementation("androidx.media3:media3-exoplayer:1.11.1")
-    debugImplementation("androidx.media3:media3-exoplayer-dash:1.11.1")
-    debugImplementation("androidx.media3:media3-exoplayer-hls:1.11.1")
-    debugImplementation("androidx.media3:media3-ui:1.11.1")
+    // Pluto TV's native HD player (PlutoPlayerActivity): Media3's player, DASH and Widevine, and its
+    // video surface and subtitle view (the controls are the app's own).
+    implementation("androidx.media3:media3-exoplayer:1.11.1")
+    implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
+    implementation("androidx.media3:media3-ui:1.11.1")
     testImplementation("junit:junit:4.13.2")
+    // The real org.json for unit tests (Android's is a stub off a device).
+    testImplementation("org.json:json:20250517")
 }

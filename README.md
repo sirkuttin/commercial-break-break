@@ -29,7 +29,7 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 |---|:---:|:---:|---|
 | **YouTube** | ✓ | ✓ | No video ads or "Sponsored" items, SponsorBlock, chapters in one press, background play on phones |
 | **Tubi** | ✓ | ✓ | No ad breaks; starts as a guest on TV; intros and recaps skipped |
-| **Pluto TV** | ✓ | ✓ | No ad breaks in movies and episodes (live channels keep theirs) |
+| **Pluto TV** | ✓ | ✓ | No ad breaks in movies and episodes (live channels keep theirs); on TVs with hardware copy protection, movies and episodes in up to 1080p in the app's own player, with picture-in-picture |
 | **Paramount+** | ✓ | live TV only | No ad breaks in movies and episodes on ad-supported plans; intros and recaps skipped |
 | **SoundCloud** | | ✓ | No audio ads, background play |
 | **Spotify** | | ✓ | Background play; ad blocking is an opt-in mod (Spotify may close accounts that block ads) |
@@ -59,7 +59,7 @@ Tested on an NVIDIA Shield TV (2017, Android 11), an onn 4K Pro (Google TV, Andr
 
 ## Limitations
 
-- **Pluto TV** plays at up to 576p, and **Paramount+** at up to 1080p with no 4K or HDR: an app's web view only gets the software level of their copy protection.
+- **Pluto TV** plays at up to 576p in its own player, and **Paramount+** at up to 1080p with no 4K or HDR: an app's web view only gets the software level of their copy protection. Pluto's movies and episodes get up to 1080p in the app's own player on TV boxes with hardware copy protection (Widevine L1, e.g. the Shield); it doesn't send your watch progress to Pluto, and Pluto could stop it working at any time.
 - **Paramount+ on phones** plays live channels only; its website's movies and episodes are refused to Android's web view.
 - **Live TV ads stay** on Pluto TV and Paramount+: they're part of the broadcast.
 - **HDR is untested** (no HDR TV on the test boxes).

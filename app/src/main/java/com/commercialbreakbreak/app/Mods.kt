@@ -279,6 +279,14 @@ object Mods {
             summary = STILL_WATCHING,
             tvAssets = listOf("still-watching.js"),
         ),
+        // Read by the app (ServiceActivity, PlutoNative): pluto-native.js is added to Pluto's pages
+        // only while it is on and the device has hardware Widevine (L1); elsewhere it does nothing.
+        Mod(
+            id = PlutoNative.MOD, services = setOf("pluto"), phone = false, group = Group.PLAYBACK,
+            title = "Play in HD (our own player)",
+            summary = "Movies and shows in up to 1080p, with picture-in-picture. Live channels stay in Pluto's player.",
+            riskLine = "Pluto could stop it working at any time.",
+        ),
         Mod(
             id = "youtube.tvChapters", services = setOf("youtube"), phone = false, group = Group.PLAYBACK,
             title = "Chapters in one press",

@@ -1,0 +1,1043 @@
+package com.commercialbreakbreak.app
+
+import android.app.Activity
+import android.app.PendingIntent
+import android.app.PictureInPictureParams
+import android.app.RemoteAction
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Icon
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.util.Rational
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.ByteArrayDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.TransferListener
+import androidx.media3.exoplayer.DecoderReuseEvaluation
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
+import androidx.media3.exoplayer.drm.FrameworkMediaDrm
+import androidx.media3.exoplayer.drm.HttpMediaDrmCallback
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import java.util.Locale
+import java.util.concurrent.Executors
+
+/**
+ * The native HD player for Pluto TV's movies and episodes on TVs (the pluto.nativePlayer mod).
+ *
+ * The page hands over a title (see [PlutoNative], pluto-native.js); this starts an HD session of its
+ * own (see [PlutoSession]), asks for the title's stream, removes the ad breaks from its manifest
+ * ([PlutoAds], while pluto.ads is on) and plays it with Media3 and the device's hardware Widevine.
+ * If that fails before the first picture (the session, the license or the stream), the next way is
+ * tried (1080p, then 720p), then the page plays the title itself as before; a failure later hands
+ * the page the position.
+ *
+ * Built for a remote and a controller: OK, Play/Pause, X and Start play and pause; left and right
+ * (L1, R1, the media keys) wind back and forward, held to scan; down, Menu or Y open subtitles and
+ * audio; Back closes it and returns to the page. Home (or a PiP key) shrinks it into a corner.
+ */
+@OptIn(UnstableApi::class)
+class PlutoPlayerActivity : Activity() {
+
+    private var handover: PlutoNative.Handover? = null
+    private lateinit var title: PlutoTitle
+    /** The page's start position (s) for the title it handed over; none for later episodes. */
+    private var pageStart: Long? = null
+    private var identities: List<PlutoSession.Identity> = emptyList()
+    private var attempt = 0
+    private var session: PlutoSession.Session? = null
+    private var player: ExoPlayer? = null
+    /** Where the current title started (ms), for a fallback to the page before it played. */
+    private var startPosition = 0L
+    /** The first picture of the current title is on screen. */
+    private var started = false
+    private var closing = false
+    private var inPip = false
+    private var wasInPip = false
+    /** The next episode, once looked up (see [lookUpNext]). */
+    private var next: PlutoTitle? = null
+    private var nextLookedUp = false
+    private var videoLine = ""
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val background = Executors.newSingleThreadExecutor()
+    private val userAgent get() = handover?.userAgent.orEmpty()
+
+    private lateinit var playerView: PlayerView
+    private lateinit var overlay: LinearLayout
+    private lateinit var heading: TextView
+    private lateinit var detail: TextView
+    private lateinit var quality: TextView
+    private lateinit var elapsed: TextView
+    private lateinit var remaining: TextView
+    private lateinit var bar: SeekBarView
+    private lateinit var keysLine: TextView
+    private lateinit var pausedBadge: TextView
+    private lateinit var status: TextView
+    private lateinit var spinner: ProgressBar
+    private var sheet: View? = null
+    private var nextCard: View? = null
+    private lateinit var hints: ButtonHints
+    private lateinit var gamepad: Gamepad
+    private var replaying = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val handover = PlutoNative.current
+        if (handover == null || !handover.open || savedInstanceState != null) {
+            // Nothing to play (an old instance brought back after the app was stopped): back to the page.
+            finish()
+            return
+        }
+        this.handover = handover
+        PlutoNative.closeOpen = { close(PlutoNative.Ending.Done, showPage = false) }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        buildViews()
+        gamepad = Gamepad(KeyEvent.KEYCODE_MENU) { replay(it) }
+        title = handover.request.title
+        pageStart = handover.request.pageStart
+        identities = PlutoSession.identities(handover.request.page)
+        val saved = PlutoResume.saved(this, title.id)
+        load(if (handover.request.restart) 0 else PlutoResume.startPosition(pageStart, saved))
+        handler.post(tick)
+    }
+
+    // ---- Starting a title ----
+
+    /** Starts the current [title] at [position] (ms), from the first way of asking for it. */
+    private fun load(position: Long) {
+        startPosition = position
+        attempt = 0
+        started = false
+        next = null
+        nextLookedUp = false
+        showTitle()
+        tryNext()
+    }
+
+    /** Tries the next way of starting the title ([identities]); when none is left, the page plays it. */
+    private fun tryNext() {
+        val handover = handover ?: return
+        val identity = identities.getOrNull(attempt++)
+        if (identity == null) {
+            Log.w(TAG, "no HD stream for ${title.id}; the page plays it")
+            if (title.id == handover.request.title.id) {
+                Toast.makeText(this, "HD didn't start. Playing in Pluto's own player.", Toast.LENGTH_LONG).show()
+                close(PlutoNative.Ending.Page(startPosition))
+            } else {
+                Toast.makeText(this, "The next episode didn't start", Toast.LENGTH_LONG).show()
+                close(PlutoNative.Ending.Done)
+            }
+            return
+        }
+        val name = title.detail ?: title.heading
+        showStatus((if (attempt == 1) "Starting in HD…" else "Trying again…") + "\n" + name)
+        val page = handover.request.page
+        val id = title.id
+        background.execute {
+            try {
+                val session = PlutoSession.session(page, identity, userAgent)
+                val at = page.appToken ?: throw java.io.IOException("no app token")
+                val answer = PlutoSession.request(PlutoSession.streamingUrl(id, identity.level, at), userAgent, session.jwt)
+                val manifest = PlutoSession.manifestUrl(answer) ?: throw java.io.IOException("no DASH stream")
+                handler.post { if (!closing && id == title.id) play(manifest, session) }
+            } catch (e: Exception) {
+                Log.w(TAG, "couldn't start ${identity.appName ?: "page app"} ${identity.level}: $e")
+                PlutoSession.forget(identity)
+                handler.post { if (!closing && id == title.id) tryNext() }
+            }
+        }
+    }
+
+    private fun play(manifest: String, session: PlutoSession.Session) {
+        this.session = session
+        player?.release()
+        val at = handover?.request?.page?.appToken.orEmpty()
+        val headers = mapOf("Authorization" to "Bearer ${session.jwt}", "Origin" to PlutoSession.ORIGIN)
+        val http = DefaultHttpDataSource.Factory().setUserAgent(userAgent).setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(headers + ("x-api-access-token" to at))
+        val license = HttpMediaDrmCallback(PlutoSession.LICENSE, true,
+            DefaultHttpDataSource.Factory().setUserAgent(userAgent).setDefaultRequestProperties(headers))
+        val drm = DefaultDrmSessionManager.Builder()
+            .setUuidAndExoMediaDrmProvider(C.WIDEVINE_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
+            // Pluto's stitched manifests can mix clear clips with encrypted parts of the title.
+            .setMultiSession(true)
+            .setPlayClearSamplesWithoutKeys(true)
+            .setUseDrmSessionsForClearContent(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)
+            .build(license)
+        val strip = Mods.state(this, "pluto", true).on(ADS)
+        val sources = DefaultMediaSourceFactory(DataSource.Factory { ManifestStripping(http.createDataSource(), manifest, strip) { acted() } })
+            .setDrmSessionManagerProvider { drm }
+        val p = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(sources)
+            // Starts near the top rather than climbing from the lowest quality.
+            .setBandwidthMeter(DefaultBandwidthMeter.Builder(this).setInitialBitrateEstimate(INITIAL_BITRATE).build())
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            .build()
+        player = p
+        applyTrackChoices(p)
+        playerView.player = p
+        p.addListener(PlayerEvents())
+        p.addAnalyticsListener(Analytics())
+        p.setMediaItem(MediaItem.Builder().setUri(manifest).setMimeType(MimeTypes.APPLICATION_MPD)
+            .setDrmConfiguration(MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID).setLicenseUri(PlutoSession.LICENSE).build())
+            .build())
+        if (startPosition > 0) p.seekTo(startPosition)
+        p.prepare()
+        p.playWhenReady = true
+        Log.i(TAG, "playing ${title.id} as ${PlutoSession.describe(session.jwt)} from ${startPosition / 1000} s")
+    }
+
+    private fun acted() = Mods.acted(applicationContext, "pluto", ADS)
+
+    private inner class PlayerEvents : Player.Listener {
+        override fun onRenderedFirstFrame() {
+            if (started) return
+            started = true
+            hideStatus()
+            showOverlay()
+            hints.playbackStarted()
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            Log.w(TAG, "player error ${error.errorCodeName}: ${error.cause}")
+            val p = player ?: return
+            if (!started) {
+                // The license or the stream didn't work this way: the next one.
+                p.release()
+                player = null
+                session?.let { PlutoSession.forget(it.identity) }
+                tryNext()
+            } else {
+                Toast.makeText(this@PlutoPlayerActivity, "HD playback stopped. Continuing in Pluto's own player.", Toast.LENGTH_LONG).show()
+                savePosition()
+                close(if (title.id == handover?.request?.title?.id) PlutoNative.Ending.Page(p.currentPosition) else PlutoNative.Ending.Done)
+            }
+        }
+
+        override fun onPlaybackStateChanged(state: Int) {
+            spinner.visibility = if ((state == Player.STATE_BUFFERING && started) || status.visibility == View.VISIBLE) View.VISIBLE else View.GONE
+            if (state == Player.STATE_ENDED) ended()
+            updateOverlay()
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (!isPlaying) savePosition()
+            updateOverlay()
+            if (isPlaying) scheduleHide() else showOverlay()
+            hints.setScreen(controllerScreen())
+            updatePip()
+        }
+
+        override fun onVideoSizeChanged(videoSize: VideoSize) = updatePip()
+    }
+
+    private inner class Analytics : AnalyticsListener {
+        override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
+            videoLine = "${format.width}x${format.height} ${format.bitrate / 1000} kbps ${format.codecs}"
+            Log.i(TAG, "video $videoLine")
+            quality.text = if (format.height >= 1000) "HD 1080p" else if (format.height >= 700) "HD 720p" else "${format.height}p"
+        }
+
+        override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+            Log.i(TAG, "video decoder $decoderName")
+        }
+
+        override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+            Log.i(TAG, "dropped $droppedFrames frames in $elapsedMs ms")
+        }
+    }
+
+    // ---- The end of a title, and the next episode ----
+
+    /** Looks up the episode after this one (once, near the end), with Pluto's own "up next". */
+    private fun lookUpNext() {
+        if (nextLookedUp) return
+        nextLookedUp = true
+        val showId = title.showId ?: return
+        val session = session ?: return
+        val at = handover?.request?.page?.appToken ?: return
+        val id = title.id
+        background.execute {
+            val found = runCatching {
+                PlutoSession.parseNext(PlutoSession.request(PlutoSession.nextItemUrl(id, showId, at), userAgent, session.jwt), showId)
+            }.onFailure { Log.w(TAG, "next episode lookup failed: $it") }.getOrNull()
+            handler.post { if (id == title.id) next = found?.let { if (it.series == null) it.copy(series = title.series) else it } }
+        }
+    }
+
+    private fun ended() {
+        PlutoResume.save(this, title.id, Long.MAX_VALUE, Long.MAX_VALUE, null)
+        if (inPip) return close(PlutoNative.Ending.Done)
+        val upNext = next
+        if (upNext == null) {
+            if (title.showId != null && !nextLookedUp) {
+                // Looked up now (it usually is already), then decided again.
+                lookUpNext()
+                handler.postDelayed({ if (next != null) ended() else close(PlutoNative.Ending.Done) }, 2500)
+                return
+            }
+            return close(PlutoNative.Ending.Done)
+        }
+        showNextCard(upNext)
+    }
+
+    private var countdown = 0
+    private val countdownTick = object : Runnable {
+        override fun run() {
+            val card = nextCard ?: return
+            countdown--
+            if (countdown <= 0) return playNext()
+            card.findViewWithTag<TextView>(COUNTDOWN)?.text = "Starts in $countdown"
+            handler.postDelayed(this, 1000)
+        }
+    }
+
+    private fun showNextCard(upNext: PlutoTitle) {
+        hideOverlay()
+        countdown = NEXT_SECONDS
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = Look.rounded(Look.CARD, Look.dpf(context, 16f))
+            setPadding(dp(24), dp(20), dp(24), dp(20))
+            addView(Look.text(context, "Up next", 15f, Look.DIM))
+            addView(Look.text(context, upNext.detail ?: upNext.heading, 22f, bold = true).apply { maxLines = 2 })
+            addView(Look.text(context, "Starts in $countdown", 16f, Look.DIM).apply { tag = COUNTDOWN }, margins(top = 4))
+            // Room for the focused button to grow (Look.button scales it up 4 %).
+            clipChildren = false
+            clipToPadding = false
+            val buttons = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                clipChildren = false
+                clipToPadding = false
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+            }
+            val play = Look.button(context, "Play now", true) { playNext() }
+            buttons.addView(play)
+            buttons.addView(Look.button(context, "Back to Pluto", false) { close(PlutoNative.Ending.Done) }, margins(start = 16))
+            addView(buttons, margins(top = 16))
+            play.post { play.requestFocus() }
+        }
+        nextCard = card
+        root.addView(card, root.childCount - 1, FrameLayout.LayoutParams(dp(460), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
+            .apply { marginEnd = dp(Look.SAFE_SIDE); bottomMargin = dp(40) })
+        handler.postDelayed(countdownTick, 1000)
+    }
+
+    private fun closeNextCard() {
+        handler.removeCallbacks(countdownTick)
+        nextCard?.let { root.removeView(it) }
+        nextCard = null
+    }
+
+    private fun playNext() {
+        val upNext = next ?: return
+        closeNextCard()
+        Log.i(TAG, "next episode ${upNext.id}")
+        player?.release()
+        player = null
+        title = upNext
+        pageStart = null
+        load(PlutoResume.startPosition(null, PlutoResume.saved(this, upNext.id)))
+    }
+
+    // ---- Closing ----
+
+    /** Closes the player; the page hears how it ended as it shows again (see [PlutoNative]). */
+    private fun close(ending: PlutoNative.Ending, showPage: Boolean = true) {
+        if (closing) return
+        closing = true
+        logFrames()
+        savePosition()
+        handover?.let { PlutoNative.end(it, ending) }
+        player?.release()
+        player = null
+        // The player is a task of its own (see PlutoNative.begin): back to Pluto's page explicitly,
+        // rather than whatever was behind it (after picture-in-picture, the home screen).
+        if (showPage) startActivity(Intent(this, PlutoCB2::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
+    }
+
+    /** The video decoder's counts so far (the evidence of smooth playback in the logs). */
+    private fun logFrames() {
+        val counters = player?.videoDecoderCounters ?: return
+        counters.ensureUpdated()
+        Log.i(TAG, "frames: ${counters.renderedOutputBufferCount} shown, ${counters.droppedBufferCount} dropped, $videoLine")
+    }
+
+    private fun savePosition() {
+        val p = player ?: return
+        if (!started || p.playbackState == Player.STATE_ENDED) return
+        val duration = p.duration.takeIf { it != C.TIME_UNSET } ?: 0
+        PlutoResume.save(this, title.id, p.currentPosition, duration, pageStart)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!inPip) PlutoNative.bringBack = null
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (closing) return
+        if (inPip) {
+            // The small window was closed (the user is elsewhere: Pluto stays where it is).
+            close(PlutoNative.Ending.Done, showPage = false)
+        } else {
+            // Left without picture-in-picture: paused, to go on from here on return (opening Pluto
+            // again brings it back too).
+            PlutoNative.bringBack = { bringBack() }
+            player?.pause()
+            savePosition()
+        }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        background.shutdownNow()
+        runCatching { unregisterReceiver(pipActions) }
+        handover?.let { if (!closing) PlutoNative.end(it, PlutoNative.Ending.Done) }
+        if (PlutoNative.closeOpen != null && handover != null) PlutoNative.closeOpen = null
+        if (inPip) PlutoNative.bringBack = null
+        player?.release()
+        player = null
+        super.onDestroy()
+    }
+
+    // ---- Picture-in-picture ----
+
+    private val pipSupported by lazy {
+        Build.VERSION.SDK_INT >= 26 && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    }
+
+    private val pipActions = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val p = player ?: return
+            if (p.isPlaying) p.pause() else p.play()
+        }
+    }
+
+    /** Home (or a PiP key) while a title plays: on into a small window in the corner, where supported. */
+    private fun enterPip(): Boolean {
+        if (!pipSupported || !started || closing) return false
+        closeSheet()
+        return runCatching { enterPictureInPictureMode(pipParams()) }
+            .onFailure { Log.w(TAG, "picture-in-picture refused: $it") }.getOrDefault(false)
+    }
+
+    private fun pipParams(): PictureInPictureParams {
+        val size = player?.videoSize
+        val ratio = if (size != null && size.width > 0 && size.height > 0) {
+            Rational(size.width, size.height).let { r ->
+                // Android refuses ratios outside 1:2.39 to 2.39:1.
+                if (r.toFloat() > 2.39f) Rational(239, 100) else if (r.toFloat() < 1 / 2.39f) Rational(100, 239) else r
+            }
+        } else {
+            Rational(16, 9)
+        }
+        val playing = player?.isPlaying == true
+        val action = RemoteAction(
+            Icon.createWithResource(this, if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play),
+            if (playing) "Pause" else "Play", if (playing) "Pause" else "Play",
+            PendingIntent.getBroadcast(this, 0, Intent(PIP_ACTION).setPackage(packageName), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+        )
+        return PictureInPictureParams.Builder().setAspectRatio(ratio).setActions(listOf(action)).build()
+    }
+
+    private fun updatePip() {
+        if (inPip && pipSupported) runCatching { setPictureInPictureParams(pipParams()) }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (player?.isPlaying == true) enterPip()
+    }
+
+    /**
+     * Back to full screen from picture-in-picture (Pluto was opened again): the small window's
+     * task is brought to the front, which ends picture-in-picture. True if it could be.
+     */
+    private fun bringBack(): Boolean = runCatching {
+        val tasks = getSystemService(android.app.ActivityManager::class.java).appTasks
+        @Suppress("DEPRECATION") // RecentTaskInfo.id: taskId is API 29
+        val task = tasks.firstOrNull { val info = it.taskInfo ?: return@firstOrNull false; (if (Build.VERSION.SDK_INT >= 29) info.taskId else info.id) == taskId }
+            ?: return@runCatching false
+        Log.i(TAG, "back to full screen")
+        task.moveToFront()
+        true
+    }.getOrDefault(false)
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPip = isInPictureInPictureMode
+        if (inPip) {
+            wasInPip = true
+            hideOverlay()
+            hints.visibility = View.GONE
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(pipActions, IntentFilter(PIP_ACTION), Context.RECEIVER_NOT_EXPORTED)
+            else registerReceiver(pipActions, IntentFilter(PIP_ACTION))
+            PlutoNative.bringBack = { bringBack() }
+        } else {
+            PlutoNative.bringBack = null
+            runCatching { unregisterReceiver(pipActions) }
+            hints.visibility = View.VISIBLE
+            showOverlay()
+        }
+    }
+
+    // ---- Keys ----
+
+    private fun replay(event: KeyEvent) {
+        replaying = true
+        try {
+            dispatchKeyEvent(event)
+        } finally {
+            replaying = false
+        }
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (hints.onMotion(event)) return true
+        return gamepad.onMotion(event) || super.dispatchGenericMotionEvent(event)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (closing || inPip) return super.dispatchKeyEvent(event)
+        if (!replaying && hints.onKey(event)) return true
+        gamepad.translate(event)?.let {
+            replay(it)
+            return true
+        }
+        val key = event.keyCode
+        val down = event.action == KeyEvent.ACTION_DOWN
+        val press = down && event.repeatCount == 0
+        // The subtitles and audio sheet, and the next-episode card, are ordinary focusable views.
+        if (sheet != null) {
+            if (key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_MENU) {
+                if (press) closeSheet()
+                return true
+            }
+            return super.dispatchKeyEvent(event)
+        }
+        if (nextCard != null) {
+            if (key == KeyEvent.KEYCODE_BACK) {
+                if (press) close(PlutoNative.Ending.Done)
+                return true
+            }
+            return super.dispatchKeyEvent(event)
+        }
+        when (key) {
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MEDIA_STOP -> if (press) close(PlutoNative.Ending.Done)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE,
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> if (press) togglePlay()
+            KeyEvent.KEYCODE_MEDIA_PLAY -> if (press) player?.play()
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> if (press) player?.pause()
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> scan(event, -1)
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> scan(event, 1)
+            KeyEvent.KEYCODE_DPAD_UP -> if (press) showOverlay()
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_CAPTIONS -> if (press) openSheet()
+            KeyEvent.KEYCODE_MEDIA_NEXT -> if (press && next != null) playNext()
+            KeyEvent.KEYCODE_WINDOW -> if (press) enterPip()
+            else -> return super.dispatchKeyEvent(event)
+        }
+        return true
+    }
+
+    private fun togglePlay() {
+        val p = player ?: return
+        if (p.playbackState == Player.STATE_ENDED) return
+        if (p.isPlaying) p.pause() else p.play()
+        showOverlay()
+    }
+
+    /** Where a held left or right key has scanned to (ms), until it is let go; null when not scanning. */
+    private var scanTarget: Long? = null
+    private var scanStartedAt = 0L
+    private var scanLastAt = 0L
+
+    /**
+     * Left and right: a press winds 10 s back or forward; held, the position runs on, faster the
+     * longer it is held (1, then 3, then 8 minutes a second), and the video jumps there when the key
+     * is let go.
+     */
+    private fun scan(event: KeyEvent, direction: Int) {
+        val p = player ?: return
+        if (!started) return
+        val duration = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return
+        val now = event.eventTime
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val target = scanTarget
+            if (target == null || event.repeatCount == 0) {
+                scanTarget = (target ?: p.currentPosition) + direction * STEP_MS
+                scanStartedAt = now
+            } else {
+                val held = now - scanStartedAt
+                val speed = when {
+                    held < 2000 -> 60
+                    held < 5000 -> 180
+                    else -> 480
+                }
+                scanTarget = target + direction * speed * (now - scanLastAt)
+            }
+            scanLastAt = now
+            scanTarget = scanTarget!!.coerceIn(0, duration - 1000)
+            showOverlay()
+            updateOverlay()
+        } else {
+            scanTarget?.let { p.seekTo(it) }
+            scanTarget = null
+            showOverlay()
+            updateOverlay()
+        }
+    }
+
+    // ---- Subtitles and audio ----
+
+    private fun prefs() = getSharedPreferences("pluto-player", MODE_PRIVATE)
+
+    /** The subtitles and audio language last chosen, for every title. */
+    private fun applyTrackChoices(p: ExoPlayer) {
+        val prefs = prefs()
+        val text = prefs.getString(TEXT, null)
+        val audio = prefs.getString(AUDIO, null)
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().apply {
+            if (text == null || text == OFF) setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            else setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setPreferredTextLanguage(text)
+            if (audio != null) setPreferredAudioLanguage(audio)
+        }.build()
+    }
+
+    /** One choice in the sheet: its label, whether it is on, and what choosing it does. */
+    private class Option(val label: String, val on: Boolean, val choose: () -> Unit)
+
+    private fun subtitleOptions(p: ExoPlayer): List<Option> {
+        val disabled = C.TRACK_TYPE_TEXT in p.trackSelectionParameters.disabledTrackTypes
+        val languages = tracks(p.currentTracks, C.TRACK_TYPE_TEXT)
+        return listOf(Option("Off", disabled || languages.none { it.second }) { chooseText(p, null) }) +
+            languages.map { (format, selected) ->
+                Option(label(format), selected && !disabled) { chooseText(p, format.language) }
+            }
+    }
+
+    private fun audioOptions(p: ExoPlayer): List<Option> =
+        tracks(p.currentTracks, C.TRACK_TYPE_AUDIO).map { (format, selected) ->
+            Option(label(format), selected) { chooseAudio(p, format.language) }
+        }
+
+    /** A type's tracks, one per language (the period's own groups; Pluto's titles are many periods). */
+    private fun tracks(tracks: Tracks, type: Int): List<Pair<Format, Boolean>> {
+        val found = linkedMapOf<String, Pair<Format, Boolean>>()
+        for (group in tracks.groups) {
+            if (group.type != type) continue
+            for (i in 0 until group.length) {
+                if (!group.isTrackSupported(i)) continue
+                val format = group.getTrackFormat(i)
+                val key = (format.language ?: "und") + "|" + (format.roleFlags and C.ROLE_FLAG_DESCRIBES_VIDEO)
+                val selected = group.isTrackSelected(i)
+                val known = found[key]
+                if (known == null || (!known.second && selected)) found[key] = format to selected
+            }
+        }
+        return found.values.toList()
+    }
+
+    private fun label(format: Format): String {
+        val language = format.language?.takeIf { it != "und" }?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.getDefault()) }
+            ?.replaceFirstChar { it.titlecase(Locale.getDefault()) }
+        val name = language ?: format.label ?: "Unknown"
+        return if (format.roleFlags and C.ROLE_FLAG_DESCRIBES_VIDEO != 0) "$name (audio description)" else name
+    }
+
+    private fun chooseText(p: ExoPlayer, language: String?) {
+        prefs().edit().putString(TEXT, language ?: OFF).apply()
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().apply {
+            if (language == null) setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            else setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setPreferredTextLanguage(language)
+        }.build()
+    }
+
+    private fun chooseAudio(p: ExoPlayer, language: String?) {
+        prefs().edit().putString(AUDIO, language).apply()
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setPreferredAudioLanguage(language).build()
+    }
+
+    /** The subtitles and audio sheet, on the right; Back or Menu closes it. */
+    private fun openSheet() {
+        val p = player ?: return
+        if (!started) return
+        hideOverlay()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(32), dp(Look.SAFE_TOP + 8), dp(Look.SAFE_SIDE), dp(Look.SAFE_TOP))
+            addView(Look.text(context, "Subtitles & audio", 24f, bold = true), margins(bottom = 16))
+        }
+        var first: View? = null
+        fun section(name: String, options: List<Option>) {
+            if (options.isEmpty()) return
+            panel.addView(Look.text(this, name, 15f, Look.DIM), margins(top = 12, bottom = 6))
+            for (option in options) {
+                val row = optionRow(option)
+                panel.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { bottomMargin = dp(6) })
+                if (first == null || option.on && name == "Subtitles") first = row
+            }
+        }
+        section("Subtitles", subtitleOptions(p))
+        section("Audio", audioOptions(p).takeIf { it.size > 1 } ?: emptyList())
+        if (audioOptions(p).size <= 1) {
+            panel.addView(Look.text(this, "Audio: ${audioOptions(p).firstOrNull()?.label ?: "one track"}", 15f, Look.DIM), margins(top = 12))
+        }
+        panel.addView(Look.text(this, Look.withKeys(this, "[OK] choose   [BACK] close"), 15f, Look.DIM), margins(top = 20))
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(Look.SHEET)
+            addView(panel)
+        }
+        sheet = scroll
+        root.addView(scroll, root.childCount - 1, FrameLayout.LayoutParams(dp(380), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END))
+        scroll.translationX = dp(380).toFloat()
+        scroll.animate().translationX(0f).setDuration(200).start()
+        first?.post { first?.requestFocus() }
+    }
+
+    private fun optionRow(option: Option): View = TextView(this).apply {
+        text = (if (option.on) "✓  " else "    ") + option.label
+        setTextColor(if (option.on) Look.TEXT else Look.DIM)
+        textSize = 20f
+        gravity = Gravity.CENTER_VERTICAL
+        minHeight = dp(52)
+        setPadding(dp(16), 0, dp(16), 0)
+        isFocusable = true
+        isClickable = true
+        val idle = Look.rounded(Look.SHEET_OPTION, Look.dpf(context, 10f), dp(3), Color.TRANSPARENT)
+        val lit = Look.rounded(Look.SHEET_OPTION, Look.dpf(context, 10f), dp(3), Color.WHITE)
+        background = idle
+        setOnFocusChangeListener { v, on ->
+            v.background = if (on) lit else idle
+            (v as TextView).setTextColor(if (on || option.on) Look.TEXT else Look.DIM)
+        }
+        setOnClickListener {
+            option.choose()
+            closeSheet()
+        }
+    }
+
+    private fun closeSheet() {
+        val view = sheet ?: return
+        sheet = null
+        root.removeView(view)
+        showOverlay()
+    }
+
+    // ---- Overlay ----
+
+    private lateinit var root: FrameLayout
+
+    private fun buildViews() {
+        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        playerView = PlayerView(this).apply {
+            useController = false
+            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            setShutterBackgroundColor(Color.BLACK)
+            setKeepContentOnPlayerReset(false)
+            subtitleView?.apply {
+                setUserDefaultStyle()
+                setUserDefaultTextSize()
+            }
+            isFocusable = false
+        }
+        root.addView(playerView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        status = Look.text(this, "", 22f).apply { gravity = Gravity.CENTER }
+        spinner = ProgressBar(this).apply {
+            isIndeterminate = true
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            visibility = View.GONE
+        }
+        root.addView(spinner, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER))
+        root.addView(status, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+            .apply { topMargin = dp(90) })
+
+        pausedBadge = Look.text(this, "❚❚  Paused", 22f, bold = true).apply {
+            background = Look.rounded(Color.argb(0xB8, 0x10, 0x11, 0x14), Look.dpf(context, 28f))
+            setPadding(dp(28), dp(12), dp(28), dp(12))
+            visibility = View.GONE
+        }
+        root.addView(pausedBadge, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+
+        heading = Look.text(this, "", 28f, bold = true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        quality = Look.text(this, "", 16f, Look.TEXT, bold = true).apply {
+            background = Look.rounded(Look.KEY, Look.dpf(context, 6f))
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+            visibility = View.GONE
+        }
+        detail = Look.text(this, "", 18f, Look.DIM)
+        elapsed = Look.text(this, "0:00", 16f)
+        remaining = Look.text(this, "", 16f, Look.DIM)
+        bar = SeekBarView(this)
+        keysLine = Look.text(this, "", 15f, Look.DIM)
+        overlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(Color.argb(0xF0, 0x10, 0x11, 0x14), Color.argb(0xC0, 0x10, 0x11, 0x14), Color.TRANSPARENT))
+            setPadding(dp(Look.SAFE_SIDE), dp(80), dp(Look.SAFE_SIDE), dp(Look.SAFE_TOP + 4))
+            val top = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(heading, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(quality)
+            }
+            addView(top)
+            addView(detail, margins(top = 2))
+            val progress = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(elapsed, LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT))
+                addView(bar, LinearLayout.LayoutParams(0, dp(20), 1f))
+                addView(remaining, LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(12) })
+            }
+            addView(progress, margins(top = 16))
+            addView(keysLine, margins(top = 14))
+            visibility = View.GONE
+        }
+        root.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+
+        hints = ButtonHints(this) { dispatchKeyEvent(it) }.apply {
+            mods = { startActivity(ModsActivity.intent(this@PlutoPlayerActivity, "pluto")) }
+            setScreen(controllerScreen())
+        }
+        root.addView(hints, ButtonHints.overlayParams())
+        setContentView(root)
+    }
+
+    private fun controllerScreen() = ButtonHints.nativePlayerScreen(player?.isPlaying != false)
+
+    private fun showTitle() {
+        heading.text = title.heading
+        val line = title.detail
+        detail.text = line ?: ""
+        detail.visibility = if (line == null) View.GONE else View.VISIBLE
+        quality.visibility = View.GONE
+        quality.text = ""
+    }
+
+    private fun showStatus(text: String) {
+        status.text = text
+        status.visibility = View.VISIBLE
+        spinner.visibility = View.VISIBLE
+    }
+
+    private fun hideStatus() {
+        status.visibility = View.GONE
+        spinner.visibility = View.GONE
+    }
+
+    private val hide = Runnable { hideOverlay() }
+
+    private fun showOverlay() {
+        if (inPip || !started || sheet != null || nextCard != null) return
+        overlay.visibility = View.VISIBLE
+        // Subtitles move up above the overlay while it shows.
+        overlay.post {
+            // Their usual place is 8 % up from the bottom; now just above the title.
+            val lift = overlay.height - overlay.paddingTop - playerView.height * 0.08f
+            playerView.subtitleView?.animate()?.translationY(-lift.coerceAtLeast(0f))?.setDuration(150)?.start()
+        }
+        updateOverlay()
+        scheduleHide()
+    }
+
+    private fun scheduleHide() {
+        handler.removeCallbacks(hide)
+        if (player?.isPlaying == true) handler.postDelayed(hide, HIDE_MS)
+    }
+
+    private fun hideOverlay() {
+        handler.removeCallbacks(hide)
+        overlay.visibility = View.GONE
+        playerView.subtitleView?.animate()?.translationY(0f)?.setDuration(150)?.start()
+    }
+
+    private fun updateOverlay() {
+        val p = player ?: return
+        val playing = p.isPlaying || (p.playWhenReady && p.playbackState == Player.STATE_BUFFERING)
+        pausedBadge.visibility = if (started && !playing && p.playbackState != Player.STATE_ENDED && !inPip && nextCard == null) View.VISIBLE else View.GONE
+        if (overlay.visibility != View.VISIBLE) return
+        val duration = p.duration.takeIf { it != C.TIME_UNSET } ?: 0
+        val target = scanTarget
+        val position = target ?: p.currentPosition
+        elapsed.text = time(position)
+        elapsed.setTextColor(if (target != null) Look.PRIMARY_LIGHT else Look.TEXT)
+        remaining.text = if (duration > 0) "-" + time(duration - position) else ""
+        bar.set(position, p.bufferedPosition, duration, target != null)
+        keysLine.text = Look.withKeys(this, "[OK] ${if (playing) "Pause" else "Play"}     [◀ ▶] Back / forward (hold to scan)     [▼] Subtitles & audio     [BACK] Close")
+        if (quality.text.isNotEmpty()) quality.visibility = View.VISIBLE
+    }
+
+    /** Once a second: the overlay's times, saving the place now and then, and the next episode near the end. */
+    private val tick = object : Runnable {
+        private var count = 0
+        override fun run() {
+            updateOverlay()
+            val p = player
+            if (p != null && started && p.isPlaying) {
+                if (++count % 10 == 0) savePosition()
+                if (count % 60 == 0) logFrames()
+                val duration = p.duration
+                if (duration != C.TIME_UNSET && duration - p.currentPosition < NEXT_LOOKUP_MS) lookUpNext()
+            }
+            handler.postDelayed(this, 1000)
+        }
+    }
+
+    private fun time(ms: Long): String {
+        val s = (ms.coerceAtLeast(0) / 1000).toInt()
+        return if (s >= 3600) String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+        else String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60)
+    }
+
+    private fun dp(value: Int) = Look.dp(this, value)
+
+    private fun margins(start: Int = 0, top: Int = 0, bottom: Int = 0) =
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(start)
+            topMargin = dp(top)
+            bottomMargin = dp(bottom)
+        }
+
+    /** The progress bar: played, buffered, the rest, and the position as a dot (blue while scanning). */
+    private class SeekBarView(context: Context) : View(context) {
+        private var position = 0L
+        private var buffered = 0L
+        private var duration = 0L
+        private var scanning = false
+        private val track = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(0x55, 0xFF, 0xFF, 0xFF) }
+        private val loaded = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(0x88, 0xFF, 0xFF, 0xFF) }
+        private val played = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Look.PRIMARY }
+        private val dot = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+
+        fun set(position: Long, buffered: Long, duration: Long, scanning: Boolean) {
+            this.position = position
+            this.buffered = buffered
+            this.duration = duration
+            this.scanning = scanning
+            invalidate()
+        }
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val density = resources.displayMetrics.density
+            val h = 6 * density
+            val r = (if (scanning) 11 else 8) * density
+            val left = r
+            val right = width - r
+            val y = height / 2f
+            fun x(ms: Long) = if (duration <= 0) left else left + (right - left) * (ms.coerceIn(0, duration).toFloat() / duration)
+            canvas.drawRoundRect(left, y - h / 2, right, y + h / 2, h / 2, h / 2, track)
+            canvas.drawRoundRect(left, y - h / 2, x(buffered), y + h / 2, h / 2, h / 2, loaded)
+            canvas.drawRoundRect(left, y - h / 2, x(position), y + h / 2, h / 2, h / 2, played)
+            dot.color = if (scanning) Look.PRIMARY_LIGHT else Color.WHITE
+            canvas.drawCircle(x(position), y, r, dot)
+        }
+    }
+
+    /** Hands every request through, but serves the manifest with Pluto's ad breaks removed when [strip]. */
+    private class ManifestStripping(
+        private val upstream: DataSource, manifest: String, private val strip: Boolean, private val acted: () -> Unit,
+    ) : DataSource {
+        private val manifestPath = Uri.parse(manifest).path
+        private var buffered: ByteArrayDataSource? = null
+        private var uri: Uri? = null
+
+        override fun addTransferListener(transferListener: TransferListener) = upstream.addTransferListener(transferListener)
+
+        override fun open(dataSpec: DataSpec): Long {
+            uri = dataSpec.uri
+            if (!strip || dataSpec.uri.path != manifestPath) return upstream.open(dataSpec)
+            upstream.open(dataSpec)
+            val body = try { readAll(upstream) } finally { upstream.close() }
+            val stripped = runCatching { PlutoAds.strip(body) }.onFailure { Log.w(TAG, "manifest left unchanged: $it") }.getOrNull()
+            if (stripped != null) acted()
+            val source = ByteArrayDataSource(stripped ?: body)
+            buffered = source
+            return source.open(DataSpec(dataSpec.uri))
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+            buffered?.read(buffer, offset, length) ?: upstream.read(buffer, offset, length)
+
+        override fun getUri(): Uri? = uri
+        override fun getResponseHeaders(): Map<String, List<String>> = if (buffered != null) emptyMap() else upstream.responseHeaders
+
+        override fun close() {
+            val b = buffered
+            buffered = null
+            if (b != null) b.close() else upstream.close()
+        }
+
+        private fun readAll(source: DataSource): ByteArray {
+            val out = java.io.ByteArrayOutputStream()
+            val chunk = ByteArray(65536)
+            while (true) {
+                val n = source.read(chunk, 0, chunk.size)
+                if (n == C.RESULT_END_OF_INPUT) break
+                out.write(chunk, 0, n)
+            }
+            return out.toByteArray()
+        }
+    }
+
+    private companion object {
+        const val TAG = "CB2pluto"
+        const val ADS = "pluto.ads"
+        const val INITIAL_BITRATE = 10_000_000L
+        const val STEP_MS = 10_000L
+        const val HIDE_MS = 4000L
+        const val NEXT_SECONDS = 10
+        const val NEXT_LOOKUP_MS = 120_000L
+        const val COUNTDOWN = "countdown"
+        const val TEXT = "text"
+        const val AUDIO = "audio"
+        const val OFF = "off"
+        const val PIP_ACTION = "com.commercialbreakbreak.app.PLUTO_PLAY_PAUSE"
+    }
+}

@@ -625,6 +625,26 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
 
         private val BACK_ONLY = Action(listOf(PadKey.B), "Back")
 
+        /**
+         * Pluto's native HD player (see PlutoPlayerActivity): X plays and pauses, L1 and R1 wind
+         * (held, they scan), Y opens subtitles and audio, B closes it and returns to Pluto's page.
+         */
+        fun nativePlayerScreen(playing: Boolean): Screen {
+            val state = if (playing) PLAYING else PAUSED
+            val play = Action(listOf(PadKey.X), if (playing) "Pause" else "Play", id = "player.X")
+            val seek = Action(listOf(PadKey.L1, PadKey.R1), "Rewind / Forward", "Seek", hold = "scan", id = "player.seek")
+            val tracks = Action(listOf(PadKey.Y), "Subtitles & audio", "Subtitles", id = "native.Y")
+            return Screen(
+                state, "Pluto TV · HD player, ${if (playing) "playing" else "paused"}",
+                listOf(
+                    play, seek, tracks,
+                    Action(listOf(PadKey.B), "Back to Pluto"),
+                    Action(listOf(PadKey.MOVE), "Wind (left, right)", note = "Down: subtitles & audio"),
+                ),
+                emptyList(), listOf(play, tracks),
+            )
+        }
+
         /** A service's sheet in the picker (hold OK on its tile): Settings, Add tile to home screen, Cancel. */
         fun menuScreen(name: String) = Screen(
             "menu", "$name · menu",

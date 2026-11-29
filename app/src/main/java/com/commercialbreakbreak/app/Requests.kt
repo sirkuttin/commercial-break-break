@@ -51,7 +51,10 @@ class Requests(
             // Pluto's player shows a title's running time from its playout session, which lists the
             // ad clips at their original places; with the ads removed from the manifest it showed
             // a 1:32 movie as 1:15. Without the session it uses the video's own (now real) length.
-            host.endsWith(".pluto.tv") && adsOn && path.endsWith("/playout/v3/session.json") -> blocked()
+            // Answered with an empty session rather than blocked: a failed request was asked again
+            // up to 20 times (every title, live channels too); an empty one (no clips, no next
+            // update) is taken as it is and not asked for again.
+            host.endsWith(".pluto.tv") && adsOn && path.endsWith("/playout/v3/session.json") -> emptySession()
             host == "www.youtube.com" && path.startsWith(SPONSORBLOCK_PATH) -> sponsorBlock(url)
             else -> null
         }
@@ -149,6 +152,13 @@ class Requests(
             json(200, "OK", "[]")
         }
     }
+
+    /** An empty playout session for Pluto's TV player (see [intercept]), readable cross-origin. */
+    private fun emptySession() = WebResourceResponse(
+        "application/json", "utf-8", 200, "OK",
+        mapOf("Access-Control-Allow-Origin" to service.origin, "Access-Control-Allow-Credentials" to "true"),
+        ByteArrayInputStream("{}".toByteArray()),
+    )
 
     private fun json(status: Int, reason: String, body: String) =
         WebResourceResponse("application/json", "utf-8", status, reason, emptyMap(), ByteArrayInputStream(body.toByteArray()))

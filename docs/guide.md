@@ -10,6 +10,7 @@ The full guide, with screenshots. For what the app is, the list of services and 
   - [With the remote](#with-the-remote)
   - [With a game controller](#with-a-game-controller)
   - [What changes in each service](#what-changes-in-each-service)
+  - [Pluto TV's HD player](#pluto-tvs-hd-player)
 - [On a phone or tablet](#on-a-phone-or-tablet)
   - [The settings hub](#the-settings-hub)
   - [Choosing your services](#choosing-your-services)
@@ -67,7 +68,7 @@ The services only show the remote's controls, so the app teaches the controller'
 | A | Select |
 | B | Back (hold: back to the picker) |
 | X, Start (tap) | Play / pause |
-| Y | Menu (YouTube: search, or the chapter list during a video with chapters; in the picker: choose services) |
+| Y | Menu (YouTube: search, or the chapter list during a video with chapters; in the picker: choose services; in [Pluto TV's HD player](#pluto-tvs-hd-player): subtitles & audio) |
 | L1 / R1 | Rewind / fast-forward |
 | Hold Start, or Select | The controller guide for this screen (in a service, A there presses its **CB² settings** button) |
 | R3 (press the right stick) | YouTube: jump to the video's SponsorBlock highlight |
@@ -117,9 +118,45 @@ The prompt stays out of the way:
 
 ![Tubi's TV interface in Commercial Break²](screenshots/tubi.png)
 
-**Pluto TV** runs its TV interface. Ad breaks are removed from movies and episodes. Ads on live channels are part of the broadcast and stay. It plays at up to 576p (see the README's Limitations).
+**Pluto TV** runs its TV interface. Ad breaks are removed from movies and episodes. Ads on live channels are part of the broadcast and stay. On a TV box with hardware copy protection (the Shield, for one), movies and episodes play in **up to 1080p in the app's own player** ([below](#pluto-tvs-hd-player)); elsewhere, and for live channels, Pluto's own player plays them at up to 576p (see the README's Limitations).
 
 **Paramount+** runs its TV interface (sign in with a code at paramountplus.com). On ad-supported plans, ad breaks are removed from movies and episodes; ads on live channels stay. Intros and recaps are skipped, and "Are you still watching?" is answered for you.
+
+### Pluto TV's HD player
+
+Pluto TV's web app only gets 576p, so on a TV box whose copy protection is hardware-backed (Widevine L1, such as the Shield) the app plays Pluto's **movies and episodes** in a player of its own, in up to **1080p**. You browse and choose in Pluto as always; when you press Play (or Resume, or Start over), the title opens in the HD player, without ad breaks. **Back** closes it and you're on the title's page again. Live channels stay in Pluto's player.
+
+![The HD player's overlay: the show, "S1 E1 · The New Housekeeper", an HD 1080p badge, the progress bar with times, and the keys](screenshots/tv-pluto-player.png)
+
+(Screenshots of protected video come out black; on the TV the picture is there.)
+
+| Remote | Controller | Action |
+|---|---|---|
+| OK, Play/Pause | X, Start (tap), A | Play / pause (shows the overlay) |
+| Left / right | L1 / R1, D-pad | 10 seconds back / forward. **Hold** to scan: the position runs on, faster the longer you hold, and the video jumps there when you let go |
+| Rewind / fast-forward keys | | The same as left / right |
+| Down, Menu | Y | Subtitles & audio |
+| Up | | Shows the overlay |
+| Back | B | Closes the player, back to Pluto |
+| Home (or a PiP key) | | Picture-in-picture (below) |
+
+The overlay shows the title (for an episode the show, season, episode and name), the quality (**HD 1080p**), a progress bar with the time played and left, and the keys. It goes after 4 seconds while playing and stays while paused. With a controller, hold **Start** or press **Select** for the controller guide of the player.
+
+**Subtitles & audio:** Pluto's subtitles (most titles have English) and, where a title has more than one, its audio languages. Your choice is kept for the next titles.
+
+![The Subtitles & audio panel on the right: Subtitles Off or English, Audio: English](screenshots/tv-pluto-subtitles.png)
+
+**Where it starts:** where you left it. The app remembers your place in each title on the TV; if Pluto knows a later place (watched on another device or in Pluto's own player), that one wins. **Start over** on the title's page starts from the beginning.
+
+**Next episode:** at the end of an episode, a card offers the next one (Pluto's own "up next") and starts it after 10 seconds; **Back to Pluto** (or Back) closes the player instead.
+
+![The Up next card: "S1 E2 · Manhunt", Starts in 7, Play now and Back to Pluto](screenshots/tv-pluto-up-next.png)
+
+**Picture-in-picture:** press **Home** while a title plays and it shrinks into a corner of the screen and plays on while you do something else. **Open Pluto TV CB² again** (its tile, or from the picker) and the player comes back full screen. On remotes with a picture-in-picture (window) key, that key opens the small window's own menu: **Full screen**, **×** (close) and pause. TV boxes without picture-in-picture pause the title instead; opening Pluto TV CB² again brings it back where it was.
+
+**If it doesn't work:** the HD player first asks Pluto for 1080p, then for 720p; if neither plays, Pluto's own player plays the title as before (a note says so), from where the HD player was. To turn the HD player off, use **Play in HD (our own player)** in Pluto TV's [Settings](#settings). Pluto could stop it working at any time.
+
+Not (yet) in the HD player: your watch progress isn't sent to Pluto (Pluto's "Keep watching" doesn't move while you watch in HD), live channels, and phones and tablets.
 
 ## On a phone or tablet
 
@@ -225,7 +262,7 @@ Changes apply as you return to the service. If its page had to reload for them, 
 ![The "Settings applied" note in the bottom-left corner of YouTube](screenshots/tv-settings-applied.png)
 
 - **Use recommended settings** appears at the end of the list once anything differs from the defaults, and puts the service back to them (the sleep timer is left alone). Settings you never touched follow the app's defaults, so a better default reaches you with an update; ones you changed stay as you set them.
-- Spotify's ad blocking warns in its row and asks before it turns on. "Keep it off" is the default, and Back keeps it off.
+- Spotify's ad blocking warns in its row and asks before it turns on. "Keep it off" is the default, and Back keeps it off. Pluto TV's **Play in HD** warns in its row too (Pluto could stop it working at any time) but is on by default.
 - A setting that should act on nearly every visit (ad removal) but hasn't in 7 days says so in its row: "Hasn't removed anything in a week. It may not be working."
 - Whose work the settings use is one line at the end of the list.
 
@@ -238,6 +275,7 @@ What makes a service work at all (Widevine for Paramount+, layout fixes, keys, v
 | Remove ads | YouTube | On | Removes video ads and "Sponsored" items from YouTube's data. |
 | Remove ads | Tubi | On | Blocks Tubi's ad server. |
 | Remove ads | Pluto TV, Paramount+ (TV) | On | Cuts the ads out of on-demand titles (live channels keep theirs). |
+| Play in HD (our own player) | Pluto TV (TV) | On | Movies and episodes play in the app's own player in up to 1080p, with picture-in-picture (see [Pluto TV's HD player](#pluto-tvs-hd-player)). Only on TV boxes with hardware copy protection (Widevine L1); elsewhere it does nothing. Off: Pluto's own player, up to 576p. Its row warns that Pluto could stop it working at any time. |
 | Remove promoted posts | X | On | Removes promoted posts, accounts and trends. |
 | Remove ads | SoundCloud | On | Blocks SoundCloud's ad requests. |
 | Remove ads | YouTube Music | On | Removes ads from YouTube Music's data. |
@@ -255,7 +293,7 @@ What makes a service work at all (Widevine for Paramount+, layout fixes, keys, v
 
 ## Updates
 
-Once a day, as it opens, the app asks GitHub for the [latest release](https://github.com/sirkuttin/commercial-break-break/releases/latest). This is its only network request of its own, and nothing is sent but the request.
+Once a day, as it opens, the app asks GitHub for the [latest release](https://github.com/sirkuttin/commercial-break-break/releases/latest). Nothing is sent but the request. (The app's only other requests of its own are Pluto TV's HD player's, to Pluto, for the title you chose.)
 
 - If there's a newer version, a small bar says "Update available: v… — Update / Later". On a TV it's at the top of the picker (press **Up** to reach it); on a phone, at the top of the Commercial Break² icon's hub, or at the bottom of a service's screen. A TV service opened from its own tile says once that an update is waiting in the picker.
 - **Update** downloads the APK (with progress), checks that it comes from this project's releases and is signed with the app's key, and installs it. Sign-ins and settings are kept. **Later** asks again the next day.

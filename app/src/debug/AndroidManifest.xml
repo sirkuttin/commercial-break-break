@@ -2,13 +2,5 @@
 <!-- Debug builds only: lets the update check reach a test server on this PC over adb reverse
      (http://localhost), see UpdateActivity. Release builds allow no plain-HTTP traffic at all. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:networkSecurityConfig="@xml/debug_network">
-        <!-- Debug builds only: the native-player feasibility test (NativePlayerSpike.kt), started
-             over adb; not in release builds and not reachable from the app's UI. -->
-        <activity
-            android:name=".NativePlayerSpike"
-            android:exported="true"
-            android:screenOrientation="landscape"
-            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation" />
-    </application>
+    <application android:networkSecurityConfig="@xml/debug_network" />
 </manifest>

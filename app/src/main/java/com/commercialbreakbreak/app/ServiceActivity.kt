@@ -223,6 +223,7 @@ abstract class ServiceActivity : Activity() {
             watchPlayback()
             // Listened for even with the mod off: the mod can be turned on while the service is open.
             if (service.chapters) watchChapters()
+            if (service.id == "pluto") watchPluto()
             setContentView(FrameLayout(this).apply {
                 addView(view)
                 addView(hints, ButtonHints.overlayParams())
@@ -253,7 +254,52 @@ abstract class ServiceActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::view.isInitialized) applyMods()
+        if (::view.isInitialized) {
+            plutoShown()
+            applyMods()
+        }
+    }
+
+    /**
+     * Pluto's movies and episodes go to the native HD player (see [PlutoNative], pluto-native.js): the
+     * page asks over cb2Pluto, holding its stream request, and hears how it ended as it shows again.
+     */
+    private fun watchPluto() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        WebViewCompat.addWebMessageListener(view, "cb2Pluto", setOf(service.origin)) { _, message, _, isMainFrame, reply ->
+            if (!isMainFrame || !PlutoNative.enabled(service, mods, tv)) return@addWebMessageListener
+            val request = message.data?.let { PlutoNative.parse(it) } ?: return@addWebMessageListener
+            PlutoNative.begin(this, request, view.settings.userAgentString) { ending -> answerPluto(reply, ending) }
+        }
+    }
+
+    /**
+     * Tells the page how the native player ended (null: it went on in picture-in-picture). Except
+     * when the page is to play the title itself, the page then closes its loading screen (Back),
+     * back to where the title was chosen.
+     */
+    private fun answerPluto(reply: JavaScriptReplyProxy, ending: PlutoNative.Ending?) {
+        val answer = JSONObject()
+        when (ending) {
+            is PlutoNative.Ending.Page -> answer.put("go", "page").put("position", ending.position / 1000)
+            PlutoNative.Ending.Done -> answer.put("go", "done")
+            null -> answer.put("go", "released")
+        }
+        runCatching { reply.postMessage(answer.toString()) }
+    }
+
+    /**
+     * The page shows again: tells it how the native player ended. While the player goes on in
+     * picture-in-picture, opening Pluto brings the player back to full screen; should that fail,
+     * the page is let go instead (and can be used meanwhile).
+     */
+    private fun plutoShown() {
+        if (service.id != "pluto") return
+        val handover = PlutoNative.current ?: return
+        when {
+            handover.ending != null -> handover.deliver()
+            handover.open && PlutoNative.bringBack?.invoke() != true -> handover.release()
+        }
     }
 
     /**
@@ -371,6 +417,11 @@ abstract class ServiceActivity : Activity() {
         }, if (tv) {
             // Every TV service: tells the controller hints what the player is doing (see watchPlayback).
             "(() => {\n${assets.open("page/playback.js").use { it.readBytes().decodeToString() }}\n})();"
+        } else {
+            null
+        }, if (PlutoNative.enabled(service, mods, tv)) {
+            // Pluto on a TV with hardware Widevine: movies and episodes go to the HD player (see watchPluto).
+            "(() => {\n$prelude${assets.open("page/${PlutoNative.SCRIPT}").use { it.readBytes().decodeToString() }}\n})();"
         } else {
             null
         }, if (view is BackgroundPlay.PageView) {

@@ -33,6 +33,8 @@ object Look {
     val TICK_OFF = Color.rgb(0x6B, 0x70, 0x78)
     val WARN_TEXT = Color.rgb(0xE8, 0xD4, 0x9A)
     val PRIMARY = Color.rgb(0x2F, 0x6D, 0xF6)
+    /** [PRIMARY] lightened for text and marks on video (the native player's scan position). */
+    val PRIMARY_LIGHT = Color.rgb(0x7F, 0xA8, 0xFF)
     val SECONDARY = Color.rgb(0x26, 0x28, 0x2E)
     val UPDATE_BAR = Color.rgb(0x1D, 0x2B, 0x4D)
     val KEY = Color.rgb(0x3A, 0x3D, 0x45)
