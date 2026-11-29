@@ -109,9 +109,17 @@ class ModsActivity : Activity() {
     }
 
     /** The mod's one-line state under its summary: its options as set, and any health warning. */
+    private fun sleepStatus(mod: Mods.Mod): String? =
+        if (mod.id != SleepTimer.ID) null
+        else SleepTimer.describe(this, Mods.choice(this, service, mod, mod.choices.first { it.key == SleepTimer.ACTION }))
+
+    private fun healthStatus(mod: Mods.Mod): String? =
+        "May not be working: on for ${mod.healthDays} days without acting once.".takeIf { isOn(mod) && Mods.mayNotWork(this, service, mod) }
+
     private fun status(mod: Mods.Mod): String = listOfNotNull(
-        mod.choices.takeIf { it.isNotEmpty() && isOn(mod) }?.joinToString(" · ") { "${it.title}: ${it.label(Mods.choice(this, service, mod, it))}" },
-        "May not be working: on for ${mod.healthDays} days without acting once.".takeIf { isOn(mod) && Mods.mayNotWork(this, service, mod) },
+        sleepStatus(mod),
+        mod.choices.takeIf { it.isNotEmpty() && (isOn(mod) || mod.id == SleepTimer.ID) }?.joinToString(" · ") { "${it.title}: ${it.label(Mods.choice(this, service, mod, it))}" },
+        healthStatus(mod),
     ).joinToString("\n")
 
     private fun allOff() {
@@ -436,7 +444,8 @@ class ModsActivity : Activity() {
                 option.text = "${choice.title}:  ${choice.label(Mods.choice(this, service, mod, choice))}  ▾"
                 option.alpha = if (on) 1f else 0.5f
             }
-            val warning = if (on && Mods.mayNotWork(this, service, mod)) "May not be working: on for ${mod.healthDays} days without acting once." else ""
+            // The sleep timer's time, or the health warning (the options are listed below instead).
+            val warning = listOfNotNull(sleepStatus(mod), healthStatus(mod)).joinToString("\n")
             health.text = warning
             health.visibility = if (warning.isEmpty()) View.GONE else View.VISIBLE
         }

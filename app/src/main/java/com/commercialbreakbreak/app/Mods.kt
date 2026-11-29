@@ -231,6 +231,19 @@ object Mods {
             summary = "Playback goes on with the app in the background or the screen off.",
             apply = Apply.RESTART,
         ),
+
+        // Tools.
+        Mod(
+            id = SleepTimer.ID, services = null, group = Group.NATIVE,
+            title = "Sleep timer",
+            summary = "Turn it on to pause playback (or close the service) after a while. It turns itself off.",
+            defaultTv = false, defaultPhone = false,
+            choices = listOf(
+                Choice(SleepTimer.MINUTES, "After", listOf(15, 30, 45, 60, 90, 120).map { "$it" to "$it minutes" }, default = "30"),
+                Choice(SleepTimer.ACTION, "Then", listOf(SleepTimer.PAUSE to "Pause", SleepTimer.CLOSE to "Close the service")),
+            ),
+            apply = Apply.NOW,
+        ),
     ) + listOf("youtube", "ytmusic", "x", "spotify", "soundcloud").map { service ->
         // Privacy: one per service with share links that carry tracking (Bluesky's don't).
         Mod(
@@ -256,19 +269,31 @@ object Mods {
     private fun key(service: String, mod: Mod) = "$service|${mod.id}"
     private fun choiceKey(service: String, mod: Mod, choice: Choice) = "$service|${mod.id}.${choice.key}"
 
+    // The sleep timer is on while it runs (see SleepTimer), rather than by a stored setting.
     fun isOn(context: Context, service: String, tv: Boolean, mod: Mod): Boolean =
-        prefs(context).getBoolean(key(service, mod), mod.default(tv))
+        if (mod.id == SleepTimer.ID) SleepTimer.endAt(context) != null
+        else prefs(context).getBoolean(key(service, mod), mod.default(tv))
 
     fun choice(context: Context, service: String, mod: Mod, choice: Choice): String =
         prefs(context).getString(choiceKey(service, mod, choice), null)?.takeIf { v -> choice.values.any { it.first == v } }
             ?: choice.defaultFor(service)
 
     fun set(context: Context, service: String, mod: Mod, on: Boolean) {
+        if (mod.id == SleepTimer.ID) return if (on) startSleepTimer(context, service, mod) else SleepTimer.cancel(context)
         prefs(context).edit().putBoolean(key(service, mod), on).apply()
     }
 
     fun setChoice(context: Context, service: String, mod: Mod, choice: Choice, value: String) {
         prefs(context).edit().putString(choiceKey(service, mod, choice), value).apply()
+        // A running sleep timer starts over with its new length.
+        if (mod.id == SleepTimer.ID && choice.key == SleepTimer.MINUTES && SleepTimer.endAt(context) != null) {
+            startSleepTimer(context, service, mod)
+        }
+    }
+
+    private fun startSleepTimer(context: Context, service: String, mod: Mod) {
+        val minutes = mod.choices.first { it.key == SleepTimer.MINUTES }
+        SleepTimer.start(context, choice(context, service, mod, minutes).toInt())
     }
 
     /** "Turn all mods off for this service". */
@@ -276,6 +301,7 @@ object Mods {
         val edit = prefs(context).edit()
         for (mod in of(service, tv)) edit.putBoolean(key(service, mod), false)
         edit.apply()
+        SleepTimer.cancel(context)
     }
 
     /** "Reset to defaults": forgets every choice made for the service, so its mods follow the defaults again. */
@@ -284,6 +310,7 @@ object Mods {
         val edit = prefs.edit()
         for (name in prefs.all.keys) if (name.startsWith("$service|")) edit.remove(name)
         edit.apply()
+        SleepTimer.cancel(context)
     }
 
     /**

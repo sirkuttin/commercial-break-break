@@ -2,12 +2,15 @@ package com.commercialbreakbreak.app
 
 import android.app.Activity
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -201,6 +204,8 @@ abstract class ServiceActivity : Activity() {
             setContentView(phone.root)
         }
         Updates.onOpen(this)
+        SleepTimer.prefs(this).registerOnSharedPreferenceChangeListener(sleepTimerChanged)
+        watchSleepTimer()
         view.requestFocus()
 
         // A launch can name a page within the service (e.g. a YouTube video); anything else opens its
@@ -567,7 +572,45 @@ abstract class ServiceActivity : Activity() {
         CookieManager.getInstance().flush()
     }
 
+    private val handler = Handler(Looper.getMainLooper())
+    /** When the sleep timer this service waits for goes off (see [watchSleepTimer]). */
+    private var sleepAt = 0L
+    private val sleep = Runnable { sleepNow() }
+    // Kept in a field: SharedPreferences holds its listeners weakly.
+    private val sleepTimerChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> watchSleepTimer() }
+
+    /**
+     * Waits for the sleep timer (see [SleepTimer]), however it was started: from this service's Mods
+     * screen, or another's while this one plays in the background.
+     */
+    private fun watchSleepTimer() {
+        handler.removeCallbacks(sleep)
+        val end = SleepTimer.endAt(this) ?: return
+        sleepAt = end
+        handler.postDelayed(sleep, end - System.currentTimeMillis())
+    }
+
+    /** The sleep timer went off: pause what plays, or close the service (TVs then show the home screen). */
+    private fun sleepNow() {
+        val end = sleepAt
+        // Cancelled or restarted meanwhile (another open service may have marked it as gone off).
+        if (SleepTimer.storedEnd(this) != end && SleepTimer.firedAt(this) != end) return
+        SleepTimer.fired(this, end)
+        val mod = Mods.byId(SleepTimer.ID) ?: return
+        val action = Mods.choice(this, service.id, mod, mod.choices.first { it.key == SleepTimer.ACTION })
+        Log.i(TAG, "sleep timer: $action")
+        if (action == SleepTimer.CLOSE) {
+            if (tv) startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+        } else {
+            view.evaluateJavascript("document.querySelectorAll('video, audio').forEach((media) => media.pause())", null)
+            Toast.makeText(this, "Sleep timer: paused", Toast.LENGTH_LONG).show()
+        }
+    }
+
     override fun onDestroy() {
+        handler.removeCallbacks(sleep)
+        if (::view.isInitialized) SleepTimer.prefs(this).unregisterOnSharedPreferenceChangeListener(sleepTimerChanged)
         backgroundPlay?.close()
         phoneRequests?.let { Requests.forget(it) }
         if (::view.isInitialized) view.destroy() // not when onCreate found no service
