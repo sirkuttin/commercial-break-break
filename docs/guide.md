@@ -145,6 +145,7 @@ Long-press any service's icon for its menu: **Settings**, **Choose services** (t
 - Full-screen, with no browser bars. The Back gesture goes back through the site, then closes the service. A video's full-screen button fills the screen in landscape.
 - Sign-ins are kept per service.
 - Links to app stores and to other apps are ignored, so a service never hands you over to its official app or to Google Play.
+- On YouTube and YouTube Music, the "Open App" buttons (a signed-out watch page shows **Sign in** there again) and the Premium trial offers that slide up from the bottom are hidden.
 - On YouTube, video ads and the feed's "Sponsored" items are removed and SponsorBlock skips sponsor segments (choose which in [Settings](#settings)). Videos with chapters get a **Chapters** button under the player, naming the chapter playing, that opens YouTube's chapter list in one tap.
 
 ![YouTube on a phone: the "Chapters · The Pro Paradox" button under the video](screenshots/phone-youtube.png)
@@ -153,13 +154,13 @@ Long-press any service's icon for its menu: **Settings**, **Choose services** (t
 
 | Service | Website | What changes |
 |---|---|---|
-| **YouTube** | m.youtube.com | Video ads and the feed's "Sponsored" items are removed; SponsorBlock; a **Chapters** button; [background play](#background-play). |
+| **YouTube** | m.youtube.com | Video ads and the feed's "Sponsored" items are removed; no "Open App" button or Premium offers; SponsorBlock; a **Chapters** button; [background play](#background-play). |
 | **Tubi** | tubitv.com (desktop version, its margins narrowed to fit a phone: the mobile site only offers "Play in the App") | Tubi's ad server is blocked as on TV, so movies start without a pre-roll and play on with no breaks. |
 | **Pluto TV** | pluto.tv (desktop version: the mobile site covers the page with "Download App") | Ad breaks are removed from movies and episodes, and the ad picture shown over a paused movie is blocked. Live channels keep their ads. |
 | **Paramount+** | paramountplus.com (desktop version: the mobile site sends phones to Google Play) | **Live channels only:** sign-in, browsing and live TV work (1080p). Movies and episodes don't play ("error code: 3304"), because Paramount+'s license server refuses its website's licenses to Android's web view. Live channels keep their ads. |
 | **SoundCloud** | m.soundcloud.com, no account needed | The player's "play an ad first?" request and SoundCloud's ad servers are blocked, so every track starts straight away. |
 | **Spotify** | open.spotify.com | Signed out it only plays 30-second previews; sign in (free or Premium) to play whole songs. Ad blocking is a mod that is **off** unless you turn it on. |
-| **YouTube Music** | music.youtube.com, no account needed | Ads are removed from each song's player data. |
+| **YouTube Music** | music.youtube.com, no account needed | Ads are removed from each song's player data; no "Open App" button or Premium trial offers. |
 | **X** | x.com, the full web app | Promoted posts, promoted accounts in "Who to follow" and promoted trends are removed. |
 | **Bluesky** | bsky.app, the full web app | Shown as it is (no ads), full screen with its own icon. |
 
@@ -180,7 +181,7 @@ For YouTube and the music services: go Home, switch apps or turn the screen off 
 These are phone-only (they have no TV interface).
 
 - **SoundCloud CB²** (m.soundcloud.com, no account needed): the player's audio-ad requests are blocked, so every track starts straight away.
-- **YT Music CB²** (music.youtube.com, no account needed): ads are removed from each song's player data.
+- **YT Music CB²** (music.youtube.com, no account needed): ads are removed from each song's player data, and its "Open App" buttons and Premium trial offers are hidden.
 - **Spotify CB²** (open.spotify.com): signed out it only plays 30-second previews; sign in (free or Premium) to play whole songs. Blocking its ads is a setting that is **off** unless you turn it on (it asks first), because Spotify's terms forbid ad blocking and it may close accounts that use one.
 - All three have background play.
 - **X CB²** (x.com): promoted posts, promoted accounts in "Who to follow" and promoted trends are removed.
@@ -223,6 +224,7 @@ What makes a service work at all (Widevine for Paramount+, layout fixes, keys, v
 | Remove promoted posts | X | On | Removes promoted posts, accounts and trends. |
 | Remove ads | SoundCloud | On | Blocks SoundCloud's ad requests. |
 | Remove ads | YouTube Music | On | Removes ads from YouTube Music's data. |
+| Hide app and Premium prompts | YouTube, YouTube Music (phones) | On | No "Open App" button in the top bar or side menu (signed out, YouTube's watch pages show **Sign in** there again), and no Premium or app offers: the bars that slide up from the bottom ("Try 1 month of Premium for $0"), "Continue in the app" sheets, and home-page banners that sell Premium or the app. Menus, search, the account and sign-in buttons and the player's controls stay. |
 | Remove ads | Spotify | **Off** | Blocks Spotify's ad audio, pictures and ad decisions. Spotify's terms forbid ad blocking and it can suspend or close accounts that do it, so it is never on unless you turn it on, and it asks first. |
 | Skip sponsors | YouTube | On | Uses SponsorBlock. **Choose what to skip** turns each category on (skipped) or off (played): sponsors, self-promotion and subscribe reminders are on; intros, end cards and credits, previews and recaps, and filler are off. **Jump to the best part** (off) jumps to a video's highlight as it starts; **R3** (the right stick) on a controller jumps to it any time. Before version 0.6 a category could also be set to "Ask"; such a category is now skipped. |
 | Clean links | YouTube, YouTube Music, X, Spotify, SoundCloud (phones) | On | Links you copy or share lose their tracking parameters (`si=`, `utm_…`, `fbclid`, `gclid`, `igsh`, X's `s=`/`t=`, ...), YouTube's share panel shows them clean, and links out of YouTube skip its `youtube.com/redirect` wrapper. Bluesky's links carry none. |

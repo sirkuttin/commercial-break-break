@@ -60,6 +60,19 @@ class ModsTest {
     }
 
     @Test
+    fun appPromptsOnPhonesOnly() {
+        val prompts = Mods.byId("youtube.appPrompts")!!
+        for (service in listOf("youtube", "ytmusic")) {
+            assertTrue(prompts.appliesTo(service, tv = false))
+            assertFalse(prompts.appliesTo(service, tv = true))
+        }
+        assertFalse(prompts.appliesTo("tubi", tv = false))
+        assertTrue(prompts.default(tv = false))
+        // Its data part lives in youtube-ads.js, so that script comes with it even with ads kept.
+        assertEquals(listOf("youtube-ads.js", "youtube-prompts.js", "youtube-prompts.css"), prompts.phoneAssets)
+    }
+
+    @Test
     fun spotifyAsksFirst() {
         val spotify = Mods.byId("spotify.ads")!!
         assertFalse(spotify.default(tv = false))

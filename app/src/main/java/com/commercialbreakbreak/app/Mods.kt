@@ -185,6 +185,15 @@ object Mods {
             phoneAssets = listOf("youtube-ads.js"),
             credit = ADS_CREDIT,
         ),
+        // The mobile sites' "Open App" buttons and Premium trial offers: removed from YouTube's data
+        // (youtube-ads.js, also added for this), turned off in its settings (youtube-prompts.js), and
+        // hidden if still drawn (youtube-prompts.css).
+        Mod(
+            id = "youtube.appPrompts", services = setOf("youtube", "ytmusic"), tv = false, group = Group.ADS,
+            title = "Hide app and Premium prompts",
+            summary = "No \"Open App\" button or Premium trial offers.",
+            phoneAssets = listOf("youtube-ads.js", "youtube-prompts.js", "youtube-prompts.css"),
+        ),
         // Spotify's terms forbid blocking its ads and it closes accounts that do, so this stays off
         // until the user chooses it (Requests.kt's Spotify rules apply only while it is on).
         Mod(

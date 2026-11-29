@@ -1,0 +1,15 @@
+/* App and Premium prompts that youtube-ads.js and youtube-prompts.js didn't stop in the data or the
+   settings, hidden on the page (the mod youtube.appPrompts, phones).
+   - YouTube Music: the bar sliding up from the bottom ("Try 1 month of Premium for $0") and the top
+     bar's "Open App" link (signed in it sits by search and the avatar; signed out it would replace
+     "Sign in", which youtube-prompts.js keeps from happening).
+   - m.youtube.com: its bottom promo bar, and a top-bar button that opens the app (its link is an
+     intent:// address with feature=mweb_c3_open_app...). */
+ytmusic-mealbar-promo-renderer,
+ytm-mealbar-promo-renderer,
+ytmusic-nav-bar a.app-install-link,
+.mobile-topbar-header-content ytm-button-renderer:has(a[href*="feature=mweb_c3_open_app"]),
+.mobile-topbar-header-content ytm-button-renderer:has(a[href*="feature=mweb_to_native_app"]),
+.mobile-topbar-header-content ytm-button-renderer:has(a[href^="intent:"]) {
+  display: none !important;
+}
