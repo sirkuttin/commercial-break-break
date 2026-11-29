@@ -92,6 +92,7 @@ The release key is the development key releases up to 0.4 were signed with (it w
 1. Raise `versionCode` (by one) and `versionName` in `app/build.gradle.kts`.
 2. Build with `./gradlew assembleRelease` and check the signature as above.
 3. Publish a GitHub release tagged `v<versionName>` as three numbers (versionName `0.5` → tag `v0.5.0`), with the APK attached as `commercial-break-break-v<version>.apk` (`commercial-break-break-v0.5.0.apk`). The app compares the tag's numbers with its own versionName (`0.5` and `v0.5.0` are the same version) and only downloads that asset name from this repo's release downloads.
+4. Attach `app/build/outputs/mapping/release/mapping.txt` from the same build to the release as `mapping-v<version>.txt`. Release builds are shrunk with R8, which renames classes and methods, so a crash report from that version can only be read with its mapping file.
 
 Debug builds can point the update check at a test server instead of GitHub (see `UpdateActivity.kt`).
 
