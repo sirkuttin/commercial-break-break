@@ -1,6 +1,7 @@
 // Background play, on phones and tablets for the services that have it (Service.Phone.backgroundPlay;
-// YouTube): a playing video keeps playing, as sound, when the app goes to the background or the screen
-// turns off, and the app shows a media notification for it (BackgroundPlay.kt, PlaybackService.kt).
+// YouTube and the music services): a playing video keeps playing, as sound, when the app goes to the
+// background or the screen turns off, and the app shows a media notification for it (BackgroundPlay.kt,
+// PlaybackService.kt).
 //
 // - Sites pause their video when the page is hidden (YouTube keeps background play for Premium). The
 //   app keeps the page shown to WebView meanwhile (BackgroundPlay.PageView); should the page still be
@@ -47,8 +48,11 @@ Document.prototype.hasFocus = function () {
 // The media element playing, or else the one that played last.
 let lastMedia = null;
 
+// Media elements kept out of the document (SoundCloud's player plays a new Audio() it never adds).
+const detached = new WeakSet();
+
 function media() {
-  if (lastMedia?.isConnected) return lastMedia;
+  if (lastMedia?.isConnected || detached.has(lastMedia)) return lastMedia;
   return document.querySelector("video") ?? document.querySelector("audio");
 }
 
@@ -156,13 +160,26 @@ function report(force = false) {
 }
 
 // Media events don't bubble, so they are caught on the way down too.
-for (const type of ["play", "playing", "pause", "ended", "seeked", "ratechange", "durationchange", "emptied"]) {
-  document.addEventListener(type, (event) => {
-    if (!(event.target instanceof HTMLMediaElement)) return;
-    if (type === "play" || type === "playing") lastMedia = event.target;
-    report(type === "seeked" || type === "playing" || type === "pause");
-  }, true);
+const MEDIA_EVENTS = ["play", "playing", "pause", "ended", "seeked", "ratechange", "durationchange", "emptied"];
+
+function onMediaEvent(event) {
+  if (!(event.target instanceof HTMLMediaElement)) return;
+  if (event.type === "play" || event.type === "playing") lastMedia = event.target;
+  report(event.type === "seeked" || event.type === "playing" || event.type === "pause");
 }
+
+for (const type of MEDIA_EVENTS) document.addEventListener(type, onMediaEvent, true);
+
+// A media element outside the document sends its events to no one else: it is watched itself from
+// its first play().
+const realPlay = HTMLMediaElement.prototype.play;
+HTMLMediaElement.prototype.play = function (...args) {
+  if (!this.isConnected && !detached.has(this)) {
+    detached.add(this);
+    for (const type of MEDIA_EVENTS) this.addEventListener(type, onMediaEvent);
+  }
+  return realPlay.apply(this, args);
+};
 // The title can arrive after playback starts (the page's own title, where it sets no metadata).
 setInterval(report, 2000);
 

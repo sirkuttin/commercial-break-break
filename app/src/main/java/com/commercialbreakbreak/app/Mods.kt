@@ -118,14 +118,27 @@ object Mods {
             credit = "Follows uBlock Origin's and EasyList's x.com rules (no code copied).",
             healthDays = 7,
         ),
-        // Spotify (added separately): its ad blocking risks the account, so it stays off until chosen.
-        // The Spotify service reads this id (State.on("spotify.ads")) for its implementation.
+        Mod(
+            id = "soundcloud.ads", services = setOf("soundcloud"), tv = false, group = Group.ADS,
+            title = "Block audio ads",
+            summary = "SoundCloud's ad requests are blocked, so tracks play without an ad first.",
+        ),
+        Mod(
+            id = "ytmusic.ads", services = setOf("ytmusic"), tv = false, group = Group.ADS,
+            title = "Remove ads",
+            summary = "Ads are taken out of YouTube Music's data before they play.",
+            phoneAssets = listOf("youtube-ads.js"),
+            credit = "Approach from youtube-webos and TizenTube (no code copied).",
+        ),
+        // Spotify's terms forbid blocking its ads and it closes accounts that do, so this stays off
+        // until the user chooses it (Requests.kt's Spotify rules apply only while it is on).
         Mod(
             id = "spotify.ads", services = setOf("spotify"), tv = false, group = Group.ADS,
             title = "Block ads",
-            summary = "Audio and banner ads are blocked.",
+            summary = "Spotify's ad audio, pictures and ad decisions are blocked.",
             defaultTv = false, defaultPhone = false,
-            risk = "Spotify bans accounts it catches blocking ads. Use it at your own risk; a free account you can lose is safest.",
+            risk = "Spotify's terms forbid ad blocking, and it can suspend or close accounts it catches. " +
+                "Use it at your own risk; an account you can afford to lose is safest.",
         ),
 
         // Skips.
@@ -157,9 +170,11 @@ object Mods {
             phoneAssets = listOf("youtube-chapters.js"),
         ),
         Mod(
-            id = "phone.backgroundPlay", services = setOf("youtube"), tv = false, group = Group.PLAYBACK,
+            // Set per service, like every mod (see key()).
+            id = "phone.backgroundPlay", services = setOf("youtube", "soundcloud", "spotify", "ytmusic"), tv = false,
+            group = Group.PLAYBACK,
             title = "Background play",
-            summary = "A video plays on as sound with the app in the background or the screen off.",
+            summary = "Playback goes on with the app in the background or the screen off.",
             apply = Apply.RESTART,
         ),
     )

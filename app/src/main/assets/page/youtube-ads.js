@@ -59,7 +59,7 @@ function filter(data) {
       const removed = removeAds(data);
       if (removed) {
         console.log(`CB2 youtube: removed ${removed} ad item(s)`);
-        cb2Acted("youtube.ads");
+        cb2Acted(location.host === "music.youtube.com" ? "ytmusic.ads" : "youtube.ads");
       }
     }
   } catch (e) {

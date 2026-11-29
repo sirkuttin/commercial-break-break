@@ -88,6 +88,41 @@
             <meta-data android:name="service" android:value="paramount" />
         </activity>
 
+        <!-- Phone-only services (music; no TV app, so not in the picker and no tile; on a TV the
+             activity says so and closes). Same setup as the others otherwise. -->
+        <activity
+            android:name=".SoundCloudCB2"
+            android:label="SoundCloud CB²"
+            android:icon="@mipmap/ic_soundcloud"
+            android:taskAffinity="com.commercialbreakbreak.app.soundcloud"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="true">
+            <meta-data android:name="service" android:value="soundcloud" />
+        </activity>
+
+        <activity
+            android:name=".SpotifyCB2"
+            android:label="Spotify CB²"
+            android:icon="@mipmap/ic_spotify"
+            android:taskAffinity="com.commercialbreakbreak.app.spotify"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="true">
+            <meta-data android:name="service" android:value="spotify" />
+        </activity>
+
+        <activity
+            android:name=".YouTubeMusicCB2"
+            android:label="YouTube Music CB²"
+            android:icon="@mipmap/ic_ytmusic"
+            android:taskAffinity="com.commercialbreakbreak.app.ytmusic"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="true">
+            <meta-data android:name="service" android:value="ytmusic" />
+        </activity>
+
         <!-- Checks for, downloads and installs an update (Updates.kt), in a small window. Exported for
              the phone icons' "Check for updates" shortcut. -->
         <activity
@@ -161,6 +196,50 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_paramount" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".SoundCloudPhone"
+            android:targetActivity=".SoundCloudCB2"
+            android:label="SoundCloud CB²"
+            android:icon="@mipmap/ic_soundcloud"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_soundcloud" />
+            <!-- Opened through an alias, the activity reads the alias's meta-data, and the phone-only
+                 services have no TV tile for the activity-class fallback (ServiceActivity). -->
+            <meta-data android:name="service" android:value="soundcloud" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".SpotifyPhone"
+            android:targetActivity=".SpotifyCB2"
+            android:label="Spotify CB²"
+            android:icon="@mipmap/ic_spotify"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_spotify" />
+            <meta-data android:name="service" android:value="spotify" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".YouTubeMusicPhone"
+            android:targetActivity=".YouTubeMusicCB2"
+            android:label="YT Music CB²"
+            android:icon="@mipmap/ic_ytmusic"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_ytmusic" />
+            <meta-data android:name="service" android:value="ytmusic" />
         </activity-alias>
 
         <!-- Phones: keeps a video playing with the app in the background, and its media notification. -->

@@ -17,6 +17,16 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 | **X** | Not on TVs (phones and tablets only). | x.com, the full web app: feed, posting, video, messages. Promoted posts, promoted accounts in "Who to follow" and promoted trends are removed from X's timeline data, and hidden on the page should any get through. Sign in with your username, email or phone number and password (see Limitations). |
 | **Bluesky** | Not on TVs (phones and tablets only). | bsky.app, the full web app. Bluesky has no ads, so it is shown as it is. Sign in with your handle or email and password. |
 
+### Music (phones and tablets only)
+
+These have no TV interface, so they have phone icons only, not TV tiles. All three have **background play** like YouTube: the music goes on with the app in the background or the screen off, with a media notification.
+
+| Service | On a phone or tablet |
+|---|---|
+| **SoundCloud** | m.soundcloud.com, no account needed. The player's "play an ad first?" request (`/audio-ads`) is blocked, so every track starts straight away, and SoundCloud's ad servers (promoted.soundcloud.com, Pandora's ad server, Google's ad tags) are blocked too. |
+| **Spotify** | open.spotify.com (Spotify's mobile web player). Signed out it only plays 30-second previews; **sign in** (free or Premium) in the app to play whole songs. Blocking its ad decisions (`/ad-logic/`), ad audio and ad counters is a mod that is **off** unless you turn it on (Spotify's terms forbid ad blocking; see Mods). **Not yet tested against a real ad:** it needs a signed-in free account. |
+| **YouTube Music** | music.youtube.com, no account needed. Ads are removed from each song's player data, as on YouTube. |
+
 ![Tubi's TV interface in Commercial Break²](docs/screenshots/tubi.png)
 
 ## Features
@@ -45,11 +55,11 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 
 The app notices it isn't on a TV (no TV mode, no TV "leanback" feature) and shows each service's website, since the TV interfaces only respond to a remote.
 
-- **One launcher icon per service** (Tubi CB², YouTube CB², Pluto TV CB², Paramount+ CB², X CB², Bluesky CB²); there is no picker. TVs hide these icons and keep their one tile.
+- **One launcher icon per service** (Tubi CB², YouTube CB², Pluto TV CB², Paramount+ CB², X CB², Bluesky CB², and the music services SoundCloud CB², Spotify CB², YT Music CB²); there is no picker. TVs hide these icons and keep their one tile.
 - Full-screen, with no browser bars. The Back gesture goes back through the site, then closes the service. A video's full-screen button fills the screen in landscape.
 - Sign-ins are kept per service.
 - Links to app stores and to other apps are ignored, so a service never hands you over to its official app or to Google Play.
-- **Background play (YouTube):** go Home, switch apps or turn the screen off while a video plays, and its sound goes on. A media notification (also on the lock screen) shows the video's title, channel and picture, with previous, play/pause, next (where YouTube has a next video), a seek bar and close; headset and Bluetooth buttons work too, and the video pauses when headphones are unplugged. Tap the notification to return to the video where it is. The notification goes when the video has been paused for 10 minutes, when it's closed, or when you leave YouTube with Back or swipe it away in the recent apps. Android 13 and later ask once whether the app may show notifications; background play also works without.
+- **Background play (YouTube and the music services):** go Home, switch apps or turn the screen off while a video plays, and its sound goes on. A media notification (also on the lock screen) shows the video's title, channel and picture, with previous, play/pause, next (where YouTube has a next video), a seek bar and close; headset and Bluetooth buttons work too, and the video pauses when headphones are unplugged. Tap the notification to return to the video where it is. The notification goes when the video has been paused for 10 minutes, when it's closed, or when you leave YouTube with Back or swipe it away in the recent apps. Android 13 and later ask once whether the app may show notifications; background play also works without.
 
 ### Mods
 
@@ -66,12 +76,14 @@ Changes apply as you return to the service, which reloads at the same page. **Tu
 | Skip ad breaks (`tubi.ads`) | Tubi | On | Blocks Tubi's ad server. |
 | Remove ad breaks (`pluto.ads`, `paramount.ads`) | Pluto TV, Paramount+ (TV) | On | Cuts the ads out of on-demand titles. |
 | Remove promoted posts (`x.ads`) | X | On | Removes promoted posts, accounts and trends. |
-| Block ads (`spotify.ads`) | Spotify | **Off** | Reserved for Spotify (Spotify bans accounts it catches blocking ads, so it is never on unless you choose it). |
+| Block audio ads (`soundcloud.ads`) | SoundCloud | On | Blocks SoundCloud's ad requests. |
+| Remove ads (`ytmusic.ads`) | YouTube Music | On | Removes ads from YouTube Music's data. |
+| Block ads (`spotify.ads`) | Spotify | **Off** | Blocks Spotify's ad audio, pictures and ad decisions. Spotify's terms forbid ad blocking and it can suspend or close accounts that do it, so it is never on unless you turn it on (the Mods screen says so). |
 | SponsorBlock (`youtube.sponsorblock`) | YouTube | On | Skips sponsors, self-promotion and subscribe reminders. |
 | Skip the welcome screen (`tubi.guestSkip`) | Tubi (TV) | On | Chooses "Watch as Guest". |
 | Chapters in one press (`youtube.tvChapters`) | YouTube (TV) | On | Hold OK in a video (Y on a controller) for its chapters. |
 | Chapters button (`youtube.chaptersButton`) | YouTube (phone) | On | A Chapters button under the video. |
-| Background play (`phone.backgroundPlay`) | YouTube (phone) | On | Plays on with the app in the background or the screen off. |
+| Background play (`phone.backgroundPlay`, set per service) | YouTube, SoundCloud, Spotify, YouTube Music (phones) | On | Plays on with the app in the background or the screen off. |
 
 What makes a service work at all (Widevine for Paramount+, layout fixes, keys, video quality) isn't a mod.
 
@@ -96,7 +108,7 @@ Commercial Break² is sideload-only (Google Play doesn't allow ad-blocking apps)
 
    or copy it to the TV or phone and open it with a file manager (allow installing from unknown sources).
 
-Tested on an NVIDIA Shield TV (2017, Android 11), an onn 4K Pro (Google TV, Android 14) and a vivo phone (Android 17).
+Tested on an NVIDIA Shield TV (2017, Android 11), an onn 4K Pro (Google TV, Android 14), a vivo phone (Android 17) and an ASUS ZenFone 10 (Android 15).
 
 ## How it works
 
@@ -107,7 +119,7 @@ Tested on an NVIDIA Shield TV (2017, Android 11), an onn 4K Pro (Google TV, Andr
 - **[`assets/page/`](app/src/main/assets/page)** holds scripts added to each service's pages: Tubi's guest skip, YouTube ad-data removal, SponsorBlock, the phone's chapters button and the TV's chapters shortcut, and video quality support (answered from [`VideoDecoders.kt`](app/src/main/java/com/commercialbreakbreak/app/VideoDecoders.kt)), Paramount+'s Widevine setup and ad removal, X's promoted-post removal, and layout fixes.
 - **[`Gamepad.kt`](app/src/main/java/com/commercialbreakbreak/app/Gamepad.kt)** turns controller buttons and sticks into remote keys, and **[`ButtonHints.kt`](app/src/main/java/com/commercialbreakbreak/app/ButtonHints.kt)** draws the controller's button bar (`assets/page/playback.js` tells it when a video starts and whether the player is open, playing or paused). **[`PickerActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/PickerActivity.kt)** is the service picker and its "Which services do you use?" checklist.
 - **[`Updates.kt`](app/src/main/java/com/commercialbreakbreak/app/Updates.kt)** asks GitHub for the latest release once a day and shows the "Update available" bar; **[`UpdateActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/UpdateActivity.kt)** checks on request, downloads the APK, checks it and installs it with Android's PackageInstaller.
-- **[`BackgroundPlay.kt`](app/src/main/java/com/commercialbreakbreak/app/BackgroundPlay.kt)** and **[`PlaybackService.kt`](app/src/main/java/com/commercialbreakbreak/app/PlaybackService.kt)** are phone background play, for services with `backgroundPlay` set (YouTube): the WebView is kept shown to the page while a video plays (WebView itself pauses media in a hidden page), `assets/page/background-play.js` also tells the page it is visible, gives it a Media Session (WebView has none) and reports what plays; the foreground service holds the media session and notification and passes its buttons back to the page.
+- **[`BackgroundPlay.kt`](app/src/main/java/com/commercialbreakbreak/app/BackgroundPlay.kt)** and **[`PlaybackService.kt`](app/src/main/java/com/commercialbreakbreak/app/PlaybackService.kt)** are phone background play, for services with `backgroundPlay` set (YouTube and the music services): the WebView is kept shown to the page while a video plays (WebView itself pauses media in a hidden page), `assets/page/background-play.js` also tells the page it is visible, gives it a Media Session (WebView has none) and reports what plays; the foreground service holds the media session and notification and passes its buttons back to the page.
 
 - **[`Mods.kt`](app/src/main/java/com/commercialbreakbreak/app/Mods.kt)** is the list of mods and their settings, and **[`ModsActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/ModsActivity.kt)** the Mods screen (D-pad on a TV, touch on a phone).
 
@@ -122,7 +134,7 @@ Say whether a change takes a page reload (the default) or a rebuilt screen (`app
 
 ### Adding a service
 
-Find the service's hosted TV web app (often an `ott-…`, `tv.…` or `<platform>.…` address that serves a TV interface to a TV user agent), add it to `Service.kt`, add a tile activity in `Tiles.kt` and `AndroidManifest.xml`, and draw its tile with `tools/banner.ps1`. Then work out how its ads are delivered: separate ad requests can be blocked, while ads stitched into the video stream need playlist rewriting (like Pluto's) or can't be removed. Make the ad removal (and any other change a user might not want) a mod, as above.
+Find the service's hosted TV web app (often an `ott-…`, `tv.…` or `<platform>.…` address that serves a TV interface to a TV user agent), add it to `Service.kt`, add a tile activity in `Tiles.kt` and `AndroidManifest.xml`, and draw its tile with `tools/banner.ps1`. Then work out how its ads are delivered: separate ad requests can be blocked, while ads stitched into the video stream need playlist rewriting (like Pluto's) or can't be removed. Make the ad removal (and any other change a user might not want) a mod, as above: a service's ad rules in `Requests.kt` apply while its `<id>.ads` mod is on. A service with only a website (like the music services) is added with `phoneOnly` in `Service.kt`: an activity in `Tiles.kt` and the manifest, a phone icon alias with the service in its meta-data (and a "Mods" shortcut in its `shortcuts_<id>.xml`), and an icon drawn with `tools/icon.ps1`, but no TV tile.
 
 ## Build
 
