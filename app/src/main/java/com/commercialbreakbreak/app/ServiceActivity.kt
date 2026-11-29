@@ -283,7 +283,7 @@ abstract class ServiceActivity : Activity() {
 
     /** Opens the Settings screen for this service (see [ModsActivity]); coming back applies its changes. */
     private fun openMods() {
-        startActivity(Intent(this, ModsActivity::class.java).putExtra(ModsActivity.SERVICE, service.id))
+        startActivity(ModsActivity.intent(this, service.id))
     }
 
     /**

@@ -158,7 +158,7 @@ class PickerActivity : Activity() {
         val options = listOf(
             option("Settings") {
                 closeMenu()
-                startActivity(Intent(this, ModsActivity::class.java).putExtra(ModsActivity.SERVICE, tile.id))
+                startActivity(ModsActivity.intent(this, tile.id))
             },
             option("Add tile to home screen") { closeMenu(); TvSetup.pinTiles(this, listOf(tile)) },
             option("Cancel") { closeMenu() },
