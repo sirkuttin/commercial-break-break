@@ -172,6 +172,7 @@ abstract class ServiceActivity : Activity() {
         } else {
             setContentView(phone.root)
         }
+        Updates.onOpen(this)
         view.requestFocus()
 
         // A launch can name a page within the service (e.g. a YouTube video); anything else opens its home.

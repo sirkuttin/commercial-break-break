@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Updates (Updates.kt): installing a downloaded release, without a second "update?" on Android 12+. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -80,6 +83,15 @@
             <meta-data android:name="service" android:value="paramount" />
         </activity>
 
+        <!-- Checks for, downloads and installs an update (Updates.kt), in a small window. Exported for
+             the phone icons' "Check for updates" shortcut. -->
+        <activity
+            android:name=".UpdateActivity"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar"
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true"
+            android:exported="true" />
+
         <!-- Phones and tablets: one launcher icon per service (phone launchers show every LAUNCHER
              entry of an app), opening the same service activities. On by default so they show up
              straight after installing; a TV turns them off (Device.hidePhoneIcons), leaving its one
@@ -94,6 +106,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_tubi" />
         </activity-alias>
 
         <activity-alias
@@ -106,6 +119,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_youtube" />
         </activity-alias>
 
         <activity-alias
@@ -118,6 +132,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_pluto" />
         </activity-alias>
 
         <activity-alias
@@ -130,6 +145,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_paramount" />
         </activity-alias>
     </application>
 </manifest>

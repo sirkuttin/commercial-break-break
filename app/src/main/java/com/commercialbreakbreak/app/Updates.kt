@@ -1,0 +1,251 @@
+package com.commercialbreakbreak.app
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Updates from the project's GitHub releases. As the app opens it asks GitHub, at most once a day,
+ * for the latest release ([checkDaily]); a newer one is offered in a small bar ([prompt]) that
+ * doesn't get in the way, and [UpdateActivity] downloads and installs it. That one request is the
+ * app's only network call of its own; nothing is sent but the request itself.
+ *
+ * A release is tagged v<version> (v0.5.0) and has the APK as an asset named
+ * commercial-break-break-v<version>.apk. Versions compare by their numbers, so the tag v0.4.0 is the
+ * same version as versionName "0.4".
+ */
+object Updates {
+
+    /** A release: its version (without the "v") and its APK's download address. */
+    class Release(val version: String, val apkUrl: String)
+
+    private const val REPO = "sirkuttin/commercial-break-break"
+    private const val API = "https://api.github.com/repos/$REPO/releases/latest"
+    /** Where the release APKs are downloaded from (GitHub then redirects to its file storage). */
+    private const val DOWNLOADS = "https://github.com/$REPO/releases/download/"
+    private const val DAY = 24 * 60 * 60 * 1000L
+
+    // Preferences ("updates").
+    private const val CHECKED = "checked" // when GitHub was last asked (ms)
+    private const val VERSION = "version" // the latest release's version then
+    private const val APK = "apk" // and its APK's address
+    private const val SNOOZED = "snoozed" // "Later": not offered again until then (ms)
+    private const val TOLD = "told" // the version a TV service last mentioned (see onOpen)
+    /** Debug builds only: another releases API address, for testing (see UpdateActivity). */
+    const val API_OVERRIDE = "api"
+
+    private const val PROMPT = "update-prompt"
+
+    fun prefs(context: Context) = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
+
+    private fun debuggable(context: Context) = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+    private fun api(context: Context): String =
+        prefs(context).getString(API_OVERRIDE, null)?.takeIf { it.isNotEmpty() && debuggable(context) } ?: API
+
+    /**
+     * Where an APK may be downloaded from: this repo's release downloads on GitHub (or, in a debug
+     * build pointed at a test server, that server).
+     */
+    fun downloads(context: Context): String {
+        val api = api(context)
+        if (api == API) return DOWNLOADS
+        return URL(api).let { "${it.protocol}://${it.authority}/" }
+    }
+
+    /** The installed version (versionName). */
+    fun installed(context: Context): String =
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0"
+
+    /** A version's numbers ("0.4.1" or "v0.4.1"), or null if it isn't one. */
+    private fun numbers(version: String): List<Int>? =
+        version.removePrefix("v").split('.').map { it.toIntOrNull() ?: return null }
+
+    /** True if [version] is later than [than]: compared number by number, missing numbers being 0. */
+    fun isNewer(version: String, than: String): Boolean {
+        val a = numbers(version) ?: return false
+        val b = numbers(than) ?: return true
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
+
+    /**
+     * Asks GitHub for the latest release and remembers it. Null when offline, refused (GitHub allows
+     * 60 requests an hour per address) or the release has no APK from the expected place. Blocks:
+     * call it off the main thread.
+     */
+    fun fetch(context: Context): Release? {
+        prefs(context).edit().putLong(CHECKED, System.currentTimeMillis()).apply()
+        val release = runCatching {
+            val connection = URL(api(context)).openConnection() as HttpURLConnection
+            try {
+                connection.connectTimeout = 10_000
+                connection.readTimeout = 10_000
+                connection.setRequestProperty("Accept", "application/vnd.github+json")
+                if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+                val json = JSONObject(connection.inputStream.use { it.readBytes().decodeToString() })
+                val version = json.getString("tag_name").removePrefix("v")
+                if (numbers(version) == null) return null
+                val assets = json.getJSONArray("assets")
+                val name = "commercial-break-break-v$version.apk"
+                val url = (0 until assets.length()).map { assets.getJSONObject(it) }
+                    .firstOrNull { it.optString("name") == name }?.optString("browser_download_url")
+                url?.takeIf { it.startsWith(downloads(context)) }?.let { Release(version, it) }
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrNull() ?: return null
+        prefs(context).edit().putString(VERSION, release.version).putString(APK, release.apkUrl).apply()
+        return release
+    }
+
+    /** The release found last, if it is newer than the installed version. */
+    fun available(context: Context): Release? {
+        val prefs = prefs(context)
+        val version = prefs.getString(VERSION, null) ?: return null
+        val apk = prefs.getString(APK, null) ?: return null
+        return Release(version, apk).takeIf { isNewer(version, installed(context)) && apk.startsWith(downloads(context)) }
+    }
+
+    /** "Later": the update isn't offered again for a day (it can still be had from "Check for updates"). */
+    fun later(context: Context) {
+        prefs(context).edit().putLong(SNOOZED, System.currentTimeMillis() + DAY).apply()
+    }
+
+    /** Forgets the last check, so the next opening asks GitHub again (after the test server is changed). */
+    fun forget(context: Context) {
+        prefs(context).edit().remove(CHECKED).remove(VERSION).remove(APK).remove(SNOOZED).remove(TOLD).apply()
+    }
+
+    /**
+     * As the app opens (the picker, or a service): offers a newer release, checking GitHub first if
+     * it wasn't asked in the last day. The picker ([place] puts the bar in its layout) and phones
+     * show the [prompt]; a TV service, where the remote drives the page, says once per version where
+     * to update instead.
+     */
+    fun onOpen(activity: Activity, place: ((View) -> Unit)? = null) {
+        val tv = Device.isTv(activity)
+        checkDaily(activity) { release ->
+            if (!tv || place != null) {
+                prompt(activity, release, place)
+            } else if (prefs(activity).getString(TOLD, null) != release.version) {
+                prefs(activity).edit().putString(TOLD, release.version).apply()
+                Toast.makeText(activity, "Commercial Break² v${release.version} is available. Hold Back to go to the picker and update.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun checkDaily(activity: Activity, offer: (Release) -> Unit) {
+        val prefs = prefs(activity)
+        fun offerIfAny() {
+            if (activity.isFinishing || activity.isDestroyed) return
+            if (System.currentTimeMillis() < prefs.getLong(SNOOZED, 0)) return
+            available(activity)?.let(offer)
+        }
+        val since = System.currentTimeMillis() - prefs.getLong(CHECKED, 0)
+        if (since in 0 until DAY) return offerIfAny()
+        val context = activity.applicationContext
+        Thread {
+            fetch(context)
+            activity.runOnUiThread { offerIfAny() }
+        }.start()
+    }
+
+    /**
+     * "Update available: v0.5.0  [Update] [Later]": put in the activity's layout by [place] (the TV
+     * picker, where D-pad Up from the cards reaches it; it doesn't take the focus), else over the
+     * bottom of the screen (phones).
+     */
+    fun prompt(activity: Activity, release: Release, place: ((View) -> Unit)? = null) {
+        val content = activity.findViewById<FrameLayout>(android.R.id.content) ?: return
+        if (content.findViewWithTag<View>(PROMPT) != null) return
+        val tv = Device.isTv(activity)
+        fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
+        val bar = LinearLayout(activity).apply {
+            tag = PROMPT
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(8), dp(8), dp(8))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(0xF0, 0x24, 0x24, 0x2E))
+                cornerRadius = dp(28).toFloat()
+            }
+            elevation = dp(6).toFloat()
+        }
+        val text = TextView(activity).apply {
+            text = "Update available: v${release.version}"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (tv) 18f else 15f)
+        }
+        bar.addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(12) })
+        fun close() = (bar.parent as? ViewGroup)?.removeView(bar)
+        bar.addView(button(activity, "Update", tv) {
+            close()
+            activity.startActivity(UpdateActivity.install(activity, release))
+        })
+        bar.addView(button(activity, "Later", tv) {
+            close()
+            later(activity)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
+        if (place != null) return place(bar)
+        val params = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM)
+        params.setMargins(dp(16), dp(24), dp(16), dp(24))
+        if (Build.VERSION.SDK_INT >= 30) {
+            // Phones draw under the system bars (see PhoneScreen): keep above the navigation bar.
+            bar.setOnApplyWindowInsetsListener { v, insets ->
+                val bottom = insets.getInsets(WindowInsets.Type.systemBars()).bottom
+                (v.layoutParams as FrameLayout.LayoutParams).bottomMargin = dp(24) + bottom
+                v.requestLayout()
+                insets
+            }
+        }
+        content.addView(bar, params)
+        bar.requestApplyInsets()
+    }
+
+    /** A pill button, white when focused (TV) or pressed. */
+    fun button(context: Context, label: String, tv: Boolean, onClick: () -> Unit) = TextView(context).apply {
+        val density = context.resources.displayMetrics.density
+        text = label
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, if (tv) 18f else 15f)
+        gravity = Gravity.CENTER
+        isFocusable = true
+        isClickable = true
+        setPadding((22 * density).toInt(), (10 * density).toInt(), (22 * density).toInt(), (10 * density).toInt())
+        val idle = GradientDrawable().apply { setColor(Color.rgb(0x3A, 0x3A, 0x48)); cornerRadius = 24 * density }
+        val lit = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = 24 * density }
+        fun style(on: Boolean) {
+            background = if (on) lit else idle
+            setTextColor(if (on) Color.rgb(0x10, 0x10, 0x16) else Color.WHITE)
+        }
+        style(false)
+        setOnFocusChangeListener { _, on -> style(on) }
+        setOnClickListener { onClick() }
+    }
+
+    /** Opens [UpdateActivity] to check now (the picker's "Check for updates"). */
+    fun checkNow(activity: Activity) {
+        activity.startActivity(Intent(activity, UpdateActivity::class.java))
+    }
+}

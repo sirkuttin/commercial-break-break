@@ -50,6 +50,9 @@ The app notices it isn't on a TV (no TV mode, no TV "leanback" feature) and show
 ### Everywhere
 
 - **Tiny:** about 1 MB. It uses the Android System WebView already on the device, and one APK runs on both 64-bit and 32-bit ARM devices, TVs and phones alike.
+- **Updates itself.** Once a day, as it opens, the app asks GitHub for the [latest release](https://github.com/sirkuttin/commercial-break-break/releases/latest) (its only network request of its own; nothing is sent but the request). If there's a newer version a small bar says "Update available: v… — Update / Later": at the top of the picker on a TV (press **Up** to reach it), at the bottom of the screen on a phone. A TV service opened from its own tile says once that an update is waiting in the picker. **Update** downloads the APK (with progress), checks that it comes from this project's releases and is signed with the app's key, and installs it; **Later** asks again the next day. To check any time: **Check for updates** in the picker, or on a phone the long-press menu of any service's icon.
+
+  The first update asks you once to allow Commercial Break² to install apps ("Install unknown apps"); the app opens that setting for you. On Android 12 and later the update then installs without a further question; earlier versions ask Android's usual "Do you want to update this app?". The app closes as it updates; open it again from the home screen.
 
 
 ## Install
@@ -75,6 +78,7 @@ Tested on an NVIDIA Shield TV (2017, Android 11), an onn 4K Pro (Google TV, Andr
 - **[`Requests.kt`](app/src/main/java/com/commercialbreakbreak/app/Requests.kt)** blocks ad requests (e.g. Tubi's ad server, which makes Tubi skip the break). **[`PlutoAds.kt`](app/src/main/java/com/commercialbreakbreak/app/PlutoAds.kt)** rewrites Pluto's on-demand video playlists to keep only the programme itself.
 - **[`assets/page/`](app/src/main/assets/page)** holds scripts added to each service's pages: Tubi's guest skip, YouTube ad-data removal, SponsorBlock, the phone's chapters button and the TV's chapters shortcut, and video quality support (answered from [`VideoDecoders.kt`](app/src/main/java/com/commercialbreakbreak/app/VideoDecoders.kt)), Paramount+'s Widevine setup and ad removal, and layout fixes.
 - **[`Gamepad.kt`](app/src/main/java/com/commercialbreakbreak/app/Gamepad.kt)** turns controller buttons and sticks into remote keys, and **[`ButtonHints.kt`](app/src/main/java/com/commercialbreakbreak/app/ButtonHints.kt)** draws the controller's button bar (`assets/page/playback.js` tells it when a video starts). **[`PickerActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/PickerActivity.kt)** is the service picker and its "Which services do you use?" checklist.
+- **[`Updates.kt`](app/src/main/java/com/commercialbreakbreak/app/Updates.kt)** asks GitHub for the latest release once a day and shows the "Update available" bar; **[`UpdateActivity.kt`](app/src/main/java/com/commercialbreakbreak/app/UpdateActivity.kt)** checks on request, downloads the APK, checks it and installs it with Android's PackageInstaller.
 
 ### Adding a service
 
@@ -90,6 +94,29 @@ Requirements: JDK 17 or newer and the Android SDK (platform 37).
 
 The APK is written to `app/build/outputs/apk/release/`.
 
+### Signing
+
+Android only installs an update signed with the same key as the installed app, so every release must be signed with the project's one release key. The keystore and its passwords are never in the repo: the build reads them from `local.properties` (not committed)
+
+```
+cb2.storeFile=C:/Users/<you>/.android/commercial-break-break-release.jks
+cb2.storePassword=...
+cb2.keyAlias=...
+cb2.keyPassword=...
+```
+
+or from the environment variables `CB2_STORE_FILE`, `CB2_STORE_PASSWORD`, `CB2_KEY_ALIAS` and `CB2_KEY_PASSWORD`. Without them the release build is signed with the local debug keystore instead and Gradle prints a warning; such an APK installs on a fresh device but can't update an installed release.
+
+The release key is the development key releases up to 0.4 were signed with (it was promoted, not replaced, so installed copies update without an uninstall). Its certificate's SHA-256 is `8b:f1:b4:09:5e:4f:a9:8f:19:30:c6:78:6a:15:59:b1:92:73:7b:87:84:a5:57:6d:8b:d0:f0:84:92:9e:a9:a3` (check an APK with `apksigner verify --print-certs`). **Back up the keystore file** (and its passwords) somewhere safe outside this PC: if it is lost, no later release can update the installed apps, and everyone would have to uninstall (losing their sign-ins) and install again.
+
+### Releasing
+
+1. Raise `versionCode` (by one) and `versionName` in `app/build.gradle.kts`.
+2. Build with `./gradlew assembleRelease` and check the signature as above.
+3. Publish a GitHub release tagged `v<versionName>` as three numbers (versionName `0.5` → tag `v0.5.0`), with the APK attached as `commercial-break-break-v<version>.apk` (`commercial-break-break-v0.5.0.apk`). The app compares the tag's numbers with its own versionName (`0.5` and `v0.5.0` are the same version) and only downloads that asset name from this repo's release downloads.
+
+Debug builds can point the update check at a test server instead of GitHub (see `UpdateActivity.kt`).
+
 ## Limitations
 
 - Paramount+ plays in Widevine's software-secure mode in WebView (1080p on the Shield; no 4K or HDR).
@@ -98,7 +125,6 @@ The APK is written to `app/build/outputs/apk/release/`.
 - On phones the websites' players are made to accept WebView's software Widevine (DRM) level, which they don't ask for by themselves, so streams top out at what that level is licensed for. YouTube's website picks its own qualities there (the TV-side decoder answers above are TV only).
 - YouTube's ad removal hasn't yet been seen against a real ad: YouTube served the test devices no ads at all during testing.
 - Some launchers (e.g. Projectivy) cache an app's tile picture from an earlier install.
-- Release APKs are currently signed with a development key; a future release may need an uninstall first.
 - Blocking ads may be against these services' terms of use. Personal use, at your own risk.
 
 ## History

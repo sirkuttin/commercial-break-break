@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -36,6 +37,7 @@ class PickerActivity : Activity() {
     private var held = false // select is held down past a long press
     private var replaying = false // a key made from controller input is being handled (see replay)
     private var setup = false // the "which services" checklist is showing
+    private var pickerTitle: View? = null // the picker's title (see showUpdate)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,6 +68,25 @@ class PickerActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (!setup) focusLast()
+        Updates.onOpen(this) { showUpdate(it) }
+    }
+
+    /**
+     * The "Update available" bar (see [Updates]) takes the title's place: the one free space on a
+     * TV screen, where D-pad Up from the cards reaches it. The title is back once the bar goes.
+     */
+    private fun showUpdate(bar: View) {
+        val title = pickerTitle?.takeIf { !setup } ?: return
+        val column = title.parent as? ViewGroup ?: return
+        title.visibility = View.GONE
+        column.addView(bar, column.indexOfChild(title), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            .apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = (title.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin })
+        bar.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+            override fun onViewDetachedFromWindow(v: View) {
+                title.visibility = View.VISIBLE
+            }
+        })
     }
 
     /** Start on the service opened last (also when coming back from one). */
@@ -95,9 +116,17 @@ class PickerActivity : Activity() {
             row.addView(card, cardParams())
         }
         val hint = text("Hold OK on a service to add its own tile to the home screen", 16f, DIM_TEXT)
-        val choose = button("Choose services") { showSetup(firstRun = false) }
+        val choose = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(button("Choose services") { showSetup(firstRun = false) })
+            addView(button("Check for updates") { Updates.checkNow(this@PickerActivity) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                    .apply { marginStart = dp(24) })
+        }
+        val heading = title(applicationInfo.loadLabel(packageManager))
+        pickerTitle = heading
         content.addView(column(
-            title(applicationInfo.loadLabel(packageManager)) to 48,
+            heading to 48,
             row to 48,
             hint to 20,
             choose to 0,
