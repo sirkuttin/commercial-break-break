@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -14,6 +15,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import kotlin.math.abs
 
 /**
  * The app's one home-screen tile: a row of services to open. Each service opens in its own task
@@ -66,6 +68,8 @@ class PickerActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        noted = 0
+        notedStick = false
         if (setup == null && menu == null) focusLast()
         Updates.onOpen(this) { showUpdate(it) }
     }
@@ -77,9 +81,13 @@ class PickerActivity : Activity() {
         slot.addView(bar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
     }
 
-    /** Start on the service opened last (also when coming back from one). */
+    /**
+     * Start on the service opened last (also when coming back from one). In touch mode (left on by
+     * something else on the device) the tiles can't take the focus, so it is left first.
+     */
     private fun focusLast() {
-        (cards[prefs.getString(ServiceChoice.LAST, null)] ?: cards.values.firstOrNull())?.requestFocus()
+        val card = cards[prefs.getString(ServiceChoice.LAST, null)] ?: cards.values.firstOrNull() ?: return
+        if (card.isInTouchMode) card.requestFocusFromTouch() else card.requestFocus()
     }
 
     private fun showPicker() {
@@ -264,18 +272,37 @@ class PickerActivity : Activity() {
         startActivity(Intent(this, tile.activity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    /** Sends a key made from controller input through the usual handling, as the remote's. */
+    /**
+     * Sends a key made from controller input through the usual handling, as the remote's. An arrow
+     * nothing took moves the focus here (see [Gamepad.moveFocus]): handed to the activity directly,
+     * it never reaches the window's own focus handling, so the controller's D-pad and stick did
+     * nothing in the picker.
+     */
     private fun replay(event: KeyEvent): Boolean {
         replaying = true
         try {
-            return dispatchKeyEvent(event)
+            if (dispatchKeyEvent(event)) return true
+            if (event.action == KeyEvent.ACTION_DOWN && currentFocus == null && setup == null && menu == null && event.keyCode in arrows) {
+                focusLast()
+                return true
+            }
+            return Gamepad.moveFocus(this, event)
         } finally {
             replaying = false
         }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (!replaying) note(event)
+        // The system's own key for a D-pad push the hat already made (see Gamepad.duplicate).
+        if (!replaying && gamepad.duplicate(event)) return true
         if (!replaying && hints.onKey(event)) return true
+        // An arrow with nothing focused (the window got its focus late, or touch mode kept the tiles
+        // from taking it): the tile chosen last takes it, rather than the key doing nothing.
+        if (!replaying && event.keyCode in arrows && currentFocus == null && setup == null && menu == null) {
+            if (event.action == KeyEvent.ACTION_DOWN) focusLast()
+            return true
+        }
         gamepad.translate(event)?.let { return replay(it) }
         if (menu != null) {
             if (event.keyCode == KeyEvent.KEYCODE_BACK) {
@@ -319,18 +346,52 @@ class PickerActivity : Activity() {
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        note(event)
         if (hints.onMotion(event)) return true
         return gamepad.onMotion(event) || super.dispatchGenericMotionEvent(event)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        // Once the window can take keys, a tile is focused (and shows it), however the picker opened.
+        if (hasFocus && currentFocus == null && setup == null && menu == null) focusLast()
+        Log.i(TAG, "window focus $hasFocus, focused ${currentFocus?.contentDescription ?: currentFocus?.javaClass?.simpleName}, touch mode ${window.decorView.isInTouchMode}")
         if (!hasFocus) gamepad.release()
+    }
+
+    // ---- The first input of each opening, for the log (what a controller sends differs by device) ----
+
+    private var noted = 0
+    private var notedStick = false
+
+    private fun note(event: KeyEvent) {
+        if (noted >= NOTE_MAX) return
+        noted++
+        Log.i(TAG, "key ${KeyEvent.keyCodeToString(event.keyCode)} ${if (event.action == KeyEvent.ACTION_DOWN) "down" else "up"}" +
+            " repeat ${event.repeatCount} source 0x${Integer.toHexString(event.source)} device ${event.deviceId}" +
+            " flags 0x${Integer.toHexString(event.flags)}, focused ${currentFocus?.contentDescription ?: currentFocus?.javaClass?.simpleName}")
+    }
+
+    private fun note(event: MotionEvent) {
+        if (noted >= NOTE_MAX) return
+        val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
+        val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+        val pushed = hatX != 0f || hatY != 0f || abs(event.getAxisValue(MotionEvent.AXIS_X)) >= 0.5f || abs(event.getAxisValue(MotionEvent.AXIS_Y)) >= 0.5f
+        // Stick drift arrives all the time: only its first event, then pushes.
+        if (!pushed && notedStick) return
+        notedStick = true
+        noted++
+        Log.i(TAG, "motion source 0x${Integer.toHexString(event.source)} device ${event.deviceId} hat $hatX,$hatY" +
+            " stick ${event.getAxisValue(MotionEvent.AXIS_X)},${event.getAxisValue(MotionEvent.AXIS_Y)}")
     }
 
     private fun dp(value: Int): Int = Look.dp(this, value)
 
     private companion object {
+        const val TAG = "CB2picker"
+        /** Input events logged per opening (see note). */
+        const val NOTE_MAX = 40
+        val arrows = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
         val selectKeys = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
         // dp; the pictures are 16:9. Four tiles and their gaps fit the 864 dp between the safe area's sides.
         const val TILE_WIDTH = 200

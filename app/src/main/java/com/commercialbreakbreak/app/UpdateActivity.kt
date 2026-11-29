@@ -56,7 +56,8 @@ class UpdateActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tv = Device.isTv(this)
-        gamepad = Gamepad(null) { dispatchKeyEvent(it) }
+        // Arrows made from the controller's D-pad or stick move the focus here (see Gamepad.moveFocus).
+        gamepad = Gamepad(null) { if (!dispatchKeyEvent(it)) Gamepad.moveFocus(this, it) }
         setFinishOnTouchOutside(false)
         val density = resources.displayMetrics.density
         message = TextView(this).apply {
@@ -328,6 +329,8 @@ class UpdateActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // The system's own key for a D-pad push the hat already made (see Gamepad.duplicate).
+        if (gamepad.duplicate(event)) return true
         gamepad.translate(event)?.let { return dispatchKeyEvent(it) }
         return super.dispatchKeyEvent(event)
     }
