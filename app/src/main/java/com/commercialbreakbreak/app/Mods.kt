@@ -5,9 +5,10 @@ import android.content.SharedPreferences
 import org.json.JSONObject
 
 /**
- * Mods: the app's changes to a service that the user can turn on and off (in [ModsActivity]), such
- * as ad removal, SponsorBlock or background play. Everything else the app does to make a service
- * work at all (Widevine set-up, layout, keys, video quality) is the service's core and not a mod.
+ * Mods: the app's changes to a service that the user can turn on and off (on its Settings screen,
+ * [ModsActivity]), such as ad removal, SponsorBlock or background play. Everything else the app does
+ * to make a service work at all (Widevine set-up, layout, keys, video quality) is the service's core
+ * and not a mod. ("Mods" is the code's name; users see "Settings".)
  *
  * Adding a mod: give it an entry in [all] with a permanent id ("<service>.<name>", or "app.<name>"
  * for one that isn't a service's), the services and form factors it applies to, and how it works:
@@ -36,7 +37,11 @@ object Mods {
         RESTART,
     }
 
-    /** One of a mod's options: [values] are (stored value, label), the first being the default unless [default] says. */
+    /**
+     * One of a mod's options: [values] are (stored value, label), the first being the default unless
+     * [default] says. An option of two values, one of them "off", is a switch on the Settings screen
+     * (see [isSwitch]).
+     */
     class Choice(
         val key: String,
         val title: String,
@@ -44,9 +49,28 @@ object Mods {
         val default: String = values.first().first,
         /** Another default on some services (SponsorBlock's off-topic music: skipped on YouTube Music). */
         val serviceDefaults: Map<String, String> = emptyMap(),
+        /** The services that show it; null for every service the mod has. */
+        val services: Set<String>? = null,
+        /** One line under a switch option's name on the Settings screen. */
+        val summary: String? = null,
+        /** Values stored by older versions, and what they stand for now ("ask" became "skip"). */
+        val migrate: Map<String, String> = emptyMap(),
     ) {
         fun defaultFor(service: String) = serviceDefaults[service] ?: default
         fun label(value: String) = values.firstOrNull { it.first == value }?.second ?: value
+        fun shownOn(service: String) = services == null || service in services
+
+        /** True for an on/off option: two values, one of them "off". */
+        val isSwitch get() = values.size == 2 && values.any { it.first == OFF }
+
+        /** A switch option's "on" value. */
+        val onValue get() = values.first { it.first != OFF }.first
+
+        /** What a stored value means now: itself, its migrated value, or null for one not known. */
+        fun read(stored: String?): String? {
+            val value = stored?.let { migrate[it] ?: it } ?: return null
+            return value.takeIf { v -> values.any { it.first == v } }
+        }
     }
 
     class Mod(
@@ -57,17 +81,31 @@ object Mods {
         val phone: Boolean = true,
         val group: Group,
         val title: String,
-        /** One line: what it does. */
+        /** One line: what you will notice. */
         val summary: String,
         val defaultTv: Boolean = true,
         val defaultPhone: Boolean = true,
         val choices: List<Choice> = emptyList(),
+        /**
+         * The title of a page of its own for [choices] ("Choose what to skip"), and its help line;
+         * null for switch options, shown under the mod while it is on.
+         */
+        val choicesPage: String? = null,
+        val choicesHelp: String? = null,
         val tvAssets: List<String> = emptyList(),
         val phoneAssets: List<String> = emptyList(),
         val apply: Apply = Apply.RELOAD,
-        /** Shown with the mod, in a warning colour: what turning it on may cost. */
+        /**
+         * What turning it on may cost: [riskLine] is shown in the mod's row in a warning colour, and
+         * turning it on asks first ([riskTitle], [risk], "Keep it off" / "Turn on").
+         */
+        val riskLine: String? = null,
+        val riskTitle: String? = null,
         val risk: String? = null,
-        /** Whose work or data it uses (code under a permissive licence, or a public API). */
+        /**
+         * Whose work or data it uses (code under a permissive licence, or a public API), as a short
+         * sentence: the screen joins a service's into one line at the end of its list.
+         */
         val credit: String? = null,
         /**
          * Mods that act on nearly every visit (ad removal) say they may not be working when they have
@@ -79,115 +117,136 @@ object Mods {
             (services == null || service in services) && (if (tv) this.tv else phone)
 
         fun default(tv: Boolean) = if (tv) defaultTv else defaultPhone
+
+        /** Its options as the given service shows them. */
+        fun choicesFor(service: String) = choices.filter { it.shownOn(service) }
     }
 
-    /** The skip-intro mods' option: on to also go to the next episode as the credits start. */
-    private val NEXT_EPISODE = Choice("next", "Next episode at the credits", listOf("off" to "Off", "on" to "On"))
+    const val OFF = "off"
 
-    /** Every mod, in the order the Mods screen lists them within a group. */
+    /** The skip-intro mods' option: on to also go to the next episode as the credits start. */
+    private val NEXT_EPISODE = Choice(
+        "next", "Also go to the next episode", listOf("off" to "Off", "on" to "On"),
+        summary = "When the credits start.",
+    )
+
+    private const val NO_AD_BREAKS = "No ad breaks in movies and shows. Live channels keep theirs."
+    private const val STILL_WATCHING = "No \"Are you still watching?\" pauses."
+    private const val ADS_CREDIT = "Ad removal is based on youtube-webos and TizenTube."
+
+    /** Every mod, in the order the Settings screen lists them within a group. */
     val all: List<Mod> = listOf(
         // Ads.
         Mod(
             id = "youtube.ads", services = setOf("youtube"), group = Group.ADS,
             title = "Remove ads",
-            summary = "Video ads and \"Sponsored\" banners and tiles are taken out of YouTube's data.",
+            summary = "No video ads or sponsored tiles.",
             tvAssets = listOf("youtube-ads.js"), phoneAssets = listOf("youtube-ads.js"),
-            credit = "Approach from youtube-webos and TizenTube (no code copied).",
+            // The approach of youtube-webos and TizenTube (no code copied).
+            credit = ADS_CREDIT,
             healthDays = 7,
         ),
         Mod(
             id = "tubi.ads", services = setOf("tubi"), group = Group.ADS,
-            title = "Skip ad breaks",
-            summary = "Tubi's ad server is blocked, so movies start at once and play with no breaks.",
+            title = "Remove ads",
+            summary = "Movies and shows play with no ad breaks.",
             healthDays = 7,
         ),
         Mod(
             id = "pluto.ads", services = setOf("pluto"), group = Group.ADS,
-            title = "Remove ad breaks",
-            summary = "Ads are cut out of movies and episodes (live channels keep theirs).",
+            title = "Remove ads",
+            summary = NO_AD_BREAKS,
             healthDays = 7,
         ),
         Mod(
             id = "paramount.ads", services = setOf("paramount"), phone = false, group = Group.ADS,
-            title = "Remove ad breaks",
-            summary = "On ad-supported plans, ads are cut out of movies and episodes (live channels keep theirs).",
+            title = "Remove ads",
+            summary = NO_AD_BREAKS,
             tvAssets = listOf("paramount-ads.js"),
         ),
         Mod(
             id = "x.ads", services = setOf("x"), tv = false, group = Group.ADS,
             title = "Remove promoted posts",
-            summary = "Promoted posts, accounts and trends are taken out of the timelines.",
+            summary = "No ads in your timeline.",
             phoneAssets = listOf("x-ads.js", "x-ads.css"),
-            credit = "Follows uBlock Origin's and EasyList's x.com rules (no code copied).",
+            // uBlock Origin's and EasyList's x.com rules (no code copied).
+            credit = "Ad removal follows uBlock Origin's and EasyList's rules.",
             healthDays = 7,
         ),
         Mod(
             id = "soundcloud.ads", services = setOf("soundcloud"), tv = false, group = Group.ADS,
-            title = "Block audio ads",
-            summary = "SoundCloud's ad requests are blocked, so tracks play without an ad first.",
+            title = "Remove ads",
+            summary = "Tracks play without an ad first.",
         ),
         Mod(
             id = "ytmusic.ads", services = setOf("ytmusic"), tv = false, group = Group.ADS,
             title = "Remove ads",
-            summary = "Ads are taken out of YouTube Music's data before they play.",
+            summary = "Songs play without ads.",
             phoneAssets = listOf("youtube-ads.js"),
-            credit = "Approach from youtube-webos and TizenTube (no code copied).",
+            credit = ADS_CREDIT,
         ),
         // Spotify's terms forbid blocking its ads and it closes accounts that do, so this stays off
         // until the user chooses it (Requests.kt's Spotify rules apply only while it is on).
         Mod(
             id = "spotify.ads", services = setOf("spotify"), tv = false, group = Group.ADS,
-            title = "Block ads",
+            title = "Remove ads",
             summary = "Spotify's ad audio, pictures and ad decisions are blocked.",
             defaultTv = false, defaultPhone = false,
-            risk = "Spotify's terms forbid ad blocking, and it can suspend or close accounts it catches. " +
-                "Use it at your own risk; an account you can afford to lose is safest.",
+            riskLine = "Spotify may close accounts that block ads.",
+            riskTitle = "Remove ads on Spotify?",
+            risk = "Spotify's rules forbid blocking ads. It can suspend or close your account, even a paid one. " +
+                "Only do this with an account you can afford to lose.",
         ),
 
         // Skips.
         Mod(
             id = "youtube.sponsorblock", services = setOf("youtube"), group = Group.SKIPS,
-            title = "SponsorBlock",
-            summary = "Skips, or offers to skip, the parts of videos that viewers have marked.",
-            // Skipped as before: sponsors, self-promotion and subscribe reminders. Asked ("Skip
-            // intro?"): parts some viewers want to see. Off-topic parts of music videos are for music
-            // services (YouTube Music gets it on once SponsorBlock runs there).
+            title = "Skip sponsors",
+            summary = "Jumps past sponsor messages inside videos.",
+            // Each category is skipped or played ("ask", from before, now skips). Skipped by default:
+            // sponsors, self-promotion and subscribe reminders. Off-topic parts of music videos are
+            // for music services (YouTube Music gets it once SponsorBlock runs there).
             choices = listOf(
                 "sponsor" to "Sponsors", "selfpromo" to "Self-promotion", "interaction" to "Subscribe reminders",
                 "intro" to "Intros", "outro" to "End cards and credits", "preview" to "Previews and recaps",
                 "filler" to "Filler and tangents", "music_offtopic" to "Non-music parts of music videos",
             ).map { (key, title) ->
                 Choice(
-                    key, title, listOf("skip" to "Skip", "ask" to "Ask", "off" to "Off"),
-                    default = when (key) {
-                        "sponsor", "selfpromo", "interaction" -> "skip"
-                        "music_offtopic" -> "off"
-                        else -> "ask"
-                    },
+                    key, title, listOf("skip" to "On", "off" to "Off"),
+                    default = if (key in setOf("sponsor", "selfpromo", "interaction")) "skip" else "off",
                     serviceDefaults = if (key == "music_offtopic") mapOf("ytmusic" to "skip") else emptyMap(),
+                    services = if (key == "music_offtopic") setOf("ytmusic") else null,
+                    migrate = mapOf("ask" to "skip"),
                 )
-            } + Choice("highlight", "Jump to the highlight", listOf("ask" to "Ask", "off" to "Off")),
+            } + Choice(
+                // On: the video jumps to its highlight as it starts (a controller's R3 does any time).
+                "highlight", "Jump to the best part", listOf("on" to "On", "off" to "Off"),
+                default = "off", migrate = mapOf("ask" to "on"),
+            ),
+            choicesPage = "Choose what to skip",
+            choicesHelp = "On: jumps past it. Off: plays it.",
             tvAssets = listOf("youtube.js"), phoneAssets = listOf("youtube.js"),
-            credit = "Segments from SponsorBlock (sponsor.ajay.app), a community database.",
+            // Segments from SponsorBlock, a community database.
+            credit = "Skips use SponsorBlock (sponsor.ajay.app).",
         ),
         Mod(
             id = "tubi.skipIntro", services = setOf("tubi"), phone = false, group = Group.SKIPS,
             title = "Skip intros and recaps",
-            summary = "Presses Tubi's own Skip Intro / Skip Recap button as it shows.",
+            summary = "Presses Skip Intro for you.",
             choices = listOf(NEXT_EPISODE),
             tvAssets = listOf("skip-intro.js"),
         ),
         Mod(
             id = "paramount.skipIntro", services = setOf("paramount"), phone = false, group = Group.SKIPS,
             title = "Skip intros and recaps",
-            summary = "Presses Paramount+'s own Skip Intro / Skip Recap button as it shows.",
+            summary = "Presses Skip Intro for you.",
             choices = listOf(NEXT_EPISODE),
             tvAssets = listOf("skip-intro.js"),
         ),
         Mod(
             id = "tubi.guestSkip", services = setOf("tubi"), phone = false, group = Group.SKIPS,
             title = "Skip the welcome screen",
-            summary = "Chooses \"Watch as Guest\" (sign in any time from Tubi's menu).",
+            summary = "Opens Tubi as a guest. Sign in any time from its menu.",
             tvAssets = listOf("tubi.js"),
         ),
 
@@ -195,65 +254,67 @@ object Mods {
         Mod(
             id = "youtube.stillWatching", services = setOf("youtube"), group = Group.PLAYBACK,
             title = "Keep playing",
-            summary = "No \"Video paused. Continue watching?\": YouTube's timer for it is taken out of its data.",
+            summary = STILL_WATCHING,
             defaultPhone = false,
             tvAssets = listOf("still-watching.js"), phoneAssets = listOf("still-watching.js"),
         ),
         Mod(
             id = "tubi.stillWatching", services = setOf("tubi"), phone = false, group = Group.PLAYBACK,
             title = "Keep playing",
-            summary = "Answers \"Are you still watching?\" with Continue Watching.",
+            summary = STILL_WATCHING,
             tvAssets = listOf("still-watching.js"),
         ),
         Mod(
             id = "paramount.stillWatching", services = setOf("paramount"), phone = false, group = Group.PLAYBACK,
             title = "Keep playing",
-            summary = "Answers \"Are you still watching?\" (live TV asks after 3 hours) by continuing.",
+            summary = STILL_WATCHING,
             tvAssets = listOf("still-watching.js"),
         ),
         Mod(
             id = "youtube.tvChapters", services = setOf("youtube"), phone = false, group = Group.PLAYBACK,
             title = "Chapters in one press",
-            summary = "Hold OK in a video (or press Y on a controller) to open its chapter list.",
+            summary = "Hold OK during a video to see its chapters.",
             tvAssets = listOf("youtube-tv-chapters.js"),
         ),
         Mod(
             id = "youtube.chaptersButton", services = setOf("youtube"), tv = false, group = Group.PLAYBACK,
             title = "Chapters button",
-            summary = "A button under the video names the chapter playing and opens the chapter list.",
+            summary = "A button under the video lists its chapters.",
             phoneAssets = listOf("youtube-chapters.js"),
         ),
         Mod(
             // Set per service, like every mod (see key()).
             id = "phone.backgroundPlay", services = setOf("youtube", "soundcloud", "spotify", "ytmusic"), tv = false,
             group = Group.PLAYBACK,
-            title = "Background play",
-            summary = "Playback goes on with the app in the background or the screen off.",
+            title = "Play in the background",
+            summary = "Keeps playing when you leave the app or lock the screen.",
             apply = Apply.RESTART,
         ),
-
-        // Tools.
-        Mod(
-            id = SleepTimer.ID, services = null, group = Group.NATIVE,
-            title = "Sleep timer",
-            summary = "Turn it on to pause playback (or close the service) after a while. It turns itself off.",
-            defaultTv = false, defaultPhone = false,
-            choices = listOf(
-                Choice(SleepTimer.MINUTES, "After", listOf(15, 30, 45, 60, 90, 120).map { "$it" to "$it minutes" }, default = "30"),
-                Choice(SleepTimer.ACTION, "Then", listOf(SleepTimer.PAUSE to "Pause", SleepTimer.CLOSE to "Close the service")),
-            ),
-            apply = Apply.NOW,
-        ),
     ) + listOf("youtube", "ytmusic", "x", "spotify", "soundcloud").map { service ->
-        // Privacy: one per service with share links that carry tracking (Bluesky's don't).
+        // Privacy: one per service with share links that carry tracking (Bluesky's don't). YouTube's
+        // links out also skip its redirect.
         Mod(
             id = "$service.cleanLinks", services = setOf(service), tv = false, group = Group.PRIVACY,
             title = "Clean links",
-            summary = "Links you copy or share lose their tracking (si=, utm_…, fbclid, …)" +
-                if (service == "youtube") ", and links out skip YouTube's redirect." else ".",
+            summary = "Links you share or copy leave out tracking codes.",
             phoneAssets = listOf("clean-links.js"),
         )
-    }
+    } + listOf(
+        // Tools: always last.
+        Mod(
+            id = SleepTimer.ID, services = null, group = Group.NATIVE,
+            title = "Sleep timer",
+            summary = "Pause after a set time.",
+            defaultTv = false, defaultPhone = false,
+            choices = listOf(
+                Choice(SleepTimer.MINUTES, "After", SleepTimer.LENGTHS.map { "$it" to SleepTimer.lengthLabel(it) }, default = "30"),
+                Choice(SleepTimer.ACTION, "When time is up", listOf(SleepTimer.PAUSE to "Pause", SleepTimer.CLOSE to "Close the app")),
+            ),
+            choicesPage = "Sleep timer",
+            choicesHelp = "Works in every service.",
+            apply = Apply.NOW,
+        ),
+    )
 
     private val byId = all.associateBy { it.id }
 
@@ -262,6 +323,14 @@ object Mods {
     /** The mods of a service on this form factor, in the screen's order: by group, then as listed. */
     fun of(service: String, tv: Boolean): List<Mod> =
         all.filter { it.appliesTo(service, tv) }.sortedBy { it.group.ordinal }
+
+    /**
+     * The service's credits as one line for the end of its Settings screen (SponsorBlock's first),
+     * or null if its mods use no one's work.
+     */
+    fun creditLine(mods: List<Mod>): String? =
+        mods.sortedBy { if (it.group == Group.SKIPS) 0 else 1 }.mapNotNull { it.credit }.distinct()
+            .takeIf { it.isNotEmpty() }?.joinToString(" ")
 
     fun prefs(context: Context): SharedPreferences = context.getSharedPreferences("mods", Context.MODE_PRIVATE)
 
@@ -275,8 +344,7 @@ object Mods {
         else prefs(context).getBoolean(key(service, mod), mod.default(tv))
 
     fun choice(context: Context, service: String, mod: Mod, choice: Choice): String =
-        prefs(context).getString(choiceKey(service, mod, choice), null)?.takeIf { v -> choice.values.any { it.first == v } }
-            ?: choice.defaultFor(service)
+        choice.read(prefs(context).getString(choiceKey(service, mod, choice), null)) ?: choice.defaultFor(service)
 
     fun set(context: Context, service: String, mod: Mod, on: Boolean) {
         if (mod.id == SleepTimer.ID) return if (on) startSleepTimer(context, service, mod) else SleepTimer.cancel(context)
@@ -296,21 +364,27 @@ object Mods {
         SleepTimer.start(context, choice(context, service, mod, minutes).toInt())
     }
 
-    /** "Turn all mods off for this service". */
-    fun allOff(context: Context, service: String, tv: Boolean) {
-        val edit = prefs(context).edit()
-        for (mod in of(service, tv)) edit.putBoolean(key(service, mod), false)
-        edit.apply()
-        SleepTimer.cancel(context)
-    }
+    /**
+     * True if any of the service's settings differ from the defaults (the screen then offers "Use
+     * recommended settings"). The sleep timer is a tool, not a setting: it doesn't count.
+     */
+    fun differsFromDefaults(context: Context, service: String, tv: Boolean): Boolean =
+        of(service, tv).filter { it.id != SleepTimer.ID }.any { mod ->
+            isOn(context, service, tv, mod) != mod.default(tv) ||
+                mod.choicesFor(service).any { choice(context, service, mod, it) != it.defaultFor(service) }
+        }
 
-    /** "Reset to defaults": forgets every choice made for the service, so its mods follow the defaults again. */
+    /**
+     * "Use recommended settings": forgets every choice made for the service, so its mods follow the
+     * defaults again. The sleep timer, a tool rather than a setting, is left as it is.
+     */
     fun reset(context: Context, service: String) {
         val prefs = prefs(context)
         val edit = prefs.edit()
-        for (name in prefs.all.keys) if (name.startsWith("$service|")) edit.remove(name)
+        for (name in prefs.all.keys) {
+            if (name.startsWith("$service|") && !name.startsWith("$service|${SleepTimer.ID}")) edit.remove(name)
+        }
         edit.apply()
-        SleepTimer.cancel(context)
     }
 
     /**

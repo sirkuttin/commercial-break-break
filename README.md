@@ -8,9 +8,9 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 
 ![The Commercial Break² picker on a TV: Tubi, YouTube, Pluto TV and Paramount+](docs/screenshots/picker.png)
 
-| <img src="docs/screenshots/tv-choose-services.png" alt="Choosing services on a TV" width="300"> | <img src="docs/screenshots/tv-guide-xbox.png" alt="The controller guide over a paused video" width="220"> | <img src="docs/screenshots/tv-mods.png" alt="The Mods screen on a TV" width="300"> | <img src="docs/screenshots/phone-choose-services.png" alt="Choosing services on a phone" width="140"> |
+| <img src="docs/screenshots/tv-choose-services.png" alt="Choosing services on a TV" width="300"> | <img src="docs/screenshots/tv-guide-xbox.png" alt="The controller guide over a paused video" width="220"> | <img src="docs/screenshots/tv-settings.png" alt="The Settings screen on a TV" width="300"> | <img src="docs/screenshots/phone-choose-services.png" alt="Choosing services on a phone" width="140"> |
 |:---:|:---:|:---:|:---:|
-| [Choose your services](docs/guide.md#first-run-choosing-your-services) | [Controller guide](docs/guide.md#with-a-game-controller) | [Mods](docs/guide.md#mods) | [On a phone](docs/guide.md#on-a-phone-or-tablet) |
+| [Choose your services](docs/guide.md#first-run-choosing-your-services) | [Controller guide](docs/guide.md#with-a-game-controller) | [Settings](docs/guide.md#settings) | [On a phone](docs/guide.md#on-a-phone-or-tablet) |
 
 ## Highlights
 
@@ -20,7 +20,7 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 - **Game controllers welcome.** A small prompt and a full guide show what each button does, drawn as your controller (Xbox, PlayStation or Nintendo).
 - **Only the services you use.** Pick them on first run; add a home-screen tile for each.
 - **Phones too.** The same services plus SoundCloud, Spotify, YouTube Music, X and Bluesky, with background play for video and music.
-- **You're in charge.** Every change is a [mod](docs/guide.md#mods) you can switch off.
+- **You're in charge.** Every change is a [setting](docs/guide.md#settings) you can switch off.
 - **Small and self-updating.** About 1 MB, one APK for every device. New versions install from inside the app.
 
 ## Services

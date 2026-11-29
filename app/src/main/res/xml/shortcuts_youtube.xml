@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A phone icon's long-press menu: its Mods screen (ModsActivity), "Choose services"
+<!-- A phone icon's long-press menu: its Settings screen (ModsActivity), "Choose services"
      (PhoneSetupActivity) and "Check for updates"
      (UpdateActivity). One file per icon, since
      shortcut ids must be unique within the app. -->

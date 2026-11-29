@@ -1,13 +1,17 @@
 package com.commercialbreakbreak.app
 
 import android.app.Activity
-import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -18,19 +22,22 @@ import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Switch
 import android.widget.TextView
-import android.widget.Toast
 
 /**
- * The Mods screen of one service (see [Mods]): its mods by group, each on or off, with their options.
- * On a TV it is driven by the D-pad: groups on the left, the group's mods on the right; OK turns the
- * focused mod on or off, Right opens its options (OK changes one), Back goes back. On a phone it is a
- * list of switches. Changes are stored at once; an open service applies them as it comes back to the
- * screen (reloading its page at the same address, see ServiceActivity.applyMods).
+ * The Settings screen of one service (the code calls them mods, see [Mods]): one flat list of its
+ * mods, each a switch, in the registry's order. An on/off option of a mod is a smaller switch under
+ * it, shown while the mod is on; a mod with many options opens a page of its own ("Choose what to
+ * skip", the sleep timer). A risky mod asks before it turns on. "Use recommended settings" shows once
+ * anything differs from the defaults, and the mods' credits are one line at the end.
  *
- * Opened from the picker (hold OK on a service), from inside a TV service (a controller's L3 or
- * Select, or holding Menu), and from a phone icon's long-press menu.
+ * On a TV: Up and Down move, OK changes, Back leaves (from a page, back to the list); Left and Right
+ * do nothing. On a phone: tap a row. Changes are stored at once; an open service applies them as it
+ * comes back to the screen (see ServiceActivity.applyMods, which says "Settings applied" if it had to
+ * reload).
+ *
+ * Opened from the picker (hold OK on a service), from inside a TV service (holding Menu, or the
+ * controller guide's "CB² settings" button), and from a phone icon's long-press menu.
  */
 class ModsActivity : Activity() {
 
@@ -42,29 +49,45 @@ class ModsActivity : Activity() {
     private var hints: ButtonHints? = null
     private var replaying = false
 
-    // TV: the group shown on the right, its buttons, and the list (or a mod's options) there.
-    private var group: Mods.Group? = null
-    private val groupButtons = mutableMapOf<Mods.Group, TextView>()
-    private lateinit var list: LinearLayout
-    private lateinit var listScroll: ScrollView
-    private lateinit var detail: TextView
-    /** The mod whose options are shown, or null for the group's list. */
-    private var optionsOf: Mods.Mod? = null
-    /** True while the right side is rebuilt: the focus it loses lands on a group, which mustn't switch groups. */
-    private var rebuilding = false
-
-    private fun clearList() {
-        rebuilding = true
-        list.removeAllViews()
-        rebuilding = false
-    }
+    private lateinit var root: FrameLayout
+    /** Holds the page shown (the list, or a mod's own page), rebuilt on every change. */
+    private lateinit var pageHolder: FrameLayout
+    private var scroll: ScrollView? = null
+    /** The mod whose own page is open, or null for the list. */
+    private var page: Mods.Mod? = null
+    /** TV: the focusable rows in order, for Up and Down. */
+    private val rows = mutableListOf<View>()
+    /** The confirmation over the screen, and its buttons ("Keep it off" first). */
+    private var dialog: View? = null
+    /** The row the confirmation is for, which gets the focus back. */
+    private var dialogFor: String? = null
+    private val dialogButtons = mutableListOf<View>()
+    /** True while the screen is rebuilt: the row that gets focus back doesn't animate. */
+    private var restoring = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         tv = Device.isTv(this)
-        // A phone gets the system's own look for switches and dialogs, with its status bar.
+        // A phone keeps its status bar (drawn over, see the insets below).
         if (!tv) setTheme(android.R.style.Theme_DeviceDefault_NoActionBar)
         super.onCreate(savedInstanceState)
         gamepad = Gamepad(null) { replay(it) }
+        root = FrameLayout(this).apply { setBackgroundColor(BACKGROUND) }
+        pageHolder = FrameLayout(this)
+        root.addView(pageHolder, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        if (tv) {
+            // The controller guide (hold Start or press Select) for this screen.
+            val hints = ButtonHints(this) { dispatchKeyEvent(it) }
+            this.hints = hints
+            root.addView(hints, ButtonHints.overlayParams())
+        } else if (Build.VERSION.SDK_INT >= 30) {
+            // Edge to edge (Android 15 and later draw under the system bars): keep between them.
+            root.setOnApplyWindowInsetsListener { v, insets ->
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                insets
+            }
+        }
+        setContentView(root)
         show()
     }
 
@@ -72,15 +95,14 @@ class ModsActivity : Activity() {
         service = intent.getStringExtra(SERVICE) ?: return finish()
         serviceName = serviceName(service)
         mods = Mods.of(service, tv)
-        groupButtons.clear()
-        group = null
-        optionsOf = null
-        if (tv) showTv() else showPhone()
+        page = null
+        closeDialog()
+        render(intent.getStringExtra(FOCUS)?.takeIf { id -> mods.any { it.id == id } }, keepScroll = false)
     }
 
     // Shown again (a phone shortcut brings back the screen left open, maybe for another service):
     // settings may have changed meanwhile, so it is drawn afresh.
-    override fun onNewIntent(intent: android.content.Intent) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         show()
@@ -100,387 +122,508 @@ class ModsActivity : Activity() {
         return activity?.loadLabel(packageManager)?.toString()?.removeSuffix(" CB²") ?: id
     }
 
-    private fun groups(): List<Mods.Group> = mods.map { it.group }.distinct()
-
     private fun isOn(mod: Mods.Mod) = Mods.isOn(this, service, tv, mod)
 
-    private fun toggle(mod: Mods.Mod) {
-        Mods.set(this, service, mod, !isOn(mod))
-    }
+    private fun choiceOn(mod: Mods.Mod, choice: Mods.Choice) = Mods.choice(this, service, mod, choice) != Mods.OFF
 
-    /** The mod's one-line state under its summary: its options as set, and any health warning. */
-    private fun sleepStatus(mod: Mods.Mod): String? =
-        if (mod.id != SleepTimer.ID) null
-        else SleepTimer.describe(this, Mods.choice(this, service, mod, mod.choices.first { it.key == SleepTimer.ACTION }))
+    /** Mods whose row opens their page rather than being a switch (the sleep timer). */
+    private fun opensPage(mod: Mods.Mod) = mod.id == SleepTimer.ID
 
-    private fun healthStatus(mod: Mods.Mod): String? =
-        "May not be working: on for ${mod.healthDays} days without acting once.".takeIf { isOn(mod) && Mods.mayNotWork(this, service, mod) }
+    // ---- Building the screen --------------------------------------------------------------------
 
-    private fun status(mod: Mods.Mod): String = listOfNotNull(
-        sleepStatus(mod),
-        mod.choices.takeIf { it.isNotEmpty() && (isOn(mod) || mod.id == SleepTimer.ID) }?.joinToString(" · ") { "${it.title}: ${it.label(Mods.choice(this, service, mod, it))}" },
-        healthStatus(mod),
-    ).joinToString("\n")
+    /**
+     * Draws the page shown afresh, with the focus (TV) on the row tagged [focus] (else the first), and
+     * on a phone where it was scrolled to.
+     */
+    private fun render(focus: String? = null, keepScroll: Boolean = true) {
+        val scrollY = if (keepScroll) scroll?.scrollY ?: 0 else 0
+        pageHolder.removeAllViews()
+        rows.clear()
+        val current = page
+        val title = current?.choicesPage ?: "$serviceName settings"
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (current == null) fillList(body) else if (opensPage(current)) fillSleepPage(body, current) else fillChoicesPage(body, current)
 
-    private fun allOff() {
-        Mods.allOff(this, service, tv)
-        Toast.makeText(this, "All mods are off for $serviceName", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun reset() {
-        Mods.reset(this, service)
-        Toast.makeText(this, "$serviceName's mods are back to their defaults", Toast.LENGTH_SHORT).show()
-    }
-
-    // ---- TV -------------------------------------------------------------------------------------
-
-    private fun showTv() {
-        val root = FrameLayout(this).apply { setBackgroundColor(BACKGROUND) }
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(48), dp(32), dp(48), dp(72))
-        }
-        column.addView(text("Mods · $serviceName", 30f, Color.WHITE).apply { typeface = Typeface.DEFAULT_BOLD })
-        column.addView(text("OK turns a mod on or off, Right shows its options. Changes apply as you return to $serviceName (it reloads).", 15f, DIM_TEXT),
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4); bottomMargin = dp(20) })
-
-        val panes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        for (g in groups()) {
-            val button = pill(g.title) { }
-            button.setOnFocusChangeListener { _, focused ->
-                styleGroup(button, g, focused)
-                if (focused && !rebuilding && (group != g || optionsOf != null)) showGroup(g)
-            }
-            button.setOnKeyListener { _, keyCode, event ->
-                if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && event.action == KeyEvent.ACTION_DOWN) {
-                    list.getChildAt(0)?.requestFocus()
-                    true
-                } else {
-                    false
-                }
-            }
-            button.setOnClickListener { list.getChildAt(0)?.requestFocus() }
-            groupButtons[g] = button
-            left.addView(button, LinearLayout.LayoutParams(dp(200), LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
-        }
-        left.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        for ((label, action) in listOf("Turn all off" to ::allOff, "Reset to defaults" to ::reset)) {
-            val button = pill(label) {
-                action()
-                group?.let { showGroup(it) }
-            }
-            button.setOnFocusChangeListener { v, focused -> stylePill(v as TextView, focused, selected = false) }
-            left.addView(button, LinearLayout.LayoutParams(dp(200), LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
-        }
-        panes.addView(left, LinearLayout.LayoutParams(dp(200), LinearLayout.LayoutParams.MATCH_PARENT).apply { marginEnd = dp(32) })
-
-        val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        listScroll = ScrollView(this).apply {
-            isFillViewport = true
+        val scroll = ScrollView(this).apply {
             isFocusable = false
-            addView(list)
+            isVerticalScrollBarEnabled = !tv
+            // Clipped, so rows scrolled up don't draw over the header; the body's side padding
+            // leaves room for the focused row's growth.
+            addView(body)
         }
-        right.addView(listScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        detail = text("", 15f, DIM_TEXT).apply { gravity = Gravity.START }
-        right.addView(detail, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
-        panes.addView(right, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
-        column.addView(panes, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        root.addView(column)
-        // The controller guide (hold Start or Select) for this screen.
-        val hints = ButtonHints(this) { dispatchKeyEvent(it) }
-        this.hints = hints
-        root.addView(hints, ButtonHints.overlayParams())
-        setContentView(root)
-
-        if (mods.isEmpty()) {
-            list.addView(text("$serviceName has no mods yet.", 18f, DIM_TEXT).apply { gravity = Gravity.START })
-            return
-        }
-        val first = intent.getStringExtra(FOCUS)?.let { Mods.byId(it) }?.takeIf { it in mods } ?: mods.first()
-        showGroup(first.group)
-        (list.findViewWithTag<View>(first.id) ?: groupButtons[first.group])?.requestFocus()
-    }
-
-    private fun styleGroup(button: TextView, g: Mods.Group, focused: Boolean) = stylePill(button, focused, selected = g == group)
-
-    private fun showGroup(g: Mods.Group) {
-        group = g
-        optionsOf = null
-        for ((other, button) in groupButtons) styleGroup(button, other, button.isFocused)
-        clearList()
-        for (mod in mods.filter { it.group == g }) list.addView(modRow(mod), rowParams())
-        detail.text = ""
-        hints?.setScreen(ButtonHints.modsScreen(serviceName, "On / off"))
-    }
-
-    /** A mod's row on the TV: title, summary and options; On or Off on the right. */
-    private fun modRow(mod: Mods.Mod): View = row(mod.id) { title, summary, state ->
-        fun update() {
-            val on = isOn(mod)
-            title.text = mod.title + if (mod.choices.isNotEmpty()) "   ›" else ""
-            summary.text = listOf(mod.summary, status(mod)).filter { it.isNotEmpty() }.joinToString("\n")
-            state.text = if (on) "On" else "Off"
-            (state.background as GradientDrawable).setColor(if (on) ON else OFF)
-        }
-        update()
-        setOnClickListener {
-            toggle(mod)
-            update()
-        }
-        setOnKeyListener { _, keyCode, event ->
-            if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
-            when (keyCode) {
-                KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                    if (mod.choices.isNotEmpty()) showOptions(mod)
-                    true
-                }
-                KeyEvent.KEYCODE_DPAD_LEFT -> {
-                    groupButtons[mod.group]?.requestFocus()
-                    true
-                }
-                else -> false
+        this.scroll = scroll
+        val help = current?.choicesHelp?.let { if (tv && current.id != SleepTimer.ID) "$it OK turns a row on or off." else it }
+        if (tv) {
+            val column = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(Look.SAFE_SIDE), dp(Look.SAFE_TOP), dp(Look.SAFE_SIDE), 0)
+                clipChildren = false
+                clipToPadding = false
             }
+            column.addView(header(title, badge = current == null, 28f), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)))
+            if (help != null) {
+                column.addView(text(help, 16f, DIM), params(top = 6))
+            }
+            // The list is 640 dp wide; the scroll runs to the screen's foot, its end kept in the safe area.
+            body.setPadding(dp(8), dp(6), dp(8), dp(Look.SAFE_TOP))
+            column.addView(scroll, LinearLayout.LayoutParams(dp(640 + 16), 0, 1f).apply {
+                topMargin = dp(if (help != null) 10 else 20)
+                marginStart = -dp(8)
+            })
+            pageHolder.addView(column)
+            hints?.setScreen(ButtonHints.modsScreen(title))
+        } else {
+            val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            column.addView(phoneBar(title, badge = current == null), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
+            if (help != null) column.addView(text(help, 14f, DIM).apply { setPadding(dp(16), dp(4), dp(16), dp(14)) })
+            column.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            pageHolder.addView(column)
         }
-        setOnFocusChangeListener { v, focused ->
-            styleRow(v, focused)
-            if (focused) detail.text = detailOf(mod)
+        if (tv) {
+            val target = rows.firstOrNull { it.tag == focus } ?: rows.firstOrNull()
+            restoring = true
+            target?.requestFocus()
+            restoring = false
+            if (keepScroll) scroll.post { scroll.scrollTo(0, scrollY); target?.let { reveal(it) } }
+        } else if (keepScroll) {
+            scroll.post { scroll.scrollTo(0, scrollY) }
         }
     }
 
-    /** What the bottom of the TV screen says about the focused mod: its risk and its credit. */
-    private fun detailOf(mod: Mods.Mod): CharSequence = listOfNotNull(
-        mod.risk?.let { "⚠ $it" },
-        mod.credit,
-    ).joinToString("\n")
-
-    /** A mod's options in place of the list: OK steps through an option's values, Left or Back returns. */
-    private fun showOptions(mod: Mods.Mod) {
-        optionsOf = mod
-        clearList()
-        list.addView(text("${mod.title}: options", 20f, Color.WHITE).apply { gravity = Gravity.START; typeface = Typeface.DEFAULT_BOLD },
-            rowParams())
-        for (choice in mod.choices) {
-            list.addView(row("${mod.id}.${choice.key}") { title, summary, state ->
-                summary.visibility = View.GONE
-                title.text = choice.title
-                fun update() {
-                    state.text = choice.label(Mods.choice(context, service, mod, choice))
-                    (state.background as GradientDrawable).setColor(OFF)
-                }
-                update()
-                setOnClickListener {
-                    val values = choice.values.map { it.first }
-                    val next = values[(values.indexOf(Mods.choice(context, service, mod, choice)) + 1) % values.size]
-                    Mods.setChoice(context, service, mod, choice, next)
-                    update()
-                }
-                setOnKeyListener { _, keyCode, event ->
-                    if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT && event.action == KeyEvent.ACTION_DOWN) {
-                        closeOptions()
-                        true
-                    } else {
-                        false
+    /** The main list: each mod, its options under it while it is on, the reset and the credits. */
+    private fun fillList(body: LinearLayout) {
+        if (mods.isEmpty()) body.addView(text("$serviceName has no settings yet.", if (tv) 18f else 16f, DIM).apply { if (!tv) setPadding(dp(16), dp(16), dp(16), 0) })
+        for (mod in mods) {
+            val on = isOn(mod)
+            body.addView(modRow(mod, on), rowParams(main = true))
+            if (on && !opensPage(mod)) {
+                if (mod.choicesPage != null) {
+                    body.addView(childRow("${mod.id}.page", mod.choicesPage, null, chevron = true) { openPage(mod) }, rowParams(main = false))
+                } else {
+                    for (choice in mod.choicesFor(service).filter { it.isSwitch }) {
+                        body.addView(childRow("${mod.id}.${choice.key}", choice.title, choice.summary, switch = choiceOn(mod, choice)) {
+                            Mods.setChoice(this, service, mod, choice, if (choiceOn(mod, choice)) Mods.OFF else choice.onValue)
+                            render("${mod.id}.${choice.key}")
+                        }, rowParams(main = false))
                     }
                 }
-                setOnFocusChangeListener { v, focused -> styleRow(v, focused) }
-            }, rowParams())
+            }
+            if (!tv) body.addView(divider())
         }
-        detail.text = if (isOn(mod)) "" else "${mod.title} is off: these apply once it is on."
-        list.getChildAt(1)?.requestFocus()
-        listScroll.scrollTo(0, 0)
-        hints?.setScreen(ButtonHints.modsScreen(serviceName, "Change"))
+        if (Mods.differsFromDefaults(this, service, tv)) {
+            body.addView(plainRow(RESET, "Use recommended settings") {
+                Mods.reset(this, service)
+                scroll?.scrollTo(0, 0)
+                render(null, keepScroll = false)
+            }, rowParams(main = false).apply { topMargin = dp(if (tv) 4 else 8) })
+        }
+        Mods.creditLine(mods)?.let { credit ->
+            body.addView(text(credit, if (tv) 14f else 13f, CREDIT).apply {
+                if (tv) setPadding(dp(16), dp(8), dp(16), 0) else setPadding(dp(16), dp(14), dp(16), dp(14))
+                setLineSpacing(0f, 1.25f)
+            })
+        }
     }
 
-    private fun closeOptions() {
-        val mod = optionsOf ?: return
-        showGroup(mod.group)
-        list.findViewWithTag<View>(mod.id)?.requestFocus()
+    /** A mod's row: name, its one line (or its risk, or the health warning), and its switch or value. */
+    private fun modRow(mod: Mods.Mod, on: Boolean): View {
+        val sleep = opensPage(mod)
+        val (line, warn) = when {
+            mod.riskLine != null -> mod.riskLine to true
+            on && Mods.mayNotWork(this, service, mod) -> HEALTH to true
+            sleep -> (SleepTimer.describe(this, Mods.choice(this, service, mod, mod.choices.first { it.key == SleepTimer.ACTION })) ?: mod.summary) to false
+            else -> mod.summary to false
+        }
+        val row = row(mod.id, main = true)
+        row.addView(texts(mod.title, line, if (warn) AMBER else DIM, main = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (sleep) {
+            row.addView(text(if (on) "On" else "Off", if (tv) 18f else 15f, CHILD, medium = true))
+            row.addView(chevron())
+            row.setOnClickListener { openPage(mod) }
+        } else {
+            row.addView(SwitchView(this, tv, on), switchParams())
+            row.setOnClickListener {
+                if (!isOn(mod) && mod.risk != null) {
+                    confirm(mod)
+                } else {
+                    Mods.set(this, service, mod, !isOn(mod))
+                    render(mod.id)
+                }
+            }
+        }
+        return row
     }
 
-    /** A focusable row: [build] fills in its title, summary and the state on its right. */
-    private fun row(tag: String, build: LinearLayout.(TextView, TextView, TextView) -> Unit): View = LinearLayout(this).apply {
+    /** A row under a mod, indented: an on/off option, or the way to the mod's own page. */
+    private fun childRow(tag: String, title: String, summary: String?, switch: Boolean? = null, chevron: Boolean = false, onClick: () -> Unit): View {
+        val row = row(tag, main = false)
+        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(text(title, if (tv) 18f else 16f, CHILD, medium = true))
+        summary?.let { texts.addView(text(it, if (tv) 14f else 13f, DIM).apply { singleLine() }) }
+        row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        switch?.let { row.addView(SwitchView(this, tv, it), switchParams()) }
+        if (chevron) row.addView(chevron())
+        row.setOnClickListener { onClick() }
+        return row
+    }
+
+    /** A plain text button row ("Use recommended settings"). */
+    private fun plainRow(tag: String, label: String, onClick: () -> Unit): View {
+        // Lined up with the mods' names, not indented like an option.
+        val row = row(tag, main = false).apply { setPaddingRelative(dp(16), paddingTop, paddingEnd, paddingBottom) }
+        row.addView(text(label, if (tv) 18f else 16f, TEXT, medium = true))
+        row.setOnClickListener { onClick() }
+        return row
+    }
+
+    /** "Choose what to skip": each option a switch. */
+    private fun fillChoicesPage(body: LinearLayout, mod: Mods.Mod) {
+        for (choice in mod.choicesFor(service)) {
+            val tag = "${mod.id}.${choice.key}"
+            val row = pageRow(tag)
+            row.addView(text(choice.title, if (tv) 19f else 16f, TEXT, bold = tv), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(SwitchView(this, tv, choiceOn(mod, choice)), switchParams())
+            row.setOnClickListener {
+                Mods.setChoice(this, service, mod, choice, if (choiceOn(mod, choice)) Mods.OFF else choice.onValue)
+                render(tag)
+            }
+            body.addView(row, pageRowParams())
+            if (!tv) body.addView(divider())
+        }
+    }
+
+    /** The sleep timer's page: Off or a length (choosing one starts it), then what happens at the end. */
+    private fun fillSleepPage(body: LinearLayout, mod: Mods.Mod) {
+        val minutes = mod.choices.first { it.key == SleepTimer.MINUTES }
+        val action = mod.choices.first { it.key == SleepTimer.ACTION }
+        val running = isOn(mod)
+        val chosen = Mods.choice(this, service, mod, minutes)
+        val options = listOf(Mods.OFF to "Off") + minutes.values
+        for ((value, label) in options) {
+            val tag = "${mod.id}.$value"
+            val ticked = if (value == Mods.OFF) !running else running && value == chosen
+            val row = pageRow(tag)
+            row.addView(text(label, if (tv) 19f else 16f, TEXT, bold = tv), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(text(if (ticked) "✓" else "", if (tv) 22f else 20f, ON, bold = true).apply { gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.WRAP_CONTENT))
+            row.setOnClickListener {
+                if (value == Mods.OFF) {
+                    Mods.set(this, service, mod, false)
+                } else {
+                    Mods.setChoice(this, service, mod, minutes, value)
+                    Mods.set(this, service, mod, true)
+                }
+                render(tag)
+            }
+            body.addView(row, pageRowParams())
+            if (!tv) body.addView(divider())
+        }
+        val tag = "${mod.id}.${action.key}"
+        val row = pageRow(tag)
+        row.addView(text(action.title, if (tv) 19f else 16f, TEXT, bold = tv), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val now = Mods.choice(this, service, mod, action)
+        if (tv) {
+            row.addView(text(action.label(now), 18f, CHILD, medium = true))
+            row.setOnClickListener {
+                val values = action.values.map { it.first }
+                Mods.setChoice(this, service, mod, action, values[(values.indexOf(now) + 1) % values.size])
+                render(tag)
+            }
+        } else {
+            row.addView(segmented(action.values, now) { value ->
+                Mods.setChoice(this, service, mod, action, value)
+                render(tag)
+            })
+        }
+        body.addView(row, pageRowParams().apply { topMargin = dp(if (tv) 10 else 0) })
+    }
+
+    private fun openPage(mod: Mods.Mod) {
+        page = mod
+        render(null, keepScroll = false)
+    }
+
+    /** Back from a mod's page: the list, with the focus on the row that opened it. */
+    private fun closePage() {
+        val mod = page ?: return
+        page = null
+        render(if (opensPage(mod)) mod.id else "${mod.id}.page", keepScroll = false)
+    }
+
+    // ---- The confirmation for a risky mod ---------------------------------------------------------
+
+    /** Asks before [mod] turns on ([Mods.Mod.risk]): "Keep it off" (focused; also Back) or "Turn on". */
+    private fun confirm(mod: Mods.Mod) {
+        closeDialog()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(DIALOG, 16, 1, DIALOG_BORDER)
+            setPadding(dp(if (tv) 32 else 22), dp(if (tv) 28 else 22), dp(if (tv) 32 else 22), dp(if (tv) 24 else 18))
+            isClickable = true // touches on it don't reach the scrim
+        }
+        box.addView(text(mod.riskTitle ?: mod.title, if (tv) 24f else 20f, TEXT, bold = true))
+        box.addView(text(mod.risk ?: "", if (tv) 18f else 15f, DIALOG_TEXT).apply { setLineSpacing(0f, 1.3f) }, params(top = 10))
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+        }
+        dialogButtons.clear()
+        val keep = dialogButton("Keep it off", PRIMARY, Color.WHITE) { closeDialog() }
+        val turnOn = dialogButton("Turn on", WARN_BG, AMBER) {
+            closeDialog()
+            Mods.set(this, service, mod, true)
+            render(mod.id)
+        }
+        for ((i, button) in listOf(keep, turnOn).withIndex()) {
+            dialogButtons += button
+            buttons.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(if (tv) 48 else 44)).apply { if (i > 0) marginStart = dp(10) })
+        }
+        box.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) })
+        val scrim = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(0x99, 0, 0, 0)) // 60 %
+            isClickable = true
+            setOnClickListener { closeDialog() }
+            addView(box, FrameLayout.LayoutParams(dp(if (tv) 560 else 312), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        }
+        dialog = scrim
+        dialogFor = mod.id
+        root.addView(scrim, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        if (tv) keep.requestFocus()
+    }
+
+    private fun dialogButton(label: String, fill: Int, colour: Int, onClick: () -> Unit) = text(label, if (tv) 17f else 16f, colour, bold = true).apply {
+        gravity = Gravity.CENTER
+        setPadding(dp(if (tv) 22 else 16), 0, dp(if (tv) 22 else 16), 0)
+        isFocusable = tv
+        isClickable = true
+        background = rounded(fill, if (tv) 24 else 22, 3, Color.TRANSPARENT)
+        setOnFocusChangeListener { v, focused -> v.background = rounded(fill, if (tv) 24 else 22, 3, if (focused) Color.WHITE else Color.TRANSPARENT) }
+        setOnClickListener { onClick() }
+    }
+
+    /** Closes the confirmation (as "Keep it off"), the focus back on the row it was for. */
+    private fun closeDialog() {
+        val shown = dialog ?: return
+        dialog = null
+        dialogButtons.clear()
+        root.removeView(shown)
+        if (tv) rows.firstOrNull { it.tag == dialogFor }?.requestFocus()
+    }
+
+    // ---- Views ----------------------------------------------------------------------------------
+
+    /** A row: [main] for a mod (a card), otherwise a lighter, indented one. Focusable on a TV. */
+    private fun row(tag: String, main: Boolean): LinearLayout = LinearLayout(this).apply {
         this.tag = tag
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        isFocusable = true
         isClickable = true
-        setPadding(dp(20), dp(12), dp(20), dp(12))
-        val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val title = text("", 20f, Color.WHITE).apply { gravity = Gravity.START }
-        val summary = text("", 15f, DIM_TEXT).apply { gravity = Gravity.START }
-        texts.addView(title)
-        texts.addView(summary)
-        addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        val state = text("", 16f, Color.WHITE).apply {
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(16), dp(6), dp(16), dp(6))
-            background = GradientDrawable().apply { cornerRadius = dp(16).toFloat() }
-        }
-        addView(state, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(16) })
-        styleRow(this, false)
-        build(title, summary, state)
-    }
-
-    private fun styleRow(v: View, focused: Boolean) {
-        v.background = GradientDrawable().apply {
-            cornerRadius = dp(12).toFloat()
-            setColor(if (focused) ROW_FOCUSED else Color.TRANSPARENT)
-            if (focused) setStroke(dp(3), Color.WHITE)
+        if (tv) {
+            isFocusable = true
+            minimumHeight = dp(if (main) 62 else 44)
+            setPadding(dp(if (main) 16 else 16 + 32), dp(if (main) 6 else 2), dp(16), dp(if (main) 6 else 2))
+            styleRow(this, main, false)
+            setOnFocusChangeListener { v, focused -> styleRow(v, main, focused) }
+            rows += this
+        } else {
+            minimumHeight = dp(if (main) 72 else 52)
+            setPadding(dp(if (main) 16 else 32), dp(10), dp(16), dp(10))
+            background = touchFeedback()
         }
     }
 
-    private fun rowParams() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) }
-
-    /** A focusable button in the picker's style. */
-    private fun pill(label: String, onClick: () -> Unit) = TextView(this).apply {
-        text = label
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+    /** A row of a mod's own page: a card on a TV (44 dp), a plain line on a phone (60 dp). */
+    private fun pageRow(tag: String): LinearLayout = LinearLayout(this).apply {
+        this.tag = tag
+        orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        isFocusable = true
         isClickable = true
-        setPadding(dp(20), dp(10), dp(20), dp(10))
-        stylePill(this, false, selected = false)
-        setOnClickListener { onClick() }
+        if (tv) {
+            isFocusable = true
+            minimumHeight = dp(44)
+            setPadding(dp(16), dp(2), dp(16), dp(2))
+            styleRow(this, true, false)
+            setOnFocusChangeListener { v, focused -> styleRow(v, true, focused) }
+            rows += this
+        } else {
+            minimumHeight = dp(60)
+            setPadding(dp(16), dp(6), dp(16), dp(6))
+            background = touchFeedback()
+        }
     }
 
-    /** Focused: white; the group shown on the right: a lighter grey; otherwise dark. */
-    private fun stylePill(view: TextView, focused: Boolean, selected: Boolean) {
-        view.background = GradientDrawable().apply {
-            setColor(if (focused) Color.WHITE else if (selected) Color.rgb(0x44, 0x44, 0x52) else Color.rgb(0x2A, 0x2A, 0x34))
-            cornerRadius = dp(22).toFloat()
+    /** Focused: a white border, a lighter card and a little larger (150 ms). */
+    private fun styleRow(v: View, main: Boolean, focused: Boolean) {
+        v.background = rounded(if (focused) ROW_FOCUSED else if (main) ROW else Color.TRANSPARENT, 12, 3, if (focused) Color.WHITE else Color.TRANSPARENT)
+        val scale = if (focused) 1.02f else 1f
+        v.animate().cancel()
+        if (restoring || !focused) {
+            v.scaleX = scale
+            v.scaleY = scale
+        } else {
+            v.animate().scaleX(scale).scaleY(scale).setDuration(150).start()
         }
-        view.setTextColor(if (focused) BACKGROUND else Color.WHITE)
+        if (focused) reveal(v)
     }
 
-    // ---- Phone ----------------------------------------------------------------------------------
-
-    private fun showPhone() {
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(24))
-        }
-        content.addView(text("Mods · $serviceName", 24f, Color.WHITE).apply { gravity = Gravity.START; typeface = Typeface.DEFAULT_BOLD })
-        content.addView(text("Changes apply as you return to $serviceName (it reloads).", 14f, DIM_TEXT).apply { gravity = Gravity.START },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
-        if (mods.isEmpty()) content.addView(text("$serviceName has no mods yet.", 16f, DIM_TEXT).apply { gravity = Gravity.START })
-        val rows = mutableListOf<() -> Unit>() // refreshes every row (after "Turn all off" or "Reset")
-        for (g in groups()) {
-            content.addView(text(g.title.uppercase(), 13f, ACCENT).apply { gravity = Gravity.START; typeface = Typeface.DEFAULT_BOLD },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20); bottomMargin = dp(4) })
-            for (mod in mods.filter { it.group == g }) {
-                val (view, refresh) = phoneMod(mod)
-                rows += refresh
-                content.addView(view)
-            }
-        }
-        if (mods.isNotEmpty()) {
-            for ((label, action) in listOf("Turn all mods off for $serviceName" to ::allOff, "Reset to defaults" to ::reset)) {
-                content.addView(phoneButton(label) {
-                    action()
-                    rows.forEach { it() }
-                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
-            }
-        }
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(BACKGROUND)
-            addView(content)
-        }
-        // Edge to edge (Android 15 and later draw under the system bars): keep the list between them.
-        if (Build.VERSION.SDK_INT >= 30) {
-            scroll.setOnApplyWindowInsetsListener { v, insets ->
-                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                insets
-            }
-        }
-        setContentView(scroll)
+    /** Keeps the focused row in view; the last one brings the credit line with it. */
+    private fun reveal(v: View) {
+        val scroll = scroll ?: return
+        if (v == rows.lastOrNull()) scroll.post { scroll.smoothScrollTo(0, (scroll.getChildAt(0)?.height ?: 0)) }
     }
 
-    /** A mod on the phone: title and switch, summary, options, risk and credit; and its refresh. */
-    private fun phoneMod(mod: Mods.Mod): Pair<View, () -> Unit> {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(10), 0, dp(10))
-        }
-        val switch = Switch(this).apply {
-            text = mod.title
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            setTextColor(Color.WHITE)
-        }
-        box.addView(switch, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        box.addView(text(mod.summary, 14f, DIM_TEXT).apply { gravity = Gravity.START })
-        mod.risk?.let { box.addView(text("⚠ $it", 14f, WARNING).apply { gravity = Gravity.START }, topMargin(4)) }
-        mod.credit?.let { box.addView(text(it, 12f, DIM_TEXT).apply { gravity = Gravity.START }, topMargin(4)) }
-        val health = text("", 13f, WARNING).apply { gravity = Gravity.START }
-        box.addView(health, topMargin(4))
-        var refresh: () -> Unit = {}
-        val options = mod.choices.map { choice ->
-            val option = text("", 15f, Color.WHITE).apply {
-                gravity = Gravity.START
-                setPadding(dp(16), dp(8), 0, dp(8))
+    private fun texts(title: String, line: String, lineColour: Int, main: Boolean) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(text(title, if (tv) 20f else 17f, TEXT, bold = true))
+        addView(text(line, if (tv) 15f else 14f, lineColour).apply {
+            if (tv) singleLine() else setLineSpacing(0f, 1.2f)
+        }, params(top = if (main) 3 else 2))
+    }
+
+    private fun header(title: String, badge: Boolean, size: Float) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        if (badge) addView(Look.badge(context), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(12) })
+        addView(text(title, size, TEXT, bold = true).apply { includeFontPadding = false })
+    }
+
+    /** A phone's top bar: ← (Back), the badge and the title. */
+    private fun phoneBar(title: String, badge: Boolean) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(4), 0, dp(12), 0)
+        addView(text("←", 24f, TEXT).apply {
+            gravity = Gravity.CENTER
+            isClickable = true
+            contentDescription = "Back"
+            background = touchFeedback()
+            setOnClickListener { back() }
+        }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(4) })
+        if (badge) addView(Look.badge(context), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(12) })
+        addView(text(title, 20f, TEXT, bold = true).apply { singleLine() })
+    }
+
+    /** A phone's choice of a few values side by side ("Pause" | "Close the app"). */
+    private fun segmented(values: List<Pair<String, String>>, chosen: String, pick: (String) -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        values.forEachIndexed { i, (value, label) ->
+            val on = value == chosen
+            val r = dp(20).toFloat()
+            addView(text(label, 14f, if (on) ON_TEXT else DIM, bold = true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(12), 0, dp(12), 0)
                 isClickable = true
-                setOnClickListener { pickChoice(mod, choice) { refresh() } }
-            }
-            box.addView(option)
-            choice to option
+                background = GradientDrawable().apply {
+                    setColor(if (on) ON else SEGMENT)
+                    setStroke(dp(1), if (on) ON else SEGMENT_BORDER)
+                    cornerRadii = when (i) {
+                        0 -> floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
+                        values.size - 1 -> floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
+                        else -> FloatArray(8)
+                    }
+                }
+                setOnClickListener { pick(value) }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply { if (i > 0) marginStart = -dp(1) })
         }
-        refresh = {
-            val on = isOn(mod)
-            switch.setOnCheckedChangeListener(null)
-            switch.isChecked = on
-            switch.setOnCheckedChangeListener { _, checked ->
-                Mods.set(this, service, mod, checked)
-                refresh()
-            }
-            for ((choice, option) in options) {
-                option.text = "${choice.title}:  ${choice.label(Mods.choice(this, service, mod, choice))}  ▾"
-                option.alpha = if (on) 1f else 0.5f
-            }
-            // The sleep timer's time, or the health warning (the options are listed below instead).
-            val warning = listOfNotNull(sleepStatus(mod), healthStatus(mod)).joinToString("\n")
-            health.text = warning
-            health.visibility = if (warning.isEmpty()) View.GONE else View.VISIBLE
-        }
-        refresh()
-        return box to refresh
     }
 
-    private fun pickChoice(mod: Mods.Mod, choice: Mods.Choice, done: () -> Unit) {
-        val current = choice.values.indexOfFirst { it.first == Mods.choice(this, service, mod, choice) }
-        AlertDialog.Builder(this)
-            .setTitle(choice.title)
-            .setSingleChoiceItems(choice.values.map { it.second }.toTypedArray(), current) { dialog, which ->
-                Mods.setChoice(this, service, mod, choice, choice.values[which].first)
-                dialog.dismiss()
-                done()
-            }
-            .show()
+    private fun chevron() = text("›", 24f, DIM).apply {
+        includeFontPadding = false
+        setPadding(dp(10), 0, 0, dp(3))
     }
 
-    private fun phoneButton(label: String, onClick: () -> Unit) = TextView(this).apply {
+    private fun divider() = View(this).apply { setBackgroundColor(DIVIDER) }.also {
+        it.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+    }
+
+    private fun switchParams() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(14) }
+
+    private fun rowParams(main: Boolean) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        if (tv) bottomMargin = dp(if (main) 6 else 4)
+    }
+
+    private fun pageRowParams() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        if (tv) bottomMargin = dp(2)
+    }
+
+    private fun params(top: Int = 0) =
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
+
+    private fun text(label: CharSequence, size: Float, colour: Int, bold: Boolean = false, medium: Boolean = false) = TextView(this).apply {
         text = label
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        setTextColor(Color.WHITE)
-        gravity = Gravity.CENTER
-        isClickable = true
-        setPadding(dp(16), dp(12), dp(16), dp(12))
-        background = GradientDrawable().apply { setColor(Color.rgb(0x2A, 0x2A, 0x34)); cornerRadius = dp(24).toFloat() }
-        setOnClickListener { onClick() }
-    }
-
-    private fun topMargin(value: Int) =
-        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(value) }
-
-    // ---- Shared ---------------------------------------------------------------------------------
-
-    private fun text(label: CharSequence, size: Float, color: Int) = TextView(this).apply {
-        text = label
-        setTextColor(color)
+        setTextColor(colour)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+        typeface = when {
+            bold -> Typeface.DEFAULT_BOLD
+            medium -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            else -> Typeface.DEFAULT
+        }
     }
+
+    private fun TextView.singleLine() {
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+    }
+
+    private fun rounded(colour: Int, radius: Int, stroke: Int = 0, strokeColour: Int = Color.TRANSPARENT) = GradientDrawable().apply {
+        setColor(colour)
+        cornerRadius = dp(radius).toFloat()
+        if (stroke > 0) setStroke(dp(stroke), strokeColour)
+    }
+
+    /** A phone row's touch feedback (the system's ripple). */
+    private fun touchFeedback() = TypedValue().let { value ->
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true)
+        getDrawable(value.resourceId)
+    }
+
+    /** A switch as the design draws it: green with "On" or grey with "Off" (the word on TVs only). */
+    private class SwitchView(context: Context, private val tv: Boolean, private val on: Boolean) : View(context) {
+        private val density = resources.displayMetrics.density
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 15f, resources.displayMetrics)
+        }
+
+        init {
+            isFocusable = false
+            isClickable = false
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+            setMeasuredDimension(((if (tv) 72 else 48) * density).toInt(), ((if (tv) 34 else 28) * density).toInt())
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            paint.color = if (on) ON else OFF
+            canvas.drawRoundRect(0f, 0f, w, h, h / 2, h / 2, paint)
+            val knob = (if (tv) 26 else 22) * density
+            val inset = (h - knob) / 2
+            paint.color = Color.WHITE
+            canvas.drawCircle(if (on) w - inset - knob / 2 else inset + knob / 2, h / 2, knob / 2, paint)
+            if (tv) {
+                paint.color = if (on) ON_TEXT else Color.WHITE
+                val baseline = h / 2 - (paint.ascent() + paint.descent()) / 2
+                canvas.drawText(if (on) "On" else "Off", (if (on) 12 else 36) * density, baseline, paint)
+            }
+        }
+    }
+
+    // ---- Keys -----------------------------------------------------------------------------------
+
+    /** Back: the confirmation (as "Keep it off"), a mod's page, or the screen. */
+    private fun back() {
+        when {
+            dialog != null -> closeDialog()
+            page != null -> closePage()
+            else -> finish()
+        }
+    }
+
+    @Deprecated("Back is taken as a key (see dispatchKeyEvent); this is for a Back that comes otherwise.")
+    override fun onBackPressed() = back()
 
     /** Sends a key made from controller input through the usual handling, as the remote's. */
     private fun replay(event: KeyEvent): Boolean {
@@ -493,15 +636,41 @@ class ModsActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) back()
+            return true
+        }
         if (!tv) return super.dispatchKeyEvent(event)
         if (!replaying && hints?.onKey(event) == true) return true
         gamepad.translate(event)?.let { return replay(it) }
-        // Back from a mod's options returns to the list; from the list it leaves.
-        if (event.keyCode == KeyEvent.KEYCODE_BACK && optionsOf != null) {
-            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) closeOptions()
-            return true
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (event.action == KeyEvent.ACTION_DOWN) move(event.keyCode)
+                return true
+            }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Up and Down through the rows (staying at either end); in the confirmation, Left and Right. */
+    private fun move(key: Int) {
+        if (dialog != null) {
+            val at = dialogButtons.indexOfFirst { it.isFocused }
+            val next = when (key) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> at - 1
+                KeyEvent.KEYCODE_DPAD_RIGHT -> at + 1
+                else -> return
+            }
+            dialogButtons.getOrNull(next.coerceIn(0, dialogButtons.size - 1))?.requestFocus()
+            return
+        }
+        val at = rows.indexOfFirst { it.isFocused }
+        val next = when (key) {
+            KeyEvent.KEYCODE_DPAD_UP -> at - 1
+            KeyEvent.KEYCODE_DPAD_DOWN -> at + 1
+            else -> return // Left and Right do nothing
+        }
+        rows.getOrNull(next.coerceIn(0, rows.size - 1))?.requestFocus()
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
@@ -518,16 +687,30 @@ class ModsActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
-        /** The service whose mods to show (an id, see [Service]). */
+        /** The service whose settings to show (an id, see [Service]). */
         const val SERVICE = "service"
         /** Optionally, a mod to start on. */
         const val FOCUS = "focus"
-        private val BACKGROUND = Color.rgb(0x10, 0x10, 0x16)
-        private val DIM_TEXT = Color.rgb(0xB0, 0xB0, 0xB8)
-        private val ROW_FOCUSED = Color.rgb(0x22, 0x22, 0x2C)
-        private val ON = Color.rgb(0x3C, 0xA8, 0x45)
-        private val OFF = Color.rgb(0x5A, 0x5A, 0x66)
-        private val ACCENT = Color.rgb(0x8A, 0xB4, 0xF8)
-        private val WARNING = Color.rgb(0xFF, 0xB0, 0x40)
+        private const val RESET = "reset"
+        private const val HEALTH = "Hasn't removed anything in a week. It may not be working."
+        private val BACKGROUND = Look.BACKGROUND
+        private val TEXT = Look.TEXT
+        private val DIM = Look.DIM
+        private val CHILD = Color.rgb(0xCF, 0xD3, 0xDA)
+        private val CREDIT = Color.rgb(0x7D, 0x82, 0x8B)
+        private val ROW = Color.rgb(0x17, 0x19, 0x1E)
+        private val ROW_FOCUSED = Color.rgb(0x23, 0x27, 0x36)
+        private val ON = Color.rgb(0x35, 0xC4, 0x6A)
+        private val ON_TEXT = Color.rgb(0x08, 0x22, 0x0F)
+        private val OFF = Color.rgb(0x4A, 0x4C, 0x55)
+        private val AMBER = Color.rgb(0xF0, 0xB4, 0x29)
+        private val DIVIDER = Color.rgb(0x1E, 0x20, 0x26)
+        private val DIALOG = Color.rgb(0x23, 0x26, 0x2D)
+        private val DIALOG_BORDER = Color.rgb(0x4A, 0x4D, 0x55)
+        private val DIALOG_TEXT = Color.rgb(0xD4, 0xD7, 0xDD)
+        private val PRIMARY = Look.PRIMARY
+        private val WARN_BG = Color.rgb(0x3A, 0x2F, 0x12)
+        private val SEGMENT = Color.rgb(0x1D, 0x1F, 0x25)
+        private val SEGMENT_BORDER = Color.rgb(0x3A, 0x3D, 0x45)
     }
 }

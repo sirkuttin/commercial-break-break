@@ -15,8 +15,8 @@ The full guide, with screenshots. For what the app is, the list of services and 
   - [Using a service](#using-a-service)
   - [Background play](#background-play)
   - [Music and social](#music-and-social)
-- [Mods](#mods)
-  - [All mods](#all-mods)
+- [Settings](#settings)
+  - [All settings](#all-settings)
 - [Updates](#updates)
 
 ## On a TV
@@ -43,17 +43,17 @@ X, Bluesky and the music services have no TV interface, so a TV doesn't offer th
 ![The picker: Tubi, YouTube, Pluto TV and Paramount+ tiles, with Choose services and Check for updates below](screenshots/picker.png)
 
 - A short press of **OK** opens a service. **Each service keeps its own window**, so you can switch from YouTube to Pluto and back without losing your place.
-- Hold **OK** (or **A** on a controller) on a service for a small menu beside it: its **Mods**, **Add tile to home screen** (its own tile), or **Cancel**.
+- Hold **OK** (or **A** on a controller) on a service for a small menu beside it: its **Settings**, **Add tile to home screen** (its own tile), or **Cancel**.
 - **Choose services** changes which services the picker shows; **Check for updates** looks for a new version now (see [Updates](#updates)).
-- The line under the tiles shows what the buttons do: with the remote "**OK** open · Hold **OK** for Mods and home-screen tile", with a controller "**A** Open · Hold **A** More (Mods, add tile) · **Y** Choose services".
+- The line under the tiles shows what the buttons do: with the remote "**OK** open · Hold **OK** for Settings and home-screen tile", with a controller "**A** Open · Hold **A** More (Settings, add tile) · **Y** Choose services".
 
-![Holding OK on YouTube opens a menu: Mods, Add tile to home screen, Cancel](screenshots/tv-hold-ok.png)
+![Holding OK on YouTube opens a menu: Settings, Add tile to home screen, Cancel](screenshots/tv-hold-ok.png)
 
 ### With the remote
 
 - D-pad, select, Back and media keys behave as in the official apps.
 - Hold **Back** to return to the picker.
-- Hold **Menu** (on remotes that have one) for the service's Mods screen.
+- Hold **Menu** (on remotes that have one) for the service's Settings screen.
 - In a YouTube video with chapters, hold **OK** to open the chapter list (on the video or its controls; a short press works as usual).
 
 ### With a game controller
@@ -68,19 +68,18 @@ The services only show the remote's controls, so the app teaches the controller'
 | X, Start (tap) | Play / pause |
 | Y | Menu (YouTube: search, or the chapter list during a video with chapters; in the picker: choose services) |
 | L1 / R1 | Rewind / fast-forward |
-| Hold Start, or Select | The controller guide for this screen (in a service, A there opens its Mods screen) |
-| L3 (press the left stick) | The service's Mods screen |
+| Hold Start, or Select | The controller guide for this screen (in a service, A there presses its **CB² settings** button) |
 | R3 (press the right stick) | YouTube: jump to the video's SponsorBlock highlight |
 
 **Once**, the first time a controller is used in the picker or while browsing (never over a video), a card lists the main buttons. **A** or **B** closes it.
 
 ![The one-time "Using a controller" card listing A, B, X, Y, the D-pad and L1/R1](screenshots/tv-controller-card.png)
 
-**Any time**, hold **Start** (half a second; a tap still plays or pauses) or press **Select** (View, Create/Share or − on other controllers) for the guide: a panel on the right listing every button and what it does on the current screen ("YouTube · video paused"), with the ones that do nothing there dimmed (R3 when the video has no highlight). In a service its last row is **L3** Mods: **A** in the guide opens the Mods screen. Any other button closes it.
+**Any time**, hold **Start** (half a second; a tap still plays or pauses) or press **Select** (View, Create/Share or − on other controllers) for the guide: a panel on the right listing every button and what it does on the current screen ("YouTube · video paused"), with the ones that do nothing there dimmed (R3 when the video has no highlight). In a service it ends with a **CB² settings** button: **A** in the guide opens the service's [Settings](#settings) screen. Any other button closes it.
 
 | Xbox, Shield and other controllers | PlayStation controllers |
 |---|---|
-| ![The controller guide over a paused YouTube video, with Xbox-style X, L1 R1, Y, B and L3 buttons](screenshots/tv-guide-xbox.png) | ![The same guide drawn for a PlayStation controller: square, triangle, circle and cross](screenshots/tv-guide-playstation.png) |
+| ![The controller guide while browsing YouTube, with Xbox-style A, B, Y, X, L1 R1 and R3, ending with the CB² settings button](screenshots/tv-guide-xbox.png) | ![The same guide drawn for a PlayStation controller: square, triangle, circle and cross](screenshots/tv-guide-playstation.png) |
 
 **Now and then**, a small prompt in the top-right corner names one or two buttons the remote doesn't teach, never A or B: in a player **X** Pause (or Play) and **L1 R1** Seek, or **Y** Chapters during a YouTube video with chapters; over live TV and while browsing **Y** Menu (YouTube: Search).
 
@@ -90,7 +89,6 @@ The prompt stays out of the way:
 
 - It shows for 3 seconds on entering a service, on a pause, when browsing and a player take turns for over a second, and on the first controller input in a player after 30 seconds without.
 - It never shows in a video's first 6 seconds, at most once a minute per kind of screen, and only while a controller was the last input (the remote hides it at once).
-- It never shows while a page's own prompt, such as "Skip intro? Press OK", is on screen.
 - Each hint stops after it has shown 5 times or its button was used 3 times there.
 
 **Drawn as your controller.** Buttons are drawn as on the controller in use, told by its USB/Bluetooth ids (or name):
@@ -104,15 +102,15 @@ The prompt stays out of the way:
 **YouTube** runs its real TV interface (not a re-skin).
 
 - Ad data and the home page's "Sponsored" banner and tiles are removed.
-- Sponsor segments are skipped with [SponsorBlock](https://sponsor.ajay.app). Intros, end cards, previews and filler are offered instead: "Skip intro? Press OK" shows for up to 8 seconds. A video's highlight is offered as it starts, and **R3** on a controller jumps to it any time. Each category can be set to Skip, Ask or Off in [Mods](#mods).
+- Sponsor segments, self-promotion and subscribe reminders are skipped with [SponsorBlock](https://sponsor.ajay.app). Intros, end cards, previews and filler can be skipped too, and a video can jump to its best part as it starts: choose in [Settings](#settings) ("Choose what to skip"). **R3** on a controller jumps to a video's highlight any time.
 - **Chapters in one press:** during a video with chapters, hold **OK** on the remote (or press **Y** on a controller) to open YouTube's chapter list on the current chapter. It used to take 11 presses through the description.
 - **Never above your screen:** it offers the qualities the box's hardware decoders handle (up to 2160p60 on the Shield), but never more than the box's output resolution and refresh rate. A box sending 1080p to the TV gets up to 1080p60, a 4K one up to 2160p60. HDR formats turned off in the TV box's settings aren't offered.
 - No "Are you still watching?" stop.
 
 | | |
 |---|---|
-| ![SponsorBlock's "Skip intro? Press OK" prompt over the start of a video](screenshots/tv-sponsorblock-prompt.png) | ![YouTube's chapter list, opened by holding OK during a video](screenshots/tv-chapters.png) |
-| SponsorBlock asks before skipping an intro. | Hold **OK** (or **Y**) for the chapter list. |
+| ![Choose what to skip: Sponsors, Self-promotion, Subscribe reminders and Intros on; End cards, Previews, Filler and Jump to the best part off](screenshots/tv-settings-skips.png) | ![YouTube's chapter list, opened by holding OK during a video](screenshots/tv-chapters.png) |
+| Choose what SponsorBlock skips. | Hold **OK** (or **Y**) for the chapter list. |
 
 **Tubi** runs its TV interface. Ad breaks are skipped (its ad server is blocked), and the welcome screen goes straight to "Watch as Guest" (sign in any time from Tubi's menu via tubi.tv/activate). Intros and recaps are skipped with Tubi's own button, and "Are you still watching?" is answered for you.
 
@@ -135,21 +133,21 @@ The first time a fresh install opens a service, it first asks **Which services d
 
 Either way the service then opens. Installs that already opened a service aren't asked.
 
-Long-press any service's icon for its menu: **Mods**, **Choose services** (to change the choice: icons already shown stay as they are, newly ticked ones are offered a home-screen shortcut) and **Check for updates**.
+Long-press any service's icon for its menu: **Settings**, **Choose services** (to change the choice: icons already shown stay as they are, newly ticked ones are offered a home-screen shortcut) and **Check for updates**.
 
 | | | |
 |---|---|---|
-| ![The phone's "Which services do you use?" list, with YouTube, Tubi and SoundCloud ticked](screenshots/phone-choose-services.png) | ![A long-pressed Tubi CB² icon with Check for updates, Choose services and Mods](screenshots/phone-long-press.png) | ![The phone's Mods screen for YouTube: Remove ads, SponsorBlock and its categories](screenshots/phone-mods.png) |
-| Choosing services | The long-press menu | Mods on a phone |
+| ![The phone's "Which services do you use?" list, with YouTube, Tubi and SoundCloud ticked](screenshots/phone-choose-services.png) | ![A long-pressed Tubi CB² icon with Check for updates, Choose services and Settings](screenshots/phone-long-press.png) | ![YouTube settings on a phone: Remove ads, Skip sponsors, Keep playing, Chapters button, Play in the background, Clean links and Sleep timer](screenshots/phone-settings.png) |
+| Choosing services | The long-press menu | Settings on a phone |
 
 ### Using a service
 
 - Full-screen, with no browser bars. The Back gesture goes back through the site, then closes the service. A video's full-screen button fills the screen in landscape.
 - Sign-ins are kept per service.
 - Links to app stores and to other apps are ignored, so a service never hands you over to its official app or to Google Play.
-- On YouTube, video ads and the feed's "Sponsored" items are removed and SponsorBlock skips sponsor segments, offering others with a tappable "Skip intro? ›". Videos with chapters get a **Chapters** button under the player, naming the chapter playing, that opens YouTube's chapter list in one tap.
+- On YouTube, video ads and the feed's "Sponsored" items are removed and SponsorBlock skips sponsor segments (choose which in [Settings](#settings)). Videos with chapters get a **Chapters** button under the player, naming the chapter playing, that opens YouTube's chapter list in one tap.
 
-![YouTube on a phone: the "Skip intro? ›" prompt at the top and the "Chapters · The Pro Paradox" button under the video](screenshots/phone-youtube.png)
+![YouTube on a phone: the "Chapters · The Pro Paradox" button under the video](screenshots/phone-youtube.png)
 
 ### What each website gets
 
@@ -183,49 +181,58 @@ These are phone-only (they have no TV interface).
 
 - **SoundCloud CB²** (m.soundcloud.com, no account needed): the player's audio-ad requests are blocked, so every track starts straight away.
 - **YT Music CB²** (music.youtube.com, no account needed): ads are removed from each song's player data.
-- **Spotify CB²** (open.spotify.com): signed out it only plays 30-second previews; sign in (free or Premium) to play whole songs. Blocking its ads is a mod that is **off** unless you turn it on, because Spotify's terms forbid ad blocking and it may close accounts that use one.
+- **Spotify CB²** (open.spotify.com): signed out it only plays 30-second previews; sign in (free or Premium) to play whole songs. Blocking its ads is a setting that is **off** unless you turn it on (it asks first), because Spotify's terms forbid ad blocking and it may close accounts that use one.
 - All three have background play.
 - **X CB²** (x.com): promoted posts, promoted accounts in "Who to follow" and promoted trends are removed.
 - **Bluesky CB²** (bsky.app): Bluesky has no ads, so it is shown as it is, full screen with its own icon.
 
 Sign in with a username or email and password: "Sign in with Google" doesn't work inside the app, and the sites can't send push notifications (see the README's Limitations).
 
-## Mods
+## Settings
 
-What the app changes in a service (removing ads, SponsorBlock, background play, ...) is a **mod** you can turn off, and some mods have options. Each service has a Mods screen:
+What the app changes in a service (removing ads, skipping sponsors, background play, ...) is a setting you can turn off. Each service has a Settings screen, titled "*Service* settings" with the CB² badge:
 
-- **On a TV:** hold **OK** on a service in the picker and choose **Mods**. From inside a service, press **L3** (the left stick) on a controller, or **Select** for the controller guide, then **A**. On a remote that has a Menu button, hold **Menu**. Groups (Ads, Skips, Playback, Tools) are on the left, their mods on the right: **OK** turns the focused mod on or off, **Right** shows its options (**OK** changes one, **Left** or **Back** returns).
-- **On a phone:** long-press the service's icon and choose **Mods**: a list of switches, with each mod's options, any risk it carries and whose work it uses.
+- **On a TV:** hold **OK** on a service in the picker and choose **Settings**. While watching, hold **Menu** on a remote that has one, or open the controller guide (hold **Start** or press **Select**) and press **A** for its **CB² settings** button. It is one list: **Up** and **Down** move, **OK** turns the highlighted setting on or off, **Back** leaves.
+- **On a phone:** long-press the service's icon and choose **Settings**: the same list; tap a row to turn it on or off. Leave with **Back** or the **←** arrow.
+
+An on/off extra sits as a small switch under its setting while that is on (Tubi's "Also go to the next episode"). A row with **›** opens a page of its own ("Choose what to skip", "Sleep timer"); **Back** returns from it.
 
 | | |
 |---|---|
-| ![The TV Mods screen for YouTube, Skips group: SponsorBlock on, with its categories listed](screenshots/tv-mods.png) | ![SponsorBlock's options on a TV: Sponsors Skip, Self-promotion Skip, Subscribe reminders Skip, Intros Ask](screenshots/tv-mods-sponsorblock.png) |
-| A service's mods, by group | **Right** on a mod shows its options |
+| ![YouTube settings on a TV: Remove ads, Skip sponsors with Choose what to skip under it, Keep playing, Chapters in one press, Sleep timer, and the credit line](screenshots/tv-settings.png) | ![YouTube settings on a phone: the same list with Play in the background, Chapters button and Clean links](screenshots/phone-settings.png) |
+| On a TV | On a phone |
 
-Changes apply as you return to the service, which reloads at the same page. **Turn all off** and **Reset to defaults** work per service, for when a site changes and something stops working. Mods you never touched follow the app's defaults (so a better default reaches you with an update); ones you changed stay as you set them. A mod that should act on nearly every visit (ad removal) but hasn't in 7 days says it may not be working.
+Changes apply as you return to the service. If its page had to reload for them, "Settings applied" shows bottom left for 2 seconds; if nothing changed, nothing shows.
 
-What makes a service work at all (Widevine for Paramount+, layout fixes, keys, video quality) isn't a mod.
+![The "Settings applied" note in the bottom-left corner of YouTube](screenshots/tv-settings-applied.png)
 
-### All mods
+- **Use recommended settings** appears at the end of the list once anything differs from the defaults, and puts the service back to them (the sleep timer is left alone). Settings you never touched follow the app's defaults, so a better default reaches you with an update; ones you changed stay as you set them.
+- Spotify's ad blocking warns in its row and asks before it turns on. "Keep it off" is the default, and Back keeps it off.
+- A setting that should act on nearly every visit (ad removal) but hasn't in 7 days says so in its row: "Hasn't removed anything in a week. It may not be working."
+- Whose work the settings use is one line at the end of the list.
 
-| Mod | Services | Default | What it does |
+What makes a service work at all (Widevine for Paramount+, layout fixes, keys, video quality) isn't a setting.
+
+### All settings
+
+| Setting | Services | Default | What it does |
 |---|---|---|---|
 | Remove ads | YouTube | On | Removes video ads and "Sponsored" items from YouTube's data. |
-| Skip ad breaks | Tubi | On | Blocks Tubi's ad server. |
-| Remove ad breaks | Pluto TV, Paramount+ (TV) | On | Cuts the ads out of on-demand titles. |
+| Remove ads | Tubi | On | Blocks Tubi's ad server. |
+| Remove ads | Pluto TV, Paramount+ (TV) | On | Cuts the ads out of on-demand titles (live channels keep theirs). |
 | Remove promoted posts | X | On | Removes promoted posts, accounts and trends. |
-| Block audio ads | SoundCloud | On | Blocks SoundCloud's ad requests. |
+| Remove ads | SoundCloud | On | Blocks SoundCloud's ad requests. |
 | Remove ads | YouTube Music | On | Removes ads from YouTube Music's data. |
-| Block ads | Spotify | **Off** | Blocks Spotify's ad audio, pictures and ad decisions. Spotify's terms forbid ad blocking and it can suspend or close accounts that do it, so it is never on unless you turn it on (the Mods screen says so). |
-| SponsorBlock | YouTube | On | Per category, **Skip**, **Ask** or **Off**: sponsors, self-promotion and subscribe reminders are skipped; intros, end cards, previews/recaps and filler are asked about ("Skip intro? Press OK" on a TV for up to 8 seconds, a tappable "Skip intro? ›" on a phone; asked again if you play back into it); non-music parts of music videos are off (for YouTube Music). A video's highlight is offered as it starts ("Jump to highlight?"), and **R3** (the right stick) on a controller jumps to it any time. |
+| Remove ads | Spotify | **Off** | Blocks Spotify's ad audio, pictures and ad decisions. Spotify's terms forbid ad blocking and it can suspend or close accounts that do it, so it is never on unless you turn it on, and it asks first. |
+| Skip sponsors | YouTube | On | Uses SponsorBlock. **Choose what to skip** turns each category on (skipped) or off (played): sponsors, self-promotion and subscribe reminders are on; intros, end cards and credits, previews and recaps, and filler are off. **Jump to the best part** (off) jumps to a video's highlight as it starts; **R3** (the right stick) on a controller jumps to it any time. Before version 0.6 a category could also be set to "Ask"; such a category is now skipped. |
 | Clean links | YouTube, YouTube Music, X, Spotify, SoundCloud (phones) | On | Links you copy or share lose their tracking parameters (`si=`, `utm_…`, `fbclid`, `gclid`, `igsh`, X's `s=`/`t=`, ...), YouTube's share panel shows them clean, and links out of YouTube skip its `youtube.com/redirect` wrapper. Bluesky's links carry none. |
-| Skip intros and recaps | Tubi, Paramount+ (TV) | On | Presses the app's own Skip Intro / Skip Recap button as it shows. Option: **Next episode at the credits** (off) also presses Skip Credits / Next Episode. |
+| Skip intros and recaps | Tubi, Paramount+ (TV) | On | Presses the app's own Skip Intro / Skip Recap button as it shows. Under it: **Also go to the next episode** (off) also presses Skip Credits / Next Episode. |
 | Skip the welcome screen | Tubi (TV) | On | Chooses "Watch as Guest". |
 | Keep playing | YouTube; Tubi and Paramount+ (TV) | On on TV, off on phones | No "Are you still watching?" stop: YouTube's timer for it is removed from its data; on Tubi and Paramount+ the question is answered with Continue when it shows (only if the remote's focus is on a continue button). |
 | Chapters in one press | YouTube (TV) | On | Hold OK in a video (Y on a controller) for its chapters. |
 | Chapters button | YouTube (phone) | On | A Chapters button under the video. |
-| Background play | YouTube, SoundCloud, Spotify, YouTube Music (phones) | On | Plays on with the app in the background or the screen off. |
-| Sleep timer | Every service | Off | A tool: turning it on starts it. After 15 to 120 minutes (30 by default) playback pauses, or the service closes (a TV then shows its home screen), in every open service, also one playing in the background; then it turns itself off. The Mods screen says when it goes off. |
+| Play in the background | YouTube, SoundCloud, Spotify, YouTube Music (phones) | On | Plays on with the app in the background or the screen off. |
+| Sleep timer | Every service | Off | A tool, always last: its page offers Off or 15 minutes to 2 hours (choosing one starts it), and **When time is up**: Pause or Close the app (a TV then shows its home screen). It acts in every open service, also one playing in the background, then turns itself off. The row says when it goes off. |
 
 ## Updates
 

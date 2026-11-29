@@ -132,11 +132,11 @@
             android:excludeFromRecents="true"
             android:exported="true" />
 
-        <!-- A service's Mods screen (ModsActivity). Exported for the phone icons' "Mods" shortcut. No
+        <!-- A service's Settings screen (ModsActivity). Exported for the phone icons' "Settings" shortcut. No
              history: left open, a shortcut for another service would only bring the old one back. -->
         <activity
             android:name=".ModsActivity"
-            android:label="Mods"
+            android:label="Settings"
             android:noHistory="true"
             android:excludeFromRecents="true"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"

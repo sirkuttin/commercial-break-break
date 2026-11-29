@@ -67,11 +67,10 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
     private var passing = false // a key handed back through [send]: not ours again
     private var swallowed: Int? = null // a key whose press opened or closed something: the rest of it goes nowhere
     private var startDown: KeyEvent? = null // Start, held back until it is let go (play/pause) or held (the guide)
-    private var pagePrompt = false // the page shows a prompt of its own ("Skip intro? Press OK")
 
     /**
-     * Opens the service's Mods screen, in a service: the guide then lists L3 Mods last, and A (or
-     * OK) while it is open opens them.
+     * Opens the service's Settings screen, in a service: the guide then ends with a "CB² settings"
+     * button, which A (or OK) while it is open presses.
      */
     var mods: (() -> Unit)? = null
 
@@ -138,15 +137,6 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
      * Playback just started: keep the picture clear for its first seconds (the prompt goes, and
      * doesn't show then).
      */
-    /**
-     * The page shows (or no longer shows) a prompt of its own, such as SponsorBlock's "Skip intro?
-     * Press OK", in the same corner: the corner prompt goes and waits until it has gone.
-     */
-    fun pagePrompt(showing: Boolean) {
-        pagePrompt = showing
-        if (showing) hidePromptNow()
-    }
-
     fun playbackStarted() {
         quietUntil = SystemClock.uptimeMillis() + PLAYBACK_QUIET_MS
         if (prompt.visibility == VISIBLE) fadePrompt()
@@ -192,7 +182,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         if (guide != null) {
             if (press) {
                 closeGuide(key)
-                // A (OK) in the guide opens the Mods screen, the guide's one selectable row.
+                // A (OK) in the guide presses its one button, "CB² settings".
                 if (key in selectKeys) mods?.invoke()
             }
             return true
@@ -291,7 +281,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
      */
     private fun trigger() {
         val now = SystemClock.uptimeMillis()
-        if (!Controllers.lastWasController || now < quietUntil || card != null || guide != null || pagePrompt) return
+        if (!Controllers.lastWasController || now < quietUntil || card != null || guide != null) return
         if (lastShown[screen.group]?.let { now - it < REPEAT_MS } == true) return
         val items = screen.prompt.filter { action ->
             val id = action.id ?: return@filter true
@@ -457,12 +447,21 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
             panel.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
         }
         screen.active.forEach { row(it, off = false) }
-        // Last of what works here (kept above the dimmed rows so a full guide fits a TV's height).
-        if (mods != null) row(MODS, off = false)
         if (screen.off.isNotEmpty()) {
             panel.addView(View(context).apply { setBackgroundColor(Color.argb(0x1F, 0xFF, 0xFF, 0xFF)) },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply { topMargin = dp(8); bottomMargin = dp(8) })
             screen.off.forEach { row(it, off = true) }
+        }
+        // In a service: the button to its Settings screen, which A (or OK) presses (see onKey).
+        if (mods != null) {
+            panel.addView(text("CB² settings", 18f, Color.WHITE, bold = true).apply {
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    setColor(SETTINGS_BUTTON)
+                    cornerRadius = dp(24).toFloat()
+                    setStroke(dp(3), Color.WHITE)
+                }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(14) })
         }
         panel.addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
         panel.addView(LinearLayout(context).apply {
@@ -533,6 +532,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         private val DIM = Color.rgb(0xA9, 0xA9, 0xB6)
         private val LEAD = Color.rgb(0xBF, 0xBF, 0xCA)
         private val FOOT = Color.rgb(0xC9, 0xC9, 0xD3)
+        private val SETTINGS_BUTTON = Color.rgb(0x2F, 0x6D, 0xF6)
 
         private val selectKeys = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)
         private val backKeys = setOf(KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK)
@@ -557,7 +557,6 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         private val SELECT = Action(listOf(PadKey.A), "Select")
         private val OFF_PLAY = Action(listOf(PadKey.X), "Play / Pause")
         private val OFF_SEEK = Action(listOf(PadKey.L1, PadKey.R1), "Rewind / Forward")
-        private val MODS = Action(listOf(PadKey.L3), "Mods", note = "or press {A} now")
         private val HIGHLIGHT = Action(listOf(PadKey.R3), "Jump to highlight")
 
         /**
@@ -603,7 +602,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         fun pickerScreen() = Screen(
             "picker", "Choosing a service",
             listOf(
-                Action(listOf(PadKey.A), "Open", hold = "Mods, or add its tile"),
+                Action(listOf(PadKey.A), "Open", hold = "Settings, add tile"),
                 Action(listOf(PadKey.B), "Exit"),
                 Action(listOf(PadKey.Y), "Choose services"),
                 MOVE,
@@ -617,16 +616,16 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
             listOf(OFF_PLAY, Action(listOf(PadKey.Y), "Choose services"), OFF_SEEK), emptyList(),
         )
 
-        /** A service's Mods screen (see ModsActivity): A turns a mod on or off, or changes an option. */
-        fun modsScreen(name: String, a: String) = Screen(
-            "mods", "$name · mods",
-            listOf(Action(listOf(PadKey.A), a), BACK_ONLY, MOVE),
+        /** A service's Settings screen (see ModsActivity), titled [title]: A changes a setting, B goes back. */
+        fun modsScreen(title: String) = Screen(
+            "mods", title,
+            listOf(Action(listOf(PadKey.A), "Change"), BACK_ONLY, MOVE),
             listOf(OFF_PLAY, Action(listOf(PadKey.Y), "Menu"), OFF_SEEK), emptyList(),
         )
 
         private val BACK_ONLY = Action(listOf(PadKey.B), "Back")
 
-        /** A service's sheet in the picker (hold OK on its tile): Mods, Add tile to home screen, Cancel. */
+        /** A service's sheet in the picker (hold OK on its tile): Settings, Add tile to home screen, Cancel. */
         fun menuScreen(name: String) = Screen(
             "menu", "$name · menu",
             listOf(SELECT, Action(listOf(PadKey.B), "Close"), MOVE),
@@ -635,11 +634,11 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
 
         /**
          * The picker's line for controller users, in place of the remote's (see [pickerLine]). Holding
-         * A opens the service's sheet (Mods, Add tile to home screen).
+         * A opens the service's sheet (Settings, Add tile to home screen).
          */
         val PICKER_LINE = listOf(
             LineItem(listOf(PadKey.A), "Open"),
-            LineItem(listOf(PadKey.A), "More (Mods, add tile)", held = true),
+            LineItem(listOf(PadKey.A), "More (Settings, add tile)", held = true),
             LineItem(listOf(PadKey.Y), "Choose services"),
         )
 
