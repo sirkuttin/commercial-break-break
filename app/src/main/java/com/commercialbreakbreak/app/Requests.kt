@@ -74,7 +74,9 @@ class Requests(
         return when {
             // The website's on-demand manifests are the TV app's, under another path.
             host.endsWith(".pluto.tv") && adsOn && PLUTO_WEB_EPISODE.containsMatchIn(path) -> rewrite(request) { stripPluto(it) }
-            host.endsWith(".pluto.tv") && adsOn && path.endsWith("/v3/session.json") && path.contains("/playout/") -> blocked()
+            // As on TV (see intercept): an empty session, not a failure, which the site asked again
+            // 20 times in a quarter of a second.
+            host.endsWith(".pluto.tv") && adsOn && path.endsWith("/v3/session.json") && path.contains("/playout/") -> emptySession()
             YOUTUBE_HOSTS.contains(host) && path.startsWith(SPONSORBLOCK_PATH) -> sponsorBlock(url)
             else -> null
         }
@@ -153,7 +155,7 @@ class Requests(
         }
     }
 
-    /** An empty playout session for Pluto's TV player (see [intercept]), readable cross-origin. */
+    /** An empty playout session for Pluto's player, on TV and the website (see [intercept]), readable cross-origin. */
     private fun emptySession() = WebResourceResponse(
         "application/json", "utf-8", 200, "OK",
         mapOf("Access-Control-Allow-Origin" to service.origin, "Access-Control-Allow-Credentials" to "true"),
