@@ -200,7 +200,8 @@ data class Service(
                 // The website's live channels play (no DRM); its movies and episodes don't, as
                 // Paramount+'s license server refuses the website's licenses to Android (see
                 // widevine-web.js). Its mobile site sends phones to Google Play instead of playing.
-                phone = Phone(url = "https://www.paramountplus.com/", pageAssets = listOf("widevine-web.js"), desktopSite = true, domains = listOf("paramountplus.com")),
+                // /home/: the front page shows its sign-in offer even to signed-in visitors; /home/ sends signed-out ones there.
+                phone = Phone(url = "https://www.paramountplus.com/home/", pageAssets = listOf("widevine-web.js"), desktopSite = true, domains = listOf("paramountplus.com")),
             ),
 
             // Music, phones and tablets only, all with background play: the music goes on with the app
