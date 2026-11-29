@@ -17,6 +17,14 @@ class PlutoCB2 : ServiceActivity()
 
 class ParamountCB2 : ServiceActivity()
 
+// Phone-only services (see Service.tv): their own activities and phone icons, but no TV tile.
+
+class SoundCloudCB2 : ServiceActivity()
+
+class SpotifyCB2 : ServiceActivity()
+
+class YouTubeMusicCB2 : ServiceActivity()
+
 /** A service as the picker shows it. */
 class Tile(val id: String, val name: String, val picture: Int, val activity: Class<out Activity>)
 

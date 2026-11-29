@@ -38,6 +38,11 @@ data class Service(
     val phone: Phone? = null,
     /** True for the phone version of a service (see [forPhone]): its own ad rules apply. */
     val onPhone: Boolean = false,
+    /**
+     * False for services with no TV app (see [phoneOnly]): only phones and tablets get them, and they
+     * have no tile in the TV picker.
+     */
+    val tv: Boolean = true,
 ) {
     /** The scheme and host of [url]: the pages [pageAssets] apply to. */
     val origin: String get() = url.substringBefore("://") + "://" + url.substringAfter("://").substringBefore("/")
@@ -85,6 +90,13 @@ data class Service(
     }
 
     companion object {
+        /**
+         * A service that only has a website (the music services): [url] is the website too, and
+         * there are no TV keys to translate.
+         */
+        private fun phoneOnly(id: String, phone: Phone) =
+            Service(id = id, url = phone.url, backKey = KeyEvent.KEYCODE_BACK, phone = phone, tv = false)
+
         private val all = listOf(
             // Tubi's Fire TV build plays video in the page; its Android TV build hands playback
             // to the official app's native player and shows a black screen without it.
@@ -185,6 +197,45 @@ data class Service(
                 // Paramount+'s license server refuses the website's licenses to Android (see
                 // widevine-web.js). Its mobile site sends phones to Google Play instead of playing.
                 phone = Phone(url = "https://www.paramountplus.com/", pageAssets = listOf("widevine-web.js"), desktopSite = true, domains = listOf("paramountplus.com")),
+            ),
+
+            // Music, phones and tablets only, all with background play: the music goes on with the app
+            // in the background or the screen off.
+
+            // SoundCloud's mobile site plays without an account. Its audio ads are asked for at
+            // api-mobi.soundcloud.com/audio-ads and counted at promoted.soundcloud.com (see Requests).
+            phoneOnly(
+                "soundcloud",
+                Phone(
+                    url = "https://m.soundcloud.com/",
+                    otherOrigins = listOf("https://soundcloud.com"),
+                    domains = listOf("soundcloud.com", "sndcdn.com"),
+                    backgroundPlay = true,
+                ),
+            ),
+            // Spotify's web player (open.spotify.com) plays whole songs with an account, free or Premium
+            // (30-second previews without); its songs are Widevine-encrypted. Ads are decided at
+            // spclient.../ad-logic/ (see Requests).
+            phoneOnly(
+                "spotify",
+                Phone(
+                    url = "https://open.spotify.com/",
+                    pageAssets = listOf("widevine-web.js"),
+                    domains = listOf("spotify.com", "scdn.co", "spotifycdn.com"),
+                    backgroundPlay = true,
+                ),
+            ),
+            // YouTube Music plays without an account. Its ads come in the player data like YouTube's,
+            // so youtube-ads.js removes them the same way.
+            phoneOnly(
+                "ytmusic",
+                Phone(
+                    url = "https://music.youtube.com/",
+                    pageAssets = listOf("youtube-ads.js"),
+                    domains = listOf("music.youtube.com"),
+                    // The website keeps background play for Premium, like YouTube's.
+                    backgroundPlay = true,
+                ),
             ),
         ).associateBy { it.id }
 

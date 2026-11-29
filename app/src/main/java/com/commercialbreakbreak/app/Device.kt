@@ -32,5 +32,8 @@ object Device {
         }
     }
 
-    private val PHONE_ICONS = listOf("TubiPhone", "YouTubePhone", "PlutoPhone", "ParamountPhone", "XPhone", "BlueskyPhone")
+    private val PHONE_ICONS = listOf(
+        "TubiPhone", "YouTubePhone", "PlutoPhone", "ParamountPhone", "XPhone", "BlueskyPhone",
+        "SoundCloudPhone", "SpotifyPhone", "YouTubeMusicPhone",
+    )
 }

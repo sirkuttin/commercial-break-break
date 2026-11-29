@@ -52,8 +52,12 @@ class Requests(private val service: Service, private val userAgent: String) {
             Log.i(TAG, "blocked ${url.toString().take(120)}")
             return blocked()
         }
-        if (request.method != "GET") return null
         val path = url.path ?: return null
+        if (PHONE_BLOCKED_PATHS[service.id].orEmpty().any { it.matches(host, path) }) {
+            Log.i(TAG, "blocked ${url.toString().take(120)}")
+            return blocked()
+        }
+        if (request.method != "GET") return null
         return when {
             // The website's on-demand manifests are the TV app's, under another path.
             host.endsWith(".pluto.tv") && PLUTO_WEB_EPISODE.containsMatchIn(path) -> rewrite(request) { PlutoAds.strip(it) }
@@ -151,6 +155,12 @@ class Requests(private val service: Service, private val userAgent: String) {
         }
     }
 
+    /** Requests under [prefix] on [domain] or its subdomains: ads from hosts that also serve the service itself. */
+    private class BlockedPath(val domain: String, val prefix: String) {
+        fun matches(hostname: String, path: String) =
+            (hostname == domain || hostname.endsWith(".$domain")) && path.startsWith(prefix)
+    }
+
     /** True for a request to one of the service's own domains (see [Service.Phone.domains]). */
     private fun isOwn(request: WebResourceRequest): Boolean {
         val host = request.url.host ?: return false
@@ -225,6 +235,31 @@ class Requests(private val service: Service, private val userAgent: String) {
             // Pluto's website covers a paused movie with an ad picture ("ADVERTISEMENT", "Click to
             // return to the video"), which it asks this server for.
             "pluto" to listOf(Blocked("service-ad-image.prd.pluto.tv")),
+            // SoundCloud's ad impressions and clicks, and Pandora's ad server (SoundCloud's ad seller).
+            "soundcloud" to listOf(
+                Blocked("promoted.soundcloud.com"),
+                Blocked("promoted.sndcdn.com"),
+                Blocked("soundcloud-pax.pandora.com"),
+                Blocked("*.doubleclick.net"),
+                Blocked("imasdk.googleapis.com"),
+            ),
+            // Spotify's ad audio and pictures (its Ad Studio and in-house ad creatives) and its ad
+            // event counter.
+            "spotify" to listOf(
+                Blocked("adstudio-assets.scdn.co"),
+                Blocked("creativeservice-production.scdn.co"),
+                Blocked("adeventtracker.spotify.com"),
+                Blocked("*.doubleclick.net"),
+            ),
+        )
+
+        // Ad requests to hosts that also serve the service itself (see interceptPhone), per service.
+        private val PHONE_BLOCKED_PATHS = mapOf(
+            // SoundCloud's web player asks api-mobi.soundcloud.com/audio-ads whether to play an ad
+            // before a track.
+            "soundcloud" to listOf(BlockedPath("soundcloud.com", "/audio-ads")),
+            // Spotify's web player's ad decisions (spclient.wg.spotify.com/ad-logic/...).
+            "spotify" to listOf(BlockedPath("spotify.com", "/ad-logic/")),
         )
     }
 }

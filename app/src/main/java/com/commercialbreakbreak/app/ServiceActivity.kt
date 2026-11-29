@@ -82,6 +82,12 @@ abstract class ServiceActivity : Activity() {
             finish()
             return
         }
+        if (tv && !base.tv) {
+            // A phone-only service (opened on a TV with adb or a copied shortcut): it has no TV app.
+            Toast.makeText(this, "${info?.loadLabel(packageManager) ?: "This service"} is for phones and tablets only", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         service = if (tv) base else base.forPhone()
         gamepad = Gamepad(service.menuKey) { replay(it) }
 
