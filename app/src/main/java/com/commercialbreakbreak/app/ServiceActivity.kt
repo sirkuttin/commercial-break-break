@@ -566,8 +566,8 @@ abstract class ServiceActivity : Activity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // A phone's Back gesture or button (see PhoneScreen.back). Taken here, before the page or a
         // full-screen video's view: left to Android, Back closed the service even with pages to go
-        // back to (on Android 17; the app doesn't opt in to predictive Back, which would turn off
-        // the Back key events TVs rely on).
+        // back to. On Android 16+ Back only comes as a key because the manifest turns predictive Back
+        // off (enableOnBackInvokedCallback="false"), which would hide the Back key events TVs rely on.
         if (!tv && ::phone.isInitialized && event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) phone.back()
             return true

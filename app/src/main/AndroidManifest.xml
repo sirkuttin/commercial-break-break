@@ -24,11 +24,19 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+    <!-- enableOnBackInvokedCallback="false": Back stays a key (KEYCODE_BACK, through dispatchKeyEvent
+         and onBackPressed) on Android 16 and later too. Targeting API 36 turns predictive Back on by
+         default, which hands Back to an OnBackInvokedDispatcher before any view sees it: the default
+         callback then finished the activity (Settings from a sub-page, a service with pages to go
+         back to). Every screen takes Back as a key: TVs need its press and release (hold Back for the
+         picker, a service's own Back key, the controller's B replayed as Back), which a callback
+         doesn't give. Raising targetSdk past 36 needs this checked again. -->
     <application
         android:label="Commercial Break²"
         android:banner="@drawable/tile_app"
         android:icon="@drawable/tile_app"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+        android:enableOnBackInvokedCallback="false"
         android:usesCleartextTraffic="false">
 
         <!-- The app's only home-screen tile: launchers like Projectivy show one tile per app, so the
