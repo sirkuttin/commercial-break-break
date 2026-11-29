@@ -73,6 +73,8 @@ abstract class ServiceActivity : Activity() {
     private var modPage: JavaScriptReplyProxy? = null
     /** True while a mod's prompt ("Skip intro?") is on screen, which OK accepts (TVs). */
     private var prompt = false
+    /** True while the video on screen has a SponsorBlock highlight R3 jumps to (YouTube). */
+    private var highlight = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -191,14 +193,17 @@ abstract class ServiceActivity : Activity() {
         if (pageView != null) backgroundPlay = BackgroundPlay(this, pageView, pageOrigins())
 
         if (tv) {
-            val hints = ButtonHints(this).apply { setHints(controllerHints()) }
+            val hints = ButtonHints(this) { dispatchKeyEvent(it) }.apply {
+                mods = { openMods() }
+                setScreen(controllerScreen())
+            }
             this.hints = hints
             watchPlayback()
             // Listened for even with the mod off: the mod can be turned on while the service is open.
             if (service.chapters) watchChapters()
             setContentView(FrameLayout(this).apply {
                 addView(view)
-                addView(hints, ButtonHints.overlayParams(context))
+                addView(hints, ButtonHints.overlayParams())
             })
         } else {
             setContentView(phone.root)
@@ -245,7 +250,9 @@ abstract class ServiceActivity : Activity() {
                 chapterState = NO_CHAPTERS
                 chapterPage = null
                 prompt = false
-                hints?.setHints(controllerHints())
+                highlight = false
+                hints?.pagePrompt(false)
+                hints?.setScreen(controllerScreen())
                 view.reload()
             }
             else -> {}
@@ -268,7 +275,16 @@ abstract class ServiceActivity : Activity() {
             val report = message.data?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@addWebMessageListener
             report.optString("acted").takeIf { it.isNotEmpty() }?.let { Mods.acted(this, service.id, it) }
             if (isMainFrame) modPage = reply
-            if (isMainFrame && report.has("prompt")) prompt = report.optBoolean("prompt")
+            if (isMainFrame && report.has("prompt")) {
+                prompt = report.optBoolean("prompt")
+                // The page's prompt sits in the same corner as the controller's: one at a time.
+                hints?.pagePrompt(prompt)
+            }
+            // Whether R3 has a SponsorBlock highlight to jump to (youtube.js), for the controller guide.
+            if (isMainFrame && report.has("highlight") && report.optBoolean("highlight") != highlight) {
+                highlight = report.optBoolean("highlight")
+                hints?.setScreen(controllerScreen())
+            }
         }
     }
 
@@ -360,33 +376,23 @@ abstract class ServiceActivity : Activity() {
     private fun pageOrigins() = setOf(service.origin) + if (service.onPhone) service.phone!!.otherOrigins else emptyList()
 
     /**
-     * What a game controller's buttons do on the current screen (see [Gamepad]), for [ButtonHints]:
-     * in the player the media buttons, while browsing (or over a live stream, which can't be paused
-     * or wound) A to select; until the page has said which (or without playback.js's reports) all.
+     * What is on screen for the controller guidance ([ButtonHints]): the player (playing or paused),
+     * browsing or live TV as playback.js reported, and what Y does (see [Gamepad]).
      */
-    private fun controllerHints(): List<ButtonHints.Hint> {
-        val player = playerState != BROWSE && playerState != LIVE
-        val playPause = when (playerState) {
-            PLAYING -> "Pause"
-            PAUSED -> "Play"
-            else -> "Play/Pause"
+    private fun controllerScreen(): ButtonHints.Screen {
+        // YouTube's menu key opens search (or, during a video with chapters, the chapters); the
+        // others' is a Back step towards their side menu.
+        val y = service.menuKey?.let {
+            when {
+                chapterState != NO_CHAPTERS -> "Chapters"
+                it == KeyEvent.KEYCODE_SEARCH -> "Search"
+                else -> "Menu"
+            }
         }
-        return listOfNotNull(
-            ButtonHints.Hint(listOf("A"), "Select").takeIf { playerState != PLAYING && playerState != PAUSED },
-            ButtonHints.Hint(listOf("B"), "Back"),
-            ButtonHints.Hint(listOf("X"), playPause).takeIf { player },
-            // YouTube's menu key opens search (or, during a video with chapters, the chapters); the
-            // others' is a Back step towards their side menu.
-            service.menuKey?.let {
-                val label = when {
-                    chapterState != NO_CHAPTERS -> "Chapters"
-                    it == KeyEvent.KEYCODE_SEARCH -> "Search"
-                    else -> "Menu"
-                }
-                ButtonHints.Hint(listOf("Y"), label)
-            },
-            ButtonHints.Hint(listOf("L1", "R1"), "Rewind / Forward").takeIf { player },
-        )
+        val name = tiles.firstOrNull { it.id == service.id }?.name ?: service.id
+        // R3 jumps to a SponsorBlock highlight on YouTube only (youtube.js).
+        val r3 = if (service.id == "youtube") highlight else null
+        return ButtonHints.serviceScreen(name, playerState, y, chapterState != NO_CHAPTERS, r3)
     }
 
     /**
@@ -403,7 +409,7 @@ abstract class ServiceActivity : Activity() {
                 PLAY -> hints?.playbackStarted()
                 PLAYING, PAUSED, LIVE, BROWSE -> if (isMainFrame && state != playerState) {
                     playerState = state
-                    hints?.setHints(controllerHints())
+                    hints?.setScreen(controllerScreen())
                 }
             }
         }
@@ -423,7 +429,7 @@ abstract class ServiceActivity : Activity() {
             chapterPage = reply
             val labelChanges = (state == NO_CHAPTERS) != (chapterState == NO_CHAPTERS)
             chapterState = state
-            if (labelChanges) hints?.setHints(controllerHints())
+            if (labelChanges) hints?.setScreen(controllerScreen())
         }
     }
 
@@ -483,7 +489,7 @@ abstract class ServiceActivity : Activity() {
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (!::view.isInitialized) return super.dispatchGenericMotionEvent(event)
-        hints?.onMotion(event)
+        if (hints?.onMotion(event) == true) return true
         return gamepad.onMotion(event) || super.dispatchGenericMotionEvent(event)
     }
 
@@ -498,13 +504,12 @@ abstract class ServiceActivity : Activity() {
         }
         // Phones and tablets are touch only: other keys (a keyboard's) are left to Android and the page.
         if (!tv || !::view.isInitialized) return super.dispatchKeyEvent(event)
-        if (!replaying) hints?.onKey(event)
-        // The Mods screen: a controller's left stick press (L3) or Select, or holding a remote's Menu
-        // key where it has one (a short Menu press still goes to the page). None of these does
-        // anything in the TV apps.
-        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL || event.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT ||
-            event.keyCode == KeyEvent.KEYCODE_MENU
-        ) {
+        // The controller guidance takes Select and held Start (its guide) and presses that close it.
+        if (!replaying && hints?.onKey(event) == true) return true
+        // The Mods screen: a controller's left stick press (L3), or holding a remote's Menu key where
+        // it has one (a short Menu press still goes to the page). Neither does anything in the TV
+        // apps. (Select opens the controller guide, from which A opens the Mods screen too.)
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL || event.keyCode == KeyEvent.KEYCODE_MENU) {
             if (modsKey(event)) return true
         }
         // A mod's prompt takes OK while it shows (before the chapters, which also want a held OK).

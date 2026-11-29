@@ -189,9 +189,10 @@ class ModsActivity : Activity() {
         column.addView(panes, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
         root.addView(column)
-        val hints = ButtonHints(this)
+        // The controller guide (hold Start or Select) for this screen.
+        val hints = ButtonHints(this) { dispatchKeyEvent(it) }
         this.hints = hints
-        root.addView(hints, ButtonHints.overlayParams(this))
+        root.addView(hints, ButtonHints.overlayParams())
         setContentView(root)
 
         if (mods.isEmpty()) {
@@ -212,10 +213,7 @@ class ModsActivity : Activity() {
         clearList()
         for (mod in mods.filter { it.group == g }) list.addView(modRow(mod), rowParams())
         detail.text = ""
-        hints?.setHints(listOf(
-            ButtonHints.Hint(listOf("A"), "On / off"),
-            ButtonHints.Hint(listOf("B"), "Back"),
-        ))
+        hints?.setScreen(ButtonHints.modsScreen(serviceName, "On / off"))
     }
 
     /** A mod's row on the TV: title, summary and options; On or Off on the right. */
@@ -293,10 +291,7 @@ class ModsActivity : Activity() {
         detail.text = if (isOn(mod)) "" else "${mod.title} is off: these apply once it is on."
         list.getChildAt(1)?.requestFocus()
         listScroll.scrollTo(0, 0)
-        hints?.setHints(listOf(
-            ButtonHints.Hint(listOf("A"), "Change"),
-            ButtonHints.Hint(listOf("B"), "Back"),
-        ))
+        hints?.setScreen(ButtonHints.modsScreen(serviceName, "Change"))
     }
 
     private fun closeOptions() {
@@ -499,7 +494,7 @@ class ModsActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (!tv) return super.dispatchKeyEvent(event)
-        if (!replaying) hints?.onKey(event)
+        if (!replaying && hints?.onKey(event) == true) return true
         gamepad.translate(event)?.let { return replay(it) }
         // Back from a mod's options returns to the list; from the list it leaves.
         if (event.keyCode == KeyEvent.KEYCODE_BACK && optionsOf != null) {
@@ -511,7 +506,7 @@ class ModsActivity : Activity() {
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (!tv) return super.dispatchGenericMotionEvent(event)
-        hints?.onMotion(event)
+        if (hints?.onMotion(event) == true) return true
         return gamepad.onMotion(event) || super.dispatchGenericMotionEvent(event)
     }
 

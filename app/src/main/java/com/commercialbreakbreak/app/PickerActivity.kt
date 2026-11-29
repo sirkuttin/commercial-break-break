@@ -50,13 +50,14 @@ class PickerActivity : Activity() {
         // way as in the services (the virtual controller adb uses has no fallback keys of its own).
         gamepad = Gamepad(null) { replay(it) }
 
-        // The bottom is kept free for the controller's button hints, so they never cover a button.
-        content = FrameLayout(this).apply { setPadding(0, 0, 0, dp(72)) }
-        hints = ButtonHints(this)
+        // The controller's card and guide are drawn over the picker (see ButtonHints); its help line
+        // is in the layout.
+        content = FrameLayout(this)
+        hints = ButtonHints(this) { dispatchKeyEvent(it) }
         root = FrameLayout(this).apply {
             setBackgroundColor(BACKGROUND)
             addView(content)
-            addView(hints, ButtonHints.overlayParams(context))
+            addView(hints, ButtonHints.overlayParams())
         }
         setContentView(root)
 
@@ -119,7 +120,8 @@ class PickerActivity : Activity() {
             cards[tile.id] = card
             row.addView(card, cardParams())
         }
-        val hint = text("Hold OK on a service for its mods, or to add its own tile to the home screen", 16f, DIM_TEXT)
+        // With a controller, the same line with its buttons (see ButtonHints.PICKER_LINE).
+        val hint = ButtonHints.pickerLine(text("Hold OK on a service for its mods, or to add its own tile to the home screen", 16f, DIM_TEXT))
         val choose = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(button("Choose services") { showSetup(firstRun = false) })
@@ -135,7 +137,7 @@ class PickerActivity : Activity() {
             hint to 20,
             choose to 0,
         ), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        hints.setHints(pickerHints)
+        hints.setScreen(ButtonHints.pickerScreen())
         focusLast()
     }
 
@@ -202,10 +204,7 @@ class PickerActivity : Activity() {
             buttons to 20,
             text(note, 16f, DIM_TEXT) to 0,
         ), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        hints.setHints(listOf(
-            ButtonHints.Hint(listOf("A"), "Tick / untick"),
-            ButtonHints.Hint(listOf("B"), if (firstRun) "Skip" else "Cancel"),
-        ))
+        hints.setScreen(ButtonHints.setupScreen(firstRun))
         backFromSetup = {
             // Skipping on first launch keeps every service and doesn't ask again.
             if (firstRun) prefs.edit().putBoolean(SET_UP, true).apply()
@@ -249,7 +248,7 @@ class PickerActivity : Activity() {
         root.addView(overlay, root.indexOfChild(hints))
         menu = overlay
         menuTile = tile
-        hints.setHints(listOf(ButtonHints.Hint(listOf("A"), "Select"), ButtonHints.Hint(listOf("B"), "Close")))
+        hints.setScreen(ButtonHints.menuScreen(tile.name))
         buttons.first().requestFocus()
     }
 
@@ -259,7 +258,7 @@ class PickerActivity : Activity() {
         root.removeView(overlay)
         content.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         if (!setup) {
-            hints.setHints(pickerHints)
+            hints.setScreen(ButtonHints.pickerScreen())
             menuTile?.let { cards[it.id] }?.requestFocus() ?: focusLast()
         }
     }
@@ -412,7 +411,7 @@ class PickerActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (!replaying) hints.onKey(event)
+        if (!replaying && hints.onKey(event)) return true
         gamepad.translate(event)?.let { return replay(it) }
         if (menu != null) {
             if (event.keyCode == KeyEvent.KEYCODE_BACK) {
@@ -455,7 +454,7 @@ class PickerActivity : Activity() {
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        hints.onMotion(event)
+        if (hints.onMotion(event)) return true
         return gamepad.onMotion(event) || super.dispatchGenericMotionEvent(event)
     }
 
@@ -473,12 +472,6 @@ class PickerActivity : Activity() {
         /** The first-launch question was answered or skipped. */
         const val SET_UP = "set_up"
         const val PICTURE = "picture"
-        val pickerHints = listOf(
-            ButtonHints.Hint(listOf("A"), "Open"),
-            ButtonHints.Hint(listOf("B"), "Exit"),
-            ButtonHints.Hint(listOf("A"), "Mods, add tile", hold = true),
-            ButtonHints.Hint(listOf("Y"), "Choose services"),
-        )
         val selectKeys = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
         // dp; the pictures are 16:9. Sized so four cards and their gaps fit a 960 dp wide TV screen.
         const val TILE_WIDTH = 192
