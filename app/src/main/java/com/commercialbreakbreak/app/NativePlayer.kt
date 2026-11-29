@@ -1,0 +1,221 @@
+package com.commercialbreakbreak.app
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.media.MediaDrm
+import android.util.Log
+import java.io.IOException
+import java.util.UUID
+
+/**
+ * The app's own player ([NativePlayerActivity]) and the hand-over between a service's page and it.
+ * One title at a time, from one service at a time: the page hands a title over (Pluto's on TVs,
+ * Paramount+'s on phones), the player plays it from the service's [PlayerSource], and the page is
+ * told how it ended (see [Ending]) as it shows again.
+ *
+ * Adding a service: a [PlayerSource] (its session, stream, licence and next episode), a page script
+ * that hands its titles over, and a listener in [ServiceActivity] that calls [begin].
+ */
+object NativePlayer {
+
+    private const val TAG = "CB2player"
+    private val WIDEVINE = UUID(-0x121074568629b532L, -0x5c37d8232ae2de13L)
+
+    private var level: String? = null
+
+    /** The device's Widevine security level ("L1" when hardware-backed, "L3", or "none"). */
+    fun widevineLevel(): String = level ?: runCatching {
+        MediaDrm(WIDEVINE).run {
+            try { getPropertyString("securityLevel") } finally { close() }
+        }
+    }.getOrDefault("none").also {
+        level = it
+        Log.i(TAG, "Widevine security level: $it")
+    }
+
+    /** True if the device's Widevine is hardware-backed (L1). */
+    fun hardwareL1(): Boolean = widevineLevel() == "L1"
+
+    /** How the player ended, for the page. */
+    sealed class Ending {
+        /** Watched, closed, or it couldn't play and said why: the page goes back to where the title was chosen. */
+        object Done : Ending()
+        /** It couldn't play: the page plays it instead, from [position] (ms; 0 for its own start). */
+        class Page(val position: Long) : Ending()
+    }
+
+    /** The title handed over, while the player has it. */
+    class Handover(val source: PlayerSource, private val answer: (Ending?) -> Unit) {
+        /** The player is open (or in picture-in-picture). */
+        @Volatile var open = true
+        /** The page was let go while the player went on (it showed again during picture-in-picture). */
+        @Volatile var released = false
+        /** How the player ended, until the page has been told. */
+        @Volatile var ending: Ending? = null
+
+        /** Lets the page go: it is shown again while the player goes on in picture-in-picture. */
+        fun release() {
+            if (released || ending != null) return
+            released = true
+            answer(null)
+        }
+
+        /** Tells the page how the player ended (once; nothing if it was let go). */
+        fun deliver() {
+            val ending = ending ?: return
+            if (current === this) current = null
+            if (!released) answer(ending)
+        }
+    }
+
+    @Volatile var current: Handover? = null
+        private set
+
+    /** Closes the open player (set by it), for a new title handed over while one is still open. */
+    var closeOpen: (() -> Unit)? = null
+
+    /**
+     * Brings the player back from picture-in-picture (or from the background) to full screen (set by
+     * it while it is small or stopped); true if it did. Opening the service again does that.
+     */
+    var bringBack: (() -> Boolean)? = null
+
+    /** Starts the player for [source]'s title; [answer] tells the page how it ended (null: let go). */
+    fun begin(context: Context, source: PlayerSource, answer: (Ending?) -> Unit) {
+        Log.i(TAG, "hand-over from ${source.service}: ${source.first.id} (${source.first.heading}), page start ${source.pageStart}")
+        // One player at a time: one left in picture-in-picture closes for the new title.
+        // The page can only have asked for it after it was let go (see ServiceActivity), so the old
+        // one has nothing more to tell it.
+        if (current?.open == true) closeOpen?.invoke()
+        current = Handover(source, answer)
+        // A task of its own: picture-in-picture then leaves the service's task alone, and opening the
+        // service again can bring the small window back to full screen (see bringBack).
+        context.startActivity(Intent(context, NativePlayerActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+    }
+
+    /** The player is done with its title; the page hears of it when it shows (see [ServiceActivity]). */
+    fun end(handover: Handover, ending: Ending) {
+        if (handover.ending != null) return
+        handover.ending = ending
+        handover.open = false
+    }
+
+    /**
+     * The service's page shows again ([service] is its id): tells it how the player ended. While the
+     * player goes on in picture-in-picture, opening the service brings the player back to full
+     * screen; should that fail, the page is let go instead (and can be used meanwhile).
+     */
+    fun pageShown(service: String) {
+        val handover = current ?: return
+        if (handover.source.service != service) return
+        when {
+            handover.ending != null -> handover.deliver()
+            handover.open && bringBack?.invoke() != true -> handover.release()
+        }
+    }
+}
+
+/** A movie or episode: [name] and, for an episode, its series, season and number. */
+data class PlayerTitle(
+    val id: String,
+    val name: String,
+    val series: String? = null,
+    val season: String? = null,
+    val episode: String? = null,
+    /** The show an episode belongs to (for the next episode), or null for a film. */
+    val showId: String? = null,
+) {
+    /** The overlay's big line: the series for an episode, else the title (empty if unknown). */
+    val heading: String get() = series ?: name
+
+    /** The overlay's second line for an episode: "S1 E2 · Manhunt". */
+    val detail: String?
+        get() {
+            if (series == null) return null
+            val number = listOfNotNull(season?.let { "S$it" }, episode?.let { "E$it" }).joinToString(" ")
+            return listOf(number, name).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }
+        }
+}
+
+/**
+ * Where a service's titles come from, for [NativePlayerActivity]: its session, each title's stream
+ * and licence, the ad breaks, and the next episode. The network calls run on a background thread.
+ */
+interface PlayerSource {
+    /** The service's id ("pluto"): its settings, its saved places, and the page the player returns to. */
+    val service: String
+    /** The service's name as users know it ("Pluto TV"). */
+    val serviceName: String
+    /** The service's activity, shown again when the player closes. */
+    val page: Class<out Activity>
+    /** The title handed over. */
+    val first: PlayerTitle
+    /** Where the service itself would start [first] (s; its "keep watching" time), or null. */
+    val pageStart: Long?
+    /** "Start over" was chosen: from the beginning, whatever was saved. */
+    val restart: Boolean
+    /** The page can play the title itself if the player can't ([NativePlayer.Ending.Page]). */
+    val pageCanPlay: Boolean
+    /** The player's words, which differ by service. */
+    val words: Words
+
+    /** Reads what it needs before the first title starts (its name, [pageStart]); background thread. */
+    fun prepare() {}
+
+    /**
+     * The stream of [title], asked for the [way]th way (0 first: the best; Pluto has a second, 720p
+     * way). Null when there is no such way; throws if this way didn't work (the next is tried).
+     */
+    @Throws(IOException::class)
+    fun stream(title: PlayerTitle, way: Int): PlayerStream?
+
+    /** The [way]th way failed after [stream] had answered (the licence, say): it starts afresh next time. */
+    fun failed(way: Int) {}
+
+    /** The episode after [title], or null (none, or a film). */
+    @Throws(IOException::class)
+    fun next(title: PlayerTitle): PlayerTitle?
+
+    /** What the player says, by service. */
+    class Words(
+        /** Shown while a title starts ("Starting in HD…"). */
+        val starting: String,
+        /** Shown while the next way is tried. */
+        val retrying: String,
+        /** The player's name in the controller guide ("HD player"). */
+        val playerName: String,
+        /** The button and key that close the player and show the service ("Back to Pluto"). */
+        val back: String,
+        /** Said (briefly) when the title doesn't start and the page plays it instead. */
+        val pagePlays: String? = null,
+        /** Said when playback stops part way and the page goes on with it. */
+        val pageGoesOn: String? = null,
+        /** The words when the title can't play at all (and the page can't either). */
+        val cannotPlay: String = "This title didn't start.",
+    )
+}
+
+/** A title's stream as the player needs it. */
+class PlayerStream(
+    /** The DASH manifest. */
+    val manifest: String,
+    /** The Widevine licence server, and the headers its requests carry. */
+    val license: String,
+    val licenseHeaders: Map<String, String>,
+    /** Headers for the manifest and media requests. */
+    val headers: Map<String, String>,
+    val userAgent: String,
+    /** Rewrites the manifest (removing the ad breaks), or null to leave it; returns null to keep it as it is. */
+    val rewrite: ((ByteArray) -> ByteArray?)? = null,
+    /** The mod whose work [rewrite] is ("pluto.ads"), told when it acted. */
+    val rewriteMod: String? = null,
+    /** For the logs: which way this is ("L1 androidtv"). */
+    val describe: String = "",
+    /** Pluto's stitched manifests mix clear clips with encrypted parts: play the clear ones without keys. */
+    val mixedClear: Boolean = false,
+)
+
+/** A play request the player can't serve yet, with words for the user (Paramount+ not linked, say). */
+class PlayerRefusal(message: String) : IOException(message)

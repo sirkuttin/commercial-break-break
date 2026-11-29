@@ -15,6 +15,7 @@ The full guide, with screenshots. For what the app is, the list of services and 
   - [The settings hub](#the-settings-hub)
   - [Choosing your services](#choosing-your-services)
   - [Using a service](#using-a-service)
+  - [Paramount+ on a phone](#paramount-on-a-phone)
   - [Background play](#background-play)
   - [Music and social](#music-and-social)
 - [Settings](#settings)
@@ -211,12 +212,35 @@ Long-press a service's icon in the app list for its menu: **Settings**, **Choose
 | **YouTube** | m.youtube.com | Video ads and the feed's "Sponsored" items are removed; no "Open App" button or Premium offers; SponsorBlock; a **Chapters** button; [background play](#background-play). |
 | **Tubi** | tubitv.com (desktop version, its margins narrowed to fit a phone: the mobile site only offers "Play in the App") | Tubi's ad server is blocked as on TV, so movies start without a pre-roll and play on with no breaks. |
 | **Pluto TV** | pluto.tv (desktop version: the mobile site covers the page with "Download App") | Ad breaks are removed from movies and episodes, and the ad picture shown over a paused movie is blocked. Live channels keep their ads. |
-| **Paramount+** | paramountplus.com (desktop version: the mobile site sends phones to Google Play) | **Live channels only:** sign-in, browsing and live TV work (1080p). Movies and episodes don't play ("error code: 3304"), because Paramount+'s license server refuses its website's licenses to Android's web view. Live channels keep their ads. |
+| **Paramount+** | paramountplus.com (desktop version: the mobile site sends phones to Google Play) | Sign-in, browsing and live TV on the website (1080p; live channels keep their ads). Movies and episodes play in the app's own player, without ad breaks ([below](#paramount-on-a-phone)): the website's own player can't play them on Android ("error code: 3304"). |
 | **SoundCloud** | m.soundcloud.com, no account needed | The player's "play an ad first?" request and SoundCloud's ad servers are blocked, so every track starts straight away. |
 | **Spotify** | open.spotify.com | Signed out it only plays 30-second previews; sign in (free or Premium) to play whole songs. Ad blocking is a mod that is **off** unless you turn it on. |
 | **YouTube Music** | music.youtube.com, no account needed | Ads are removed from each song's player data; no "Open App" button or Premium trial offers. |
 | **X** | x.com, the full web app | Promoted posts, promoted accounts in "Who to follow" and promoted trends are removed. |
 | **Bluesky** | bsky.app, the full web app | Shown as it is (no ads), full screen with its own icon. |
+
+### Paramount+ on a phone
+
+Paramount+'s website can't play movies and episodes on Android: its license server refuses the website's licenses to every Android device ("error code: 3304"). It does grant them to its Android TV app, so on a phone the app plays them in a player of its own, as that app. You browse and choose on the website as always; when a title's page opens (tap an episode or a film), it plays in the app's player, without ad breaks.
+
+**Linking, once.** The first time, the app has to be linked to your account the way a TV is: a screen **Link this app to Paramount+ (once)** shows a code above Paramount+'s own activation page for Android TV, with the code already filled in. Tap **Activate**; a few seconds later the title starts. It's needed once (it counts as one more TV device on your account, like a smart TV, and shows up wherever Paramount+ lists your devices). **Not now** (or Back) leaves the title. If Paramount+ ever stops accepting the link, the player says so, and opening a title again links it once more.
+
+| | |
+|---|---|
+| ![The link screen: "Link this app to Paramount+ (once)", the code HDB9U, and Paramount+'s activation page with the code filled in](screenshots/phone-paramount-link.png) | ![The player's controls in landscape: close, Subtitles & audio, 10 s back, pause, 10 s forward, "Everybody Loves Raymond", "S1 E1 · Pilot", HD 1080p and the seek bar](screenshots/phone-paramount-player.png) |
+| Linking the app, once | The player (screenshots of protected video come out black) |
+
+**The player** fills the screen in landscape. Tap for the controls: **✕** (close, back to the website), **Subtitles & audio**, 10 seconds back, play/pause, 10 seconds forward, and a seek bar you can drag. They go after 4 seconds while playing. The title (show, season, episode and name), its quality (up to **HD 1080p**) and the time played and left are shown above the bar. Back closes it too.
+
+- **Where it starts:** where you left it in the app, or where Paramount+'s "Continue watching" says if you watched it elsewhere since.
+- **Next episode:** at the end of an episode, a card offers the next one and starts it after 10 seconds.
+- **Picture-in-picture:** go Home while it plays and it shrinks into a corner and plays on. Open **Paramount+ CB²** again and it comes back full screen.
+- **Subtitles & audio:** Paramount+'s subtitles (most titles have English) and its audio languages; your choice is kept.
+- **If it doesn't play,** the player says so instead of an error code, and **Close** takes you back to the website.
+
+To keep movies and episodes on the website instead (they won't play there), turn off **Play movies and shows in the app's player** in Paramount+'s [Settings](#settings). With **Remove ads** off, the player plays the stream Paramount+'s Android TV app is given instead of the title's own.
+
+Not in the app's player: your watch progress isn't sent to Paramount+ ("Continue watching" doesn't move while you watch here), 4K and HDR (untested; it plays up to the screen's size, 1080p on the ZenFone 8), and live TV, which stays on the website.
 
 ### Background play
 
@@ -262,7 +286,7 @@ Changes apply as you return to the service. If its page had to reload for them, 
 ![The "Settings applied" note in the bottom-left corner of YouTube](screenshots/tv-settings-applied.png)
 
 - **Use recommended settings** appears at the end of the list once anything differs from the defaults, and puts the service back to them (the sleep timer is left alone). Settings you never touched follow the app's defaults, so a better default reaches you with an update; ones you changed stay as you set them.
-- Spotify's ad blocking warns in its row and asks before it turns on. "Keep it off" is the default, and Back keeps it off. Pluto TV's **Play in HD** warns in its row too (Pluto could stop it working at any time) but is on by default.
+- Spotify's ad blocking warns in its row and asks before it turns on. "Keep it off" is the default, and Back keeps it off. Pluto TV's **Play in HD** and Paramount+'s **Play movies and shows in the app's player** warn in their rows too (the service could stop them working at any time) but are on by default.
 - A setting that should act on nearly every visit (ad removal) but hasn't in 7 days says so in its row: "Hasn't removed anything in a week. It may not be working."
 - Whose work the settings use is one line at the end of the list.
 
@@ -274,8 +298,9 @@ What makes a service work at all (Widevine for Paramount+, layout fixes, keys, v
 |---|---|---|---|
 | Remove ads | YouTube | On | Removes video ads and "Sponsored" items from YouTube's data. |
 | Remove ads | Tubi | On | Blocks Tubi's ad server. |
-| Remove ads | Pluto TV, Paramount+ (TV) | On | Cuts the ads out of on-demand titles (live channels keep theirs). |
+| Remove ads | Pluto TV, Paramount+ | On | Cuts the ads out of on-demand titles (live channels keep theirs). On phones, Paramount+'s player plays the title's own stream, which has none. |
 | Play in HD (our own player) | Pluto TV (TV) | On | Movies and episodes play in the app's own player in up to 1080p, with picture-in-picture (see [Pluto TV's HD player](#pluto-tvs-hd-player)). Only on TV boxes with hardware copy protection (Widevine L1); elsewhere it does nothing. Off: Pluto's own player, up to 576p. Its row warns that Pluto could stop it working at any time. |
+| Play movies and shows in the app's player | Paramount+ (phones) | On | Movies and episodes play in the app's own player ([Paramount+ on a phone](#paramount-on-a-phone)), as the website can't play them on Android. Links the app to your account once, like a TV. Its row warns that Paramount+ could stop it working at any time. |
 | Remove promoted posts | X | On | Removes promoted posts, accounts and trends. |
 | Remove ads | SoundCloud | On | Blocks SoundCloud's ad requests. |
 | Remove ads | YouTube Music | On | Removes ads from YouTube Music's data. |
@@ -293,7 +318,7 @@ What makes a service work at all (Widevine for Paramount+, layout fixes, keys, v
 
 ## Updates
 
-Once a day, as it opens, the app asks GitHub for the [latest release](https://github.com/sirkuttin/commercial-break-break/releases/latest). Nothing is sent but the request. (The app's only other requests of its own are Pluto TV's HD player's, to Pluto, for the title you chose.)
+Once a day, as it opens, the app asks GitHub for the [latest release](https://github.com/sirkuttin/commercial-break-break/releases/latest). Nothing is sent but the request. (The app's only other requests of its own are its players', for the title you chose: Pluto TV's HD player's, to Pluto, and on phones Paramount+'s, to Paramount+.)
 
 - If there's a newer version, a small bar says "Update available: v… — Update / Later". On a TV it's at the top of the picker (press **Up** to reach it); on a phone, at the top of the Commercial Break² icon's hub, or at the bottom of a service's screen. A TV service opened from its own tile says once that an update is waiting in the picker.
 - **Update** downloads the APK (with progress), checks that it comes from this project's releases and is signed with the app's key, and installs it. Sign-ins and settings are kept. **Later** asks again the next day.

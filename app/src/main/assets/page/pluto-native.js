@@ -1,5 +1,5 @@
 // Pluto TV mod pluto.nativePlayer (TVs with hardware Widevine only): hands on-demand titles to the
-// app's own HD player (PlutoPlayerActivity) instead of the page's.
+// app's own HD player (NativePlayerActivity, with PlutoSource) instead of the page's.
 //
 // The page plays a movie or episode by asking streaming-url.json for its stream. That request is held
 // here, and the app is told what to play over cb2Pluto: the title's id, where Pluto would start it

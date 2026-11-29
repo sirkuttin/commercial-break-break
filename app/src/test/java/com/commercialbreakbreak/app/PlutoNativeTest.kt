@@ -115,28 +115,28 @@ class PlutoNativeTest {
     @Test
     fun resumeFromThePageUnlessTheSavedPlaceIsLater() {
         // Nothing saved: the page's start (s to ms), or the beginning.
-        assertEquals(341_000L, PlutoResume.startPosition(341, null))
-        assertEquals(0L, PlutoResume.startPosition(null, null))
-        assertEquals(0L, PlutoResume.startPosition(0, null))
+        assertEquals(341_000L, PlayerResume.startPosition(341, null))
+        assertEquals(0L, PlayerResume.startPosition(null, null))
+        assertEquals(0L, PlayerResume.startPosition(0, null))
         // Saved here since the page last moved: the saved place.
-        val saved = PlutoResume.Saved(position = 900_000, duration = 5_400_000, pageStart = 341, savedAt = 1)
-        assertEquals(900_000L, PlutoResume.startPosition(341, saved))
-        assertEquals(900_000L, PlutoResume.startPosition(null, saved))
+        val saved = PlayerResume.Saved(position = 900_000, duration = 5_400_000, pageStart = 341, savedAt = 1)
+        assertEquals(900_000L, PlayerResume.startPosition(341, saved))
+        assertEquals(900_000L, PlayerResume.startPosition(null, saved))
         // The page's place moved (watched elsewhere): the page's.
-        assertEquals(1_200_000L, PlutoResume.startPosition(1200, saved))
+        assertEquals(1_200_000L, PlayerResume.startPosition(1200, saved))
         // Near the end: from the start.
-        assertEquals(0L, PlutoResume.startPosition(341, saved.copy(position = 5_350_000)))
+        assertEquals(0L, PlayerResume.startPosition(341, saved.copy(position = 5_350_000)))
     }
 
     @Test
     fun placesNearEitherEndAreNotKept() {
-        assertTrue(PlutoResume.finished(10_000, 5_400_000))
-        assertTrue(PlutoResume.finished(5_350_000, 5_400_000))
-        assertFalse(PlutoResume.finished(600_000, 5_400_000))
-        val saved = PlutoResume.Saved(600_000, 5_400_000, null, 42)
-        assertEquals(saved, PlutoResume.decode(PlutoResume.encode(saved)))
-        assertNotNull(PlutoResume.decode(PlutoResume.encode(saved.copy(pageStart = 7))))
-        assertNull(PlutoResume.decode("nonsense"))
+        assertTrue(PlayerResume.finished(10_000, 5_400_000))
+        assertTrue(PlayerResume.finished(5_350_000, 5_400_000))
+        assertFalse(PlayerResume.finished(600_000, 5_400_000))
+        val saved = PlayerResume.Saved(600_000, 5_400_000, null, 42)
+        assertEquals(saved, PlayerResume.decode(PlayerResume.encode(saved)))
+        assertNotNull(PlayerResume.decode(PlayerResume.encode(saved.copy(pageStart = 7))))
+        assertNull(PlayerResume.decode("nonsense"))
     }
 
     @Test

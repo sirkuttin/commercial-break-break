@@ -12,7 +12,7 @@ import java.net.URLEncoder
 
 /**
  * Pluto TV's playback session, started by the app itself for the native player (see
- * [PlutoPlayerActivity]).
+ * [NativePlayerActivity], [PlutoSource]).
  *
  * Pluto's TV app starts a session as it opens (`platform/start.json`), telling Pluto which app it is
  * (`ptvAppName`) and which Widevine level the device has (`drmCapabilities`). The session's token
@@ -104,13 +104,13 @@ object PlutoSession {
             "&contentType=show&showId=${enc(showId)}&locale=en-US&at=${enc(appToken)}"
 
     /** The next episode in a next-item answer: only an episode of the same show (Pluto suggests other titles after a film). */
-    fun parseNext(answer: String, showId: String): PlutoTitle? {
+    fun parseNext(answer: String, showId: String): PlayerTitle? {
         val first = JSONObject(answer).optJSONArray("recommendations")?.optJSONObject(0) ?: return null
         if (!first.optString("contentType").equals("SHOW", ignoreCase = true)) return null
         if (first.optString("showId") != showId) return null
         val id = first.optString("contentId").ifEmpty { return null }
         val details = first.optJSONObject("contentCANDetails")
-        return PlutoTitle(
+        return PlayerTitle(
             id = id,
             name = first.optString("title").ifEmpty { details?.optString("title").orEmpty() },
             series = details?.optString("seriesTitle")?.ifEmpty { null },
@@ -175,26 +175,4 @@ object PlutoSession {
 
     private const val TIMEOUT_MS = 15_000
     private const val RENEW_EARLY_MS = 10 * 60 * 1000L
-}
-
-/** An on-demand title: [name] and, for an episode, its series, season and number. */
-data class PlutoTitle(
-    val id: String,
-    val name: String,
-    val series: String? = null,
-    val season: String? = null,
-    val episode: String? = null,
-    /** The show an episode belongs to (for the next episode), or null for a film. */
-    val showId: String? = null,
-) {
-    /** The overlay's big line: the series for an episode, else the title. */
-    val heading: String get() = series ?: name.ifEmpty { "Pluto TV" }
-
-    /** The overlay's second line for an episode: "S1 E2 · Manhunt". */
-    val detail: String?
-        get() {
-            if (series == null) return null
-            val number = listOfNotNull(season?.let { "S$it" }, episode?.let { "E$it" }).joinToString(" ")
-            return listOf(number, name).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }
-        }
 }

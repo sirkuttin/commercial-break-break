@@ -159,7 +159,9 @@ object Mods {
             healthDays = 7,
         ),
         Mod(
-            id = "paramount.ads", services = setOf("paramount"), phone = false, group = Group.ADS,
+            // TVs: paramount-ads.js cuts the breaks out of the TV app's stream. Phones: read by the app's
+            // player (ParamountSource), which then plays the title's own stream, which has no ads.
+            id = ParamountNative.ADS, services = setOf("paramount"), group = Group.ADS,
             title = "Remove ads",
             summary = NO_AD_BREAKS,
             tvAssets = listOf("paramount-ads.js"),
@@ -286,6 +288,15 @@ object Mods {
             title = "Play in HD (our own player)",
             summary = "Movies and shows in up to 1080p, with picture-in-picture. Live channels stay in Pluto's player.",
             riskLine = "Pluto could stop it working at any time.",
+        ),
+        // Phones: paramount-native.js hands the website's movies and episodes to the app's player
+        // (ParamountNative, ServiceActivity); off, they stay on the website, which can't play them.
+        Mod(
+            id = ParamountNative.MOD, services = setOf("paramount"), tv = false, group = Group.PLAYBACK,
+            title = "Play movies and shows in the app's player",
+            summary = "Movies and shows play here (the website can't). Links to your account once, like a TV.",
+            phoneAssets = listOf("paramount-native.js"),
+            riskLine = "Paramount+ could stop it working at any time.",
         ),
         Mod(
             id = "youtube.tvChapters", services = setOf("youtube"), phone = false, group = Group.PLAYBACK,
