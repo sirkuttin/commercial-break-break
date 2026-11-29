@@ -188,6 +188,6 @@ data class Service(
             ),
         ).associateBy { it.id }
 
-        fun byId(id: String?): Service? = all[id]
+        fun byId(id: String?): Service? = all[id] ?: socialServices[id]
     }
 }
