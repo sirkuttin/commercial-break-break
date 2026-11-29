@@ -109,7 +109,7 @@ data class Service(
                 phone = Phone(
                     url = "https://m.youtube.com/",
                     otherOrigins = listOf("https://www.youtube.com"),
-                    pageAssets = listOf("youtube-ads.js", "youtube.js", "widevine-web.js"),
+                    pageAssets = listOf("youtube-ads.js", "youtube.js", "youtube-chapters.js", "widevine-web.js"),
                     domains = listOf("youtube.com"),
                 ),
             ),
