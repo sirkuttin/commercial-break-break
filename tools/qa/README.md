@@ -6,6 +6,13 @@ Requirements: adb (from the Android SDK's platform-tools), Git Bash for the `.sh
 
 The test devices have short names (`shield`, `onn`, `zen`, `pixel`, set in `dev.sh` and `adb.ps1`); any adb serial works instead. The scripts work on the app's package, `com.commercialbreakbreak.app` (release and debug builds share it; another one can be set with `P=` or `PKG=` for the `.sh` scripts, `-Package` for the `.ps1` ones). Never clear or uninstall the app on a device someone is signed in on: test a build there by installing a release-signed APK over it (`adb install -r`). `choose.ps1` and `webview-js.ps1` need a debuggable build (`run-as` and WebView DevTools only work in one), so use them on a spare device or one without sign-ins to lose.
 
+## Which build to test
+
+- **Over the installed app** (most testing): a debug or release build installed with `adb install -r`. It is the same app (`com.commercialbreakbreak.app`) and keeps the sign-ins, when signed with the same key. The scripts' default package.
+- **As a new user**: the `newUser` build (`./gradlew assembleNewUser`), a separate app, `com.commercialbreakbreak.app.test` ("CB² test"), installed next to the real one with nothing signed in: for the first run, choosing services, linking and permissions. Set `P=com.commercialbreakbreak.app.test` (device scripts), `PKG=` (`dev.sh`) or `-Package com.commercialbreakbreak.app.test` (`.ps1`). It is debuggable, so `choose.ps1` and `webview-js.ps1` work on it without touching the real app. `adb shell pm clear com.commercialbreakbreak.app.test` starts it over as new.
+
+See [Testing on a device](../../docs/development.md#testing-on-a-device).
+
 ## The virtual controller (`vpad/`)
 
 A real controller's D-pad reaches Android as joystick motion (a HAT), not as key events, and `adb shell input` can only send keys: the picker freeze in 0.8 (QA ONN-3) only showed with motion. `vpad` makes a virtual game controller on the device through Linux uinput, which adb's shell user may open, so tests send what a real pad sends: HAT D-pad, sticks (with optional drift) and buttons. By default it is a clone of the Shield's own pad ("NVIDIA Controller v01.04", Bluetooth, 0955:7214); other pads by their names and ids:

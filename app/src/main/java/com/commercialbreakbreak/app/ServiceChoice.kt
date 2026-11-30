@@ -112,7 +112,7 @@ object ServiceChoice {
     }
 
     /** The launcher icon (activity alias) of [service]. */
-    fun alias(context: Context, service: PhoneService) = ComponentName(context, "${context.packageName}.${service.alias}")
+    fun alias(context: Context, service: PhoneService) = Device.component(context, service.alias)
 
     /** The services whose launcher icons are shown. */
     fun phoneShown(context: Context): Set<String> = phone.filter {

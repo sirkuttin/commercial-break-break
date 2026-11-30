@@ -26,6 +26,17 @@ android {
         versionName = "0.8.1"
         // No ABI filter or per-ABI split: without GeckoView the app has no native code, so one APK
         // runs on every TV, 64-bit (Shield) and 32-bit ARM (onn 4K Pro) alike.
+
+        // The names the launcher shows (AndroidManifest.xml); newUser builds change them (see below).
+        manifestPlaceholders["appLabel"] = "Commercial Break²"
+        manifestPlaceholders["labelSuffix"] = ""
+        // The package the phone icons' shortcuts open (res/xml/shortcuts_*.xml, android:targetPackage):
+        // the application id, which differs from the classes' package in newUser builds.
+        resValue("string", "application_id", "com.commercialbreakbreak.app")
+    }
+
+    buildFeatures {
+        resValues = true
     }
 
     // Release signing: the keystore and its passwords come from local.properties (cb2.storeFile,
@@ -50,6 +61,23 @@ android {
     }
 
     buildTypes {
+        // debug: as it always was, the same app (com.commercialbreakbreak.app), so `adb install -r`
+        // puts it over the installed app and keeps its sign-ins (when signed with the same key).
+
+        // newUser: a debug build as a separate app (com.commercialbreakbreak.app.test, "CB² test"),
+        // installed next to the real one with nothing signed in, for testing what a new user sees
+        // (first run, choosing services, linking, permissions). ./gradlew assembleNewUser.
+        // Code that names the app's own components uses the classes' package
+        // (com.commercialbreakbreak.app), never packageName (see Device.component).
+        create("newUser") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".test"
+            manifestPlaceholders["appLabel"] = "CB² test"
+            manifestPlaceholders["labelSuffix"] = " test"
+            resValue("string", "application_id", "com.commercialbreakbreak.app.test")
+            // Libraries have no newUser variant: use their debug one.
+            matchingFallbacks += "debug"
+        }
         release {
             // R8 shrinks the release build (Media3 alone is about 3 MB unshrunk). The app uses no
             // reflection; Media3 and AndroidX bring their own keep rules; proguard-rules.pro has the

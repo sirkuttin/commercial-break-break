@@ -128,7 +128,8 @@ class ModsActivity : Activity() {
         @Suppress("DEPRECATION") // getPackageInfo(String, PackageInfoFlags) is API 33
         val activities = packageManager.getPackageInfo(packageName, PackageManager.GET_ACTIVITIES or PackageManager.GET_META_DATA).activities
         val activity = activities?.firstOrNull { it.metaData?.getString("service") == id }
-        return activity?.loadLabel(packageManager)?.toString()?.removeSuffix(" CB²") ?: id
+        // substringBefore: newUser builds' labels go on ("X CB² test").
+        return activity?.loadLabel(packageManager)?.toString()?.substringBefore(" CB²") ?: id
     }
 
     private fun isOn(mod: Mods.Mod) = Mods.isOn(this, service, tv, mod)

@@ -26,12 +26,20 @@ object Device {
     fun hidePhoneIcons(context: Context) {
         val packages = context.packageManager
         for (alias in PHONE_ICONS) {
-            val component = ComponentName(context, "${context.packageName}.$alias")
+            val component = component(context, alias)
             if (packages.getComponentEnabledSetting(component) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
                 packages.setComponentEnabledSetting(component, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
             }
         }
     }
+
+    /**
+     * This app's component [name] (an activity-alias such as "TubiPhone"). Its class name is in the
+     * classes' package (the manifest's ".TubiPhone"), which isn't the app's package in a newUser build
+     * (com.commercialbreakbreak.app.test), so it is never built from packageName.
+     */
+    fun component(context: Context, name: String) =
+        ComponentName(context, PickerActivity::class.java.name.substringBeforeLast('.') + "." + name)
 
     private val PHONE_ICONS = listOf(
         "HubPhone", "TubiPhone", "YouTubePhone", "PlutoPhone", "ParamountPhone", "XPhone", "BlueskyPhone",

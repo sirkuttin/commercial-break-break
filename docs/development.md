@@ -15,6 +15,7 @@ How the app works, how to add a mod or a service, and how to build, sign and rel
   - [Adding a mod](#adding-a-mod)
   - [Adding a service](#adding-a-service)
 - [Build](#build)
+  - [Testing on a device](#testing-on-a-device)
   - [Tests](#tests)
   - [Signing](#signing)
   - [Releasing](#releasing)
@@ -179,6 +180,15 @@ Requirements: JDK 17 or newer and the Android SDK (platform 37).
 
 The APK is written to `app/build/outputs/apk/release/`. Release builds are shrunk with R8 (code and resources; about 1.5 MB, of which media3-session and Guava are some 0.25 MB): the app uses no reflection and no `@JavascriptInterface` (pages talk to it over WebView message listeners), Media3 and AndroidX bring their own keep rules, and [`app/proguard-rules.pro`](../app/proguard-rules.pro) has the rest. A crash's stack trace from a release build is obfuscated: `app/build/outputs/mapping/release/mapping.txt` from the same build maps it back (keep it with the release). Debug builds aren't shrunk.
 
+### Testing on a device
+
+Two ways, by what is being tested:
+
+- **Over the installed app, with its sign-ins** (most testing): `./gradlew assembleDebug` (or a release build) and `adb install -r app/build/outputs/apk/debug/app-debug.apk`. The debug build is the same app, `com.commercialbreakbreak.app`, so it replaces the installed one and keeps its sign-ins and settings, as long as it is signed with the same key (debug builds use this PC's debug keystore, `~/.android/debug.keystore`; a build signed with another key is refused, and only an uninstall, which loses the sign-ins, gets past that). Debug builds are debuggable: WebView DevTools, `run-as`, and the update check's test server (`UpdateActivity.kt`).
+- **As a new user, next to it** (first run, choosing services, linking Paramount+, the "install unknown apps" and notification permissions): `./gradlew assembleNewUser` and `adb install app/build/outputs/apk/newUser/app-newUser.apk`. The `newUser` build type is a debug build as a separate app, `com.commercialbreakbreak.app.test`, called **CB² test** (its icons "Tubi CB² test" and so on), with data of its own: nothing signed in, the first-run questions asked again, the real app untouched. Clear it (`adb shell pm clear com.commercialbreakbreak.app.test`) to start over as new; uninstall it when done. It doesn't update itself from GitHub's releases (they are another app to it), and has no test-server override for the update check (that is in `src/debug`).
+
+The classes stay in `com.commercialbreakbreak.app` in every build, so code that names the app's own components uses the classes' package, never `packageName` (`Device.component` for the launcher aliases); the phone icons' shortcuts take their package from the `application_id` string, which Gradle generates per build type (`resValue` in `app/build.gradle.kts`); task affinities use `${applicationId}`, so the test app's services never join the real app's tasks.
+
 ### Tests
 
 ```
@@ -202,7 +212,7 @@ cb2.keyPassword=...
 
 or from the environment variables `CB2_STORE_FILE`, `CB2_STORE_PASSWORD`, `CB2_KEY_ALIAS` and `CB2_KEY_PASSWORD`. Without them the release build is signed with the local debug keystore instead and Gradle prints a warning; such an APK installs on a fresh device but can't update an installed release.
 
-The release key is the development key releases up to 0.4 were signed with (it was promoted, not replaced, so installed copies update without an uninstall). Its certificate's SHA-256 is `8b:f1:b4:09:5e:4f:a9:8f:19:30:c6:78:6a:15:59:b1:92:73:7b:87:84:a5:57:6d:8b:d0:f0:84:92:9e:a9:a3` (check an APK with `apksigner verify --print-certs`). **Back up the keystore file** (and its passwords) somewhere safe outside this PC: if it is lost, no later release can update the installed apps, and everyone would have to uninstall (losing their sign-ins) and install again. Since 0.9 the key lives outside `~/.android` with a strong password of its own (the debug keystore there is a different key), and debug builds are a separate app (see Build).
+The release key is the development key releases up to 0.4 were signed with (it was promoted, not replaced, so installed copies update without an uninstall). Its certificate's SHA-256 is `8b:f1:b4:09:5e:4f:a9:8f:19:30:c6:78:6a:15:59:b1:92:73:7b:87:84:a5:57:6d:8b:d0:f0:84:92:9e:a9:a3` (check an APK with `apksigner verify --print-certs`). **Back up the keystore file** (and its passwords) somewhere safe outside this PC: if it is lost, no later release can update the installed apps, and everyone would have to uninstall (losing their sign-ins) and install again. Since 0.9 the key lives outside `~/.android` with a strong password of its own (the debug keystore there is a different key); a separate test app can be built to install next to the real one ([Testing on a device](#testing-on-a-device)).
 
 ### Releasing
 

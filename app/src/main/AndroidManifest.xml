@@ -40,7 +40,7 @@
         android:allowBackup="false"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:label="Commercial Break²"
+        android:label="${appLabel}"
         android:banner="@drawable/tile_app"
         android:icon="@drawable/tile_app"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
@@ -68,10 +68,10 @@
              No fixed orientation: ServiceActivity keeps TVs in landscape and lets phones rotate. -->
         <activity
             android:name=".TubiCB2"
-            android:label="Tubi CB²"
+            android:label="Tubi CB²${labelSuffix}"
             android:banner="@drawable/tile_tubi"
             android:icon="@drawable/tile_tubi"
-            android:taskAffinity="com.commercialbreakbreak.app.tubi"
+            android:taskAffinity="${applicationId}.tubi"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
@@ -80,10 +80,10 @@
 
         <activity
             android:name=".YouTubeCB2"
-            android:label="YouTube CB²"
+            android:label="YouTube CB²${labelSuffix}"
             android:banner="@drawable/tile_youtube"
             android:icon="@drawable/tile_youtube"
-            android:taskAffinity="com.commercialbreakbreak.app.youtube"
+            android:taskAffinity="${applicationId}.youtube"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
@@ -92,10 +92,10 @@
 
         <activity
             android:name=".PlutoCB2"
-            android:label="Pluto TV CB²"
+            android:label="Pluto TV CB²${labelSuffix}"
             android:banner="@drawable/tile_pluto"
             android:icon="@drawable/tile_pluto"
-            android:taskAffinity="com.commercialbreakbreak.app.pluto"
+            android:taskAffinity="${applicationId}.pluto"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
@@ -104,10 +104,10 @@
 
         <activity
             android:name=".ParamountCB2"
-            android:label="Paramount+ CB²"
+            android:label="Paramount+ CB²${labelSuffix}"
             android:banner="@drawable/tile_paramount"
             android:icon="@drawable/tile_paramount"
-            android:taskAffinity="com.commercialbreakbreak.app.paramount"
+            android:taskAffinity="${applicationId}.paramount"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
@@ -121,8 +121,8 @@
              service's page. Not exported: only the app opens it. -->
         <activity
             android:name=".NativePlayerActivity"
-            android:label="Commercial Break²"
-            android:taskAffinity="com.commercialbreakbreak.app.player"
+            android:label="${appLabel}"
+            android:taskAffinity="${applicationId}.player"
             android:supportsPictureInPicture="true"
             android:resizeableActivity="true"
             android:excludeFromRecents="true"
@@ -134,8 +134,8 @@
              task, over its website. -->
         <activity
             android:name=".ParamountLinkActivity"
-            android:label="Paramount+ CB²"
-            android:taskAffinity="com.commercialbreakbreak.app.paramount"
+            android:label="Paramount+ CB²${labelSuffix}"
+            android:taskAffinity="${applicationId}.paramount"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="false" />
 
@@ -143,9 +143,9 @@
              activity says so and closes). Same setup as the others otherwise. -->
         <activity
             android:name=".SoundCloudCB2"
-            android:label="SoundCloud CB²"
+            android:label="SoundCloud CB²${labelSuffix}"
             android:icon="@mipmap/ic_soundcloud"
-            android:taskAffinity="com.commercialbreakbreak.app.soundcloud"
+            android:taskAffinity="${applicationId}.soundcloud"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
@@ -154,9 +154,9 @@
 
         <activity
             android:name=".SpotifyCB2"
-            android:label="Spotify CB²"
+            android:label="Spotify CB²${labelSuffix}"
             android:icon="@mipmap/ic_spotify"
-            android:taskAffinity="com.commercialbreakbreak.app.spotify"
+            android:taskAffinity="${applicationId}.spotify"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
@@ -165,9 +165,9 @@
 
         <activity
             android:name=".YouTubeMusicCB2"
-            android:label="YouTube Music CB²"
+            android:label="YouTube Music CB²${labelSuffix}"
             android:icon="@mipmap/ic_ytmusic"
-            android:taskAffinity="com.commercialbreakbreak.app.ytmusic"
+            android:taskAffinity="${applicationId}.ytmusic"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
@@ -218,7 +218,7 @@
             android:name=".ModsActivity"
             android:label="Settings"
             android:launchMode="singleTop"
-            android:taskAffinity="com.commercialbreakbreak.app.settings"
+            android:taskAffinity="${applicationId}.settings"
             android:noHistory="true"
             android:excludeFromRecents="true"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
@@ -230,7 +230,7 @@
         <activity
             android:name=".PhoneSetupActivity"
             android:label="Choose services"
-            android:taskAffinity="com.commercialbreakbreak.app.choice"
+            android:taskAffinity="${applicationId}.choice"
             android:excludeFromRecents="true"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="false" />
@@ -242,10 +242,10 @@
              (HubPhone, exported), its icon's shortcut (shortcuts_hub.xml) as this app. -->
         <activity
             android:name=".PhoneHomeActivity"
-            android:label="Commercial Break²"
+            android:label="${appLabel}"
             android:icon="@mipmap/ic_hub"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
-            android:taskAffinity="com.commercialbreakbreak.app.hub"
+            android:taskAffinity="${applicationId}.hub"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="false" />
@@ -256,7 +256,7 @@
         <activity-alias
             android:name=".HubPhone"
             android:targetActivity=".PhoneHomeActivity"
-            android:label="Commercial Break²"
+            android:label="${appLabel}"
             android:icon="@mipmap/ic_hub"
             android:exported="true">
             <intent-filter>
@@ -273,7 +273,7 @@
         <activity-alias
             android:name=".TubiPhone"
             android:targetActivity=".TubiCB2"
-            android:label="Tubi CB²"
+            android:label="Tubi CB²${labelSuffix}"
             android:icon="@mipmap/ic_tubi"
             android:exported="true">
             <intent-filter>
@@ -286,7 +286,7 @@
         <activity-alias
             android:name=".YouTubePhone"
             android:targetActivity=".YouTubeCB2"
-            android:label="YouTube CB²"
+            android:label="YouTube CB²${labelSuffix}"
             android:icon="@mipmap/ic_youtube"
             android:exported="true">
             <intent-filter>
@@ -299,7 +299,7 @@
         <activity-alias
             android:name=".PlutoPhone"
             android:targetActivity=".PlutoCB2"
-            android:label="Pluto TV CB²"
+            android:label="Pluto TV CB²${labelSuffix}"
             android:icon="@mipmap/ic_pluto"
             android:exported="true">
             <intent-filter>
@@ -312,7 +312,7 @@
         <activity-alias
             android:name=".ParamountPhone"
             android:targetActivity=".ParamountCB2"
-            android:label="Paramount+ CB²"
+            android:label="Paramount+ CB²${labelSuffix}"
             android:icon="@mipmap/ic_paramount"
             android:exported="true">
             <intent-filter>
@@ -325,7 +325,7 @@
         <activity-alias
             android:name=".SoundCloudPhone"
             android:targetActivity=".SoundCloudCB2"
-            android:label="SoundCloud CB²"
+            android:label="SoundCloud CB²${labelSuffix}"
             android:icon="@mipmap/ic_soundcloud"
             android:exported="true">
             <intent-filter>
@@ -341,7 +341,7 @@
         <activity-alias
             android:name=".SpotifyPhone"
             android:targetActivity=".SpotifyCB2"
-            android:label="Spotify CB²"
+            android:label="Spotify CB²${labelSuffix}"
             android:icon="@mipmap/ic_spotify"
             android:exported="true">
             <intent-filter>
@@ -355,7 +355,7 @@
         <activity-alias
             android:name=".YouTubeMusicPhone"
             android:targetActivity=".YouTubeMusicCB2"
-            android:label="YT Music CB²"
+            android:label="YT Music CB²${labelSuffix}"
             android:icon="@mipmap/ic_ytmusic"
             android:exported="true">
             <intent-filter>
@@ -384,9 +384,9 @@
         <!-- Social networks (Social.kt): phones and tablets only, so a launcher icon and no TV tile. -->
         <activity
             android:name=".XCB2"
-            android:label="X CB²"
+            android:label="X CB²${labelSuffix}"
             android:icon="@mipmap/ic_x"
-            android:taskAffinity="com.commercialbreakbreak.app.x"
+            android:taskAffinity="${applicationId}.x"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
@@ -395,9 +395,9 @@
 
         <activity
             android:name=".BlueskyCB2"
-            android:label="Bluesky CB²"
+            android:label="Bluesky CB²${labelSuffix}"
             android:icon="@mipmap/ic_bluesky"
-            android:taskAffinity="com.commercialbreakbreak.app.bluesky"
+            android:taskAffinity="${applicationId}.bluesky"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
@@ -407,7 +407,7 @@
         <activity-alias
             android:name=".XPhone"
             android:targetActivity=".XCB2"
-            android:label="X CB²"
+            android:label="X CB²${labelSuffix}"
             android:icon="@mipmap/ic_x"
             android:exported="true">
             <intent-filter>
@@ -423,7 +423,7 @@
         <activity-alias
             android:name=".BlueskyPhone"
             android:targetActivity=".BlueskyCB2"
-            android:label="Bluesky CB²"
+            android:label="Bluesky CB²${labelSuffix}"
             android:icon="@mipmap/ic_bluesky"
             android:exported="true">
             <intent-filter>
