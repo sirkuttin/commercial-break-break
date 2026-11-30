@@ -295,7 +295,8 @@ class UpdateActivity : Activity() {
                 // The system's "update this app?" confirmation.
                 @Suppress("DEPRECATION") // the typed getParcelableExtra is API 33
                 val confirm = result.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                // This activity is exported (for the shortcut): open nothing but the installer's confirmation.
+                // Only PackageInstaller can send this (the activity isn't exported in release builds); even so,
+                // open nothing but the installer's confirmation.
                 if (confirm?.action == CONFIRM_INSTALL && confirm.component?.packageName != packageName) {
                     confirm.removeFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
                         Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)

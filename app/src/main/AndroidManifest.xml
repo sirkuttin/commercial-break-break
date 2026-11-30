@@ -174,14 +174,23 @@
             <meta-data android:name="service" android:value="ytmusic" />
         </activity>
 
-        <!-- Checks for, downloads and installs an update (Updates.kt), in a small window. Exported for
-             the phone icons' "Check for updates" shortcut. -->
+        <!-- Exported components: only what a launcher opens. The launcher entries (PickerActivity, the
+             *Phone aliases) and the service activities they and a launcher's pinned shortcuts open (a
+             page address they are given must be the service's own, see ServiceActivity). The screens
+             below are opened by the app itself and by the icons' shortcuts (res/xml/shortcuts_*.xml),
+             which Android starts as this app, so they need not be exported and no other app can
+             open them. -->
+
+        <!-- Checks for, downloads and installs an update (Updates.kt), in a small window; the phone
+             icons' "Check for updates" shortcut too. Not exported: it starts the install confirmation
+             PackageInstaller hands it, which no other app may hand it instead. Debug builds export it
+             (src/debug/AndroidManifest.xml) for adb's test-server override. -->
         <activity
             android:name=".UpdateActivity"
             android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar"
             android:launchMode="singleTop"
             android:excludeFromRecents="true"
-            android:exported="true" />
+            android:exported="false" />
 
         <!-- "Report a problem" (ReportActivity): from the picker, the controller guide, the phone hub and
              the prompt after a crash. Not exported. Its report file is shared (phones, the share sheet)
@@ -197,13 +206,14 @@
             android:grantUriPermissions="true"
             android:exported="false" />
 
-        <!-- A service's Settings screen (ModsActivity). Exported for the phone icons' "Settings" shortcut.
+        <!-- A service's Settings screen (ModsActivity), also the phone icons' "Settings" shortcut.
              No history: it closes when left. Each service's launch carries its own data
              (cb2://settings/<id>, see ModsActivity.intent), so Android never takes one service's for
              another's, and singleTop hands a launch to an instance already on top (onNewIntent).
              Opened from the picker or a service it joins their task, so Back returns there; a phone
              shortcut (new task, cleared) gets a task of its own (taskAffinity), so clearing it can't
-             touch any other screen of the app. -->
+             touch any other screen of the app. The data names a screen only; there is no intent filter
+             for it. Not exported. -->
         <activity
             android:name=".ModsActivity"
             android:label="Settings"
@@ -212,23 +222,24 @@
             android:noHistory="true"
             android:excludeFromRecents="true"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
-            android:exported="true" />
+            android:exported="false" />
 
         <!-- Phones: "Which services do you use?" (PhoneSetupActivity), once as a fresh install opens its
-             first service, and from the icons' "Choose services" shortcut (so exported). Its own task,
-             so it never stacks on a service's. -->
+             first service, and from the icons' "Choose services" shortcut. Its own task, so it never
+             stacks on a service's. Not exported. -->
         <activity
             android:name=".PhoneSetupActivity"
             android:label="Choose services"
             android:taskAffinity="com.commercialbreakbreak.app.choice"
             android:excludeFromRecents="true"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
-            android:exported="true" />
+            android:exported="false" />
 
         <!-- Phones and tablets: the Commercial Break² hub (PhoneHomeActivity): the chosen services with
              their Settings, "Choose services", "Add icons to home screen" and "Check for updates".
              Its own task (singleTask), so returning to it never stacks hubs; the screens it opens join
-             that task, so Back returns to it. Exported for its icon's shortcut (shortcuts_hub.xml). -->
+             that task, so Back returns to it. Not exported: the launcher opens it through its alias
+             (HubPhone, exported), its icon's shortcut (shortcuts_hub.xml) as this app. -->
         <activity
             android:name=".PhoneHomeActivity"
             android:label="Commercial Break²"
@@ -237,7 +248,7 @@
             android:taskAffinity="com.commercialbreakbreak.app.hub"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
-            android:exported="true" />
+            android:exported="false" />
 
         <!-- Its launcher icon: always shown on phones (whatever services are chosen), hidden on a TV
              with the service icons below (Device.hidePhoneIcons). First, so it is the app's main

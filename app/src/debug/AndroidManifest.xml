@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Debug builds only: lets the update check reach a test server on this PC over adb reverse
-     (http://localhost), see UpdateActivity. Release builds allow no plain-HTTP traffic at all. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:networkSecurityConfig="@xml/debug_network" />
+     (http://localhost), see UpdateActivity. Release builds allow no plain-HTTP traffic at all.
+     UpdateActivity is exported here, and only here, so adb can start it with the test server's
+     address (adb can't start an activity that isn't exported). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:networkSecurityConfig="@xml/debug_network">
+        <activity
+            android:name=".UpdateActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
+    </application>
 </manifest>
