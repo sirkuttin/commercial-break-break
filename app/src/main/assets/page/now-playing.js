@@ -8,7 +8,8 @@
 //   pages: the state ("playing", "buffering", "paused" or "none"), position and duration in seconds
 //   (-1 for a live stream), the playback rate, the title, the artist (YouTube's channel, Pluto TV's
 //   channel or show, otherwise the service's name), a picture's address, and whether there is a next
-//   video. Changes go at once, the position about once a second while it plays.
+//   video, and for a video its size (for picture-in-picture's window). Changes go at once, the
+//   position about once a second while it plays.
 // - Something counts when it has a source and sound (a muted preview on a browse screen doesn't) and
 //   plays, or is paused after having played and is still on screen (a closed player's video is gone
 //   or hidden). Otherwise the state is "none", and the app's session goes inactive.
@@ -382,6 +383,11 @@ function state() {
       (yt?.id ? `https://i.ytimg.com/vi/${yt.id}/hqdefault.jpg` : null) ||
       store?.artwork || m.poster || metaContent("og:image")),
     next: hasNext(yt?.player),
+    // A video (not sound alone), and its size: whether Home can take it into picture-in-picture, and
+    // the small window's shape (ServicePip).
+    video: m instanceof HTMLVideoElement,
+    width: m.videoWidth || 0,
+    height: m.videoHeight || 0,
   };
 }
 

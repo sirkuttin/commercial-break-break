@@ -596,6 +596,180 @@ test("now-playing: the position goes about once a second while playing", async (
   assert.equal(JSON.parse(p.posted.cb2NowPlaying.at(-1)).position, 1.25);
 });
 
+test("now-playing: a video says it is one, with its size, for picture-in-picture's window", async () => {
+  const { video, last } = await nowPlayingPage("https://ott-firetv-hyb.tubitv.com/", "Tubi");
+  video.videoWidth = 1920;
+  video.videoHeight = 800;
+  await video.play();
+  assert.equal(last().video, true);
+  assert.equal(last().width, 1920);
+  assert.equal(last().height, 800);
+});
+
+test("now-playing: sound alone isn't a video", async () => {
+  const { p, last } = await nowPlayingPage("https://ott-firetv-hyb.tubitv.com/", "Tubi", '<audio src="https://example.com/a.mp3"></audio>');
+  await p.document.querySelector("audio").play();
+  assert.equal(last().state, "playing");
+  assert.equal(last().video, false);
+  assert.equal(last().width, 0);
+});
+
+// ---- picture-only.js ---------------------------------------------------------------------------
+
+// A TV app's watch screen: the app scaled by a transform, the player with its video (sized by the
+// page), controls and captions beside it, rows of tiles, and an overlay at the end of the body.
+const WATCH_SCREEN =
+  '<div id="app" style="transform: scale(1.5); opacity: 0.9">' +
+    '<div id="player" class="player" style="position: relative">' +
+      '<video src="https://example.com/v.mp4" style="width: 960px; height: 540px; left: 10px" controls=""></video>' +
+      '<div id="controls">Play</div>' +
+      '<div id="captions">Hello</div>' +
+    "</div>" +
+    '<div id="rows"><div class="tile">A</div></div>' +
+  "</div>" +
+  '<div id="overlay" style="z-index: 10">Ad</div>' +
+  "<script></script>";
+
+async function pictureOnlyPage(html = WATCH_SCREEN) {
+  const p = await newPage({ url: "https://www.youtube.com/tv", html });
+  p.window.Date.now = () => p.clock.now;
+  p.run(script("picture-only.js"));
+  const $ = (selector) => p.document.querySelector(selector);
+  const pip = (on) => p.window.cb2Pip.send(JSON.stringify({ pip: on }));
+  return { p, $, pip, video: $("video") };
+}
+
+const styles = (p) => [...p.document.body._descendants()].map((el) => `${el.tagName}#${el.id}=${el.getAttribute("style")}`);
+
+test("picture-only: the page says it is there, so the app can tell it", async () => {
+  const { p } = await pictureOnlyPage();
+  same(p.posted.cb2Pip.map((m) => JSON.parse(m)), [{ ready: true }]);
+});
+
+test("picture-only: pip on shows the playing video alone, filling the window", async () => {
+  const { p, $, pip, video } = await pictureOnlyPage();
+  await video.play();
+  pip(true);
+  const style = video.style;
+  for (const [name, value] of [["position", "fixed"], ["top", "0px"], ["left", "0px"], ["right", "0px"], ["bottom", "0px"],
+    ["width", "100%"], ["height", "100%"], ["object-fit", "contain"], ["background-color", "black"], ["z-index", "2147483647"],
+    ["visibility", "visible"], ["opacity", "1"]]) {
+    assert.equal(style.getPropertyValue(name), value, name);
+    assert.equal(style.getPropertyPriority(name), "important", `${name} important`);
+  }
+  assert.ok(!video.hasAttribute("controls"), "no native controls");
+  // Everything beside it, at every level, is transparent: controls, captions, rows, the overlay.
+  for (const id of ["controls", "captions", "rows", "overlay"]) {
+    assert.equal($(`#${id}`).style.getPropertyValue("opacity"), "0", id);
+    assert.equal($(`#${id}`).style.getPropertyPriority("opacity"), "important", id);
+  }
+  // Its ancestors don't trap or fade it.
+  for (const id of ["player", "app"]) {
+    assert.equal($(`#${id}`).style.getPropertyValue("transform"), "none", id);
+    assert.equal($(`#${id}`).style.getPropertyValue("opacity"), "1", id);
+  }
+  assert.equal($("script").getAttribute("style"), null, "a script element is left alone");
+  assert.equal(p.document.documentElement.getAttribute("style"), null, "<html> is left alone");
+  assert.equal(video.paused, false, "still playing");
+});
+
+test("picture-only: pip off restores every element exactly", async () => {
+  const { p, pip, video } = await pictureOnlyPage();
+  const before = styles(p);
+  await video.play();
+  pip(true);
+  await p.clock.advance(5000);
+  pip(false);
+  same(styles(p), before);
+  assert.ok(video.hasAttribute("controls"), "native controls back");
+  // And again: on and off as often as the window comes and goes.
+  pip(true);
+  pip(false);
+  same(styles(p), before);
+});
+
+test("picture-only: what the page changes meanwhile stays the page's", async () => {
+  const { p, $, pip, video } = await pictureOnlyPage();
+  await video.play();
+  pip(true);
+  // The page's player sets the video's size for the small window, and hides its controls.
+  video.style.setProperty("width", "320px");
+  $("#controls").style.setProperty("display", "none");
+  await p.clock.advance(1000);
+  // Set back while it lasts.
+  assert.equal(video.style.getPropertyValue("width"), "100%");
+  assert.equal(video.style.getPropertyPriority("width"), "important");
+  pip(false);
+  // The video's own size from before; the controls as the page left them.
+  assert.equal(video.style.getPropertyValue("width"), "960px");
+  assert.equal(video.style.getPropertyValue("position"), "");
+  assert.equal($("#controls").style.getPropertyValue("display"), "none");
+  assert.equal($("#controls").style.getPropertyValue("opacity"), "");
+});
+
+test("picture-only: the page doesn't hear the window's blur or resize meanwhile", async () => {
+  const { p, pip, video } = await pictureOnlyPage();
+  const heard = [];
+  p.window.addEventListener("blur", () => heard.push("blur"));
+  p.window.addEventListener("resize", () => heard.push("resize"));
+  await video.play();
+  pip(true);
+  p.window.dispatchEvent(new p.window.Event("blur"));
+  p.window.dispatchEvent(new p.window.Event("resize"));
+  same(heard, []);
+  pip(false);
+  p.window.dispatchEvent(new p.window.Event("resize"));
+  same(heard, ["resize"]);
+});
+
+test("picture-only: a pause the page makes as the window shrinks is undone; a later one isn't", async () => {
+  const { p, pip, video } = await pictureOnlyPage();
+  await video.play();
+  pip(true);
+  await p.clock.advance(500);
+  video.pause();
+  await p.clock.advance(0);
+  assert.equal(video.paused, false, "plays on");
+  await p.clock.advance(5000);
+  video.pause(); // the user's pause, from the remote's media key
+  assert.equal(video.paused, true);
+});
+
+test("picture-only: another video that starts (an ad, the next episode) takes over", async () => {
+  const { p, $, pip, video } = await pictureOnlyPage(WATCH_SCREEN.replace('<div id="controls">', '<video id="next" src="https://example.com/n.mp4"></video><div id="controls">'));
+  const next = $("#next");
+  await video.play();
+  pip(true);
+  assert.equal(next.style.getPropertyValue("opacity"), "0");
+  video.pause();
+  video.ended = true;
+  await next.play();
+  await p.clock.advance(1000);
+  assert.equal(next.style.getPropertyValue("position"), "fixed");
+  assert.equal(video.style.getPropertyValue("position"), "", "the first one is as it was");
+  assert.equal(video.style.getPropertyValue("opacity"), "0", "and hidden beside the new one");
+  pip(false);
+  assert.equal(next.getAttribute("style"), null);
+});
+
+test("picture-only: with no video yet the page is left as it is, and the video found once it plays", async () => {
+  const { p, pip, video } = await pictureOnlyPage();
+  const before = styles(p);
+  pip(true);
+  same(styles(p), before);
+  await video.play();
+  await p.clock.advance(1000);
+  assert.equal(video.style.getPropertyValue("position"), "fixed");
+  pip(false);
+  same(styles(p), before);
+});
+
+test("picture-only: frames inside the page are left alone", async () => {
+  const p = await newPage({ url: "https://www.youtube.com/tv", html: WATCH_SCREEN, top: false });
+  p.run(script("picture-only.js"));
+  same(p.posted.cb2Pip, []);
+});
+
 // ---- Run ---------------------------------------------------------------------------------------
 
 const only = process.argv[2];

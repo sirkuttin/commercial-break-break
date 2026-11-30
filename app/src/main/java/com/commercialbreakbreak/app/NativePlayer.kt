@@ -108,6 +108,8 @@ object NativePlayer {
         // The page can only have asked for it after it was let go (see ServiceActivity), so the old
         // one has nothing more to tell it.
         if (current?.open == true) closeOpen?.invoke()
+        // And a service's page in picture-in-picture closes too: one CB² video at a time.
+        ServicePip.playerShown(source.service)
         current = Handover(source, answer)
         // A task of its own: picture-in-picture then leaves the service's task alone, and opening the
         // service again can bring the small window back to full screen (see bringBack).

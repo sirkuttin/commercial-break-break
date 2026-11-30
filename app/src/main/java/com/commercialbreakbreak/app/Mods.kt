@@ -337,6 +337,14 @@ object Mods {
             summary = "A button under the video lists its chapters.",
             phoneAssets = listOf("youtube-chapters.js"),
         ),
+        // TVs: read by the app (ServicePip, ServiceActivity for the page's videos, NativePlayerActivity
+        // for the app's own player). Off: Home stops the video, as another app does.
+        Mod(
+            id = ServicePip.MOD, services = ServicePip.SERVICES, phone = false, group = Group.PLAYBACK,
+            title = "Picture-in-picture when you press Home",
+            summary = "A playing video shrinks into a corner and keeps playing. Open the service again to see it full screen.",
+            apply = Apply.NOW,
+        ),
         Mod(
             // Set per service, like every mod (see key()). Read by ServiceActivity (the websites with
             // Service.Phone.backgroundPlay) and NativePlayerSession (the app's own player, for every

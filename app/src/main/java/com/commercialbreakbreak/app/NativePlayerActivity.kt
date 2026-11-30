@@ -116,6 +116,8 @@ class NativePlayerActivity : Activity() {
     private lateinit var media: NativePlayerSession
     /** Out of sight (between onStop and onStart). */
     private var stopped = false
+    /** The user left the player (Home, another app: onUserLeaveHint) since it was last in front. */
+    private var userLeft = false
     /**
      * This player's [NativePlayer.closeOpen] and [NativePlayer.bringBack], kept so that only this
      * player takes back its own: an old player destroyed after a new one has started (a new title
@@ -672,8 +674,11 @@ class NativePlayerActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        userLeft = false
         if (!inPip) NativePlayer.bringBack = null
         if (touch && ::playerView.isInitialized) fullScreen()
+        // One CB² video at a time: a service's page in picture-in-picture closes for the player.
+        if (handover != null && !closing) ServicePip.playerShown(source.service)
     }
 
     override fun onStart() {
@@ -687,6 +692,12 @@ class NativePlayerActivity : Activity() {
      * screen turned off, or the player left without picture-in-picture (Android's picture-in-picture
      * turned off for the app, or not paused into it). With background play ([NativePlayerSession.background])
      * the last two play on as sound, with the media notification; without it they pause.
+     *
+     * TVs: Home or another app without picture-in-picture (the setting "Picture-in-picture when you
+     * press Home" off, or the title paused) closes the player like the small window's close: a CB²
+     * video's media session is only there while the video can be seen (the launcher's contract), and
+     * the place is kept ([PlayerResume]) for the title's next start. A screensaver or the screen
+     * turning off (no Home) pauses, as before.
      */
     override fun onStop() {
         super.onStop()
@@ -695,6 +706,12 @@ class NativePlayerActivity : Activity() {
         val screenOff = !getSystemService(android.os.PowerManager::class.java).isInteractive
         if (inPip && !screenOff) {
             // The small window was closed (the user is elsewhere: the page stays where it is).
+            close(NativePlayer.Ending.Done, showPage = false)
+            return
+        }
+        if (!touch && !inPip && userLeft && !screenOff) {
+            Log.i(TAG, "left without picture-in-picture: closing, its session ends")
+            savePosition()
             close(NativePlayer.Ending.Done, showPage = false)
             return
         }
@@ -766,7 +783,15 @@ class NativePlayerActivity : Activity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (player?.isPlaying == true) enterPip()
+        userLeft = true
+        // TVs: only with the service's "Picture-in-picture when you press Home" on (see ServicePip).
+        // The remote's picture-in-picture key (KEYCODE_WINDOW) still opens the window either way.
+        if (player?.isPlaying == true && (touch || pipSettingOn())) enterPip()
+    }
+
+    private fun pipSettingOn(): Boolean {
+        val mod = Mods.byId(ServicePip.MOD) ?: return true
+        return !mod.appliesTo(source.service, tv = true) || Mods.isOn(this, source.service, true, mod)
     }
 
     /**
