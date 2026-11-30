@@ -227,6 +227,13 @@ By hand:
 3. Publish a GitHub release tagged `v<versionName>` as three numbers (versionName `0.5` → tag `v0.5.0`), with the APK attached as `commercial-break-break-v<version>.apk` (`commercial-break-break-v0.5.0.apk`). The app compares the tag's numbers with its own versionName (`0.5` and `v0.5.0` are the same version) and only downloads that asset name from this repo's release downloads.
 4. Attach `app/build/outputs/mapping/release/mapping.txt` from the same build to the release as `mapping-v<version>.txt`. Release builds are shrunk with R8, which renames classes and methods, so a crash report from that version can only be read with its mapping file.
 
+**A beta** is the same, published as a GitHub **pre-release**:
+
+```
+gh release create v0.9.1 --prerelease --title "Commercial Break² v0.9.1 (beta)" --notes-file notes.md commercial-break-break-v0.9.1.apk mapping-v0.9.1.txt
+```
+
+GitHub's "latest release", which everyone's check reads, never is a pre-release, so only devices with **Get beta versions** on (in the update window, from "Check for updates" in the TV picker or the phone hub) are offered it: their check reads the release list (`/releases`) and takes the newest version, pre-release or not, with the APK from this repo. Its version must be above the current release's (the same numbering, no `-beta` suffix: the app compares numbers only), and a beta can't be "downgraded" away: to go back, publish a newer release. When the beta is good, either publish the next stable release above it or turn the pre-release into a full one (`gh release edit v0.9.1 --prerelease=false --latest`). Turning Get beta versions off doesn't go back to the stable version; the device stays on its beta until a newer stable release comes out.
 Debug builds can point the update check at a test server instead of GitHub (see `UpdateActivity.kt`).
 
 ### Remote config

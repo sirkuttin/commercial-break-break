@@ -16,6 +16,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -30,14 +31,20 @@ import java.net.URL
  * A release is tagged v<version> (v0.5.0) and has the APK as an asset named
  * commercial-break-break-v<version>.apk. Versions compare by their numbers, so the tag v0.4.0 is the
  * same version as versionName "0.4".
+ *
+ * Beta versions are GitHub pre-releases. GitHub's "latest release" never is one, so only those who
+ * turn on "Get beta versions" ([beta], in the update window) are offered them: their check reads the
+ * list of releases and takes the newest version, pre-release or not ([newest]).
  */
 object Updates {
 
-    /** A release: its version (without the "v") and its APK's download address. */
-    class Release(val version: String, val apkUrl: String)
+    /** A release: its version (without the "v") and its APK's download address; [beta] for a pre-release. */
+    class Release(val version: String, val apkUrl: String, val beta: Boolean = false)
 
     private const val REPO = "sirkuttin/commercial-break-break"
     private const val API = "https://api.github.com/repos/$REPO/releases/latest"
+    /** Every release, newest first, pre-releases too (for [beta]). */
+    private const val LIST = "https://api.github.com/repos/$REPO/releases?per_page=20"
     /** Where the release APKs are downloaded from (GitHub then redirects to its file storage). */
     private const val DOWNLOADS = "https://github.com/$REPO/releases/download/"
     private const val DAY = 24 * 60 * 60 * 1000L
@@ -51,6 +58,8 @@ object Updates {
     private const val CONFIG_CHECKED = "config-checked" // when the remote config was last asked for (ms)
     private const val ASKED = "asked" // when "Please update" (the config's minimum version) last showed (ms)
     private const val HOUR = 60 * 60 * 1000L
+    private const val BETA = "beta" // "Get beta versions" (off by default)
+    private const val FOUND_BETA = "found-beta" // the release found last is a pre-release
     /** Debug builds only: another releases API address, for testing (see UpdateActivity). */
     const val API_OVERRIDE = "api"
 
@@ -62,6 +71,17 @@ object Updates {
 
     private fun api(context: Context): String =
         prefs(context).getString(API_OVERRIDE, null)?.takeIf { it.isNotEmpty() && debuggable(context) } ?: API
+
+    /** What the check asks: the latest release, or with [beta] the list (a test server is asked as it is). */
+    private fun checkUrl(context: Context): String = api(context).let { if (it == API && beta(context)) LIST else it }
+
+    /** "Get beta versions": also offer pre-releases. */
+    fun beta(context: Context) = prefs(context).getBoolean(BETA, false)
+
+    /** Turns beta versions on or off; what the last check found is forgotten, so the next one asks again. */
+    fun setBeta(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(BETA, on).remove(CHECKED).remove(VERSION).remove(APK).remove(FOUND_BETA).remove(SNOOZED).apply()
+    }
 
     /**
      * Where an APK may be downloaded from: this repo's release downloads on GitHub (or, in a debug
@@ -101,27 +121,47 @@ object Updates {
     fun fetch(context: Context): Release? {
         prefs(context).edit().putLong(CHECKED, System.currentTimeMillis()).apply()
         fetchConfig(context)
+        val beta = beta(context)
         val release = runCatching {
-            val connection = URL(api(context)).openConnection() as HttpURLConnection
+            val connection = URL(checkUrl(context)).openConnection() as HttpURLConnection
             try {
                 connection.connectTimeout = 10_000
                 connection.readTimeout = 10_000
                 connection.setRequestProperty("Accept", "application/vnd.github+json")
                 if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
-                val json = JSONObject(connection.inputStream.use { it.readBytes().decodeToString() })
-                val version = json.getString("tag_name").removePrefix("v")
-                if (numbers(version) == null) return null
-                val assets = json.getJSONArray("assets")
-                val name = "commercial-break-break-v$version.apk"
-                val url = (0 until assets.length()).map { assets.getJSONObject(it) }
-                    .firstOrNull { it.optString("name") == name }?.optString("browser_download_url")
-                url?.takeIf { it.startsWith(downloads(context)) }?.let { Release(version, it) }
+                newest(connection.inputStream.use { it.readBytes().decodeToString() }, downloads(context), beta)
             } finally {
                 connection.disconnect()
             }
         }.getOrNull() ?: return null
-        prefs(context).edit().putString(VERSION, release.version).putString(APK, release.apkUrl).apply()
+        prefs(context).edit().putString(VERSION, release.version).putString(APK, release.apkUrl).putBoolean(FOUND_BETA, release.beta).apply()
         return release
+    }
+
+    /**
+     * The newest release in GitHub's answer ([text]: one release, or a list of them) with an APK from
+     * [downloads]; pre-releases only with [beta], drafts never. Null if there is none.
+     */
+    fun newest(text: String, downloads: String, beta: Boolean): Release? {
+        val all = if (text.trimStart().startsWith("[")) {
+            JSONArray(text).let { list -> (0 until list.length()).mapNotNull { list.optJSONObject(it) } }
+        } else {
+            listOf(JSONObject(text))
+        }
+        return all.filter { !it.optBoolean("draft") && (beta || !it.optBoolean("prerelease")) }
+            .mapNotNull { release(it, downloads) }
+            .fold(null as Release?) { best, next -> if (best == null || isNewer(next.version, best.version)) next else best }
+    }
+
+    /** One release of GitHub's answer, if its tag is a version and it has the APK from [downloads]. */
+    private fun release(json: JSONObject, downloads: String): Release? {
+        val version = json.optString("tag_name").removePrefix("v")
+        if (numbers(version) == null) return null
+        val assets = json.optJSONArray("assets") ?: return null
+        val name = "commercial-break-break-v$version.apk"
+        val url = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
+            .firstOrNull { it.optString("name") == name }?.optString("browser_download_url")
+        return url?.takeIf { it.startsWith(downloads) }?.let { Release(version, it, json.optBoolean("prerelease")) }
     }
 
     /** Asks for the remote config ([RemoteConfig]), with the update check. Blocks. */
@@ -157,7 +197,8 @@ object Updates {
         val prefs = prefs(context)
         val version = prefs.getString(VERSION, null) ?: return null
         val apk = prefs.getString(APK, null) ?: return null
-        return Release(version, apk).takeIf { isNewer(version, installed(context)) && apk.startsWith(downloads(context)) }
+        return Release(version, apk, prefs.getBoolean(FOUND_BETA, false))
+            .takeIf { isNewer(version, installed(context)) && apk.startsWith(downloads(context)) }
     }
 
     /** "Later": the update isn't offered again for a day (it can still be had from "Check for updates"). */
@@ -167,7 +208,7 @@ object Updates {
 
     /** Forgets the last check, so the next opening asks GitHub again (after the test server is changed). */
     fun forget(context: Context) {
-        prefs(context).edit().remove(CHECKED).remove(VERSION).remove(APK).remove(SNOOZED).remove(TOLD).apply()
+        prefs(context).edit().remove(CHECKED).remove(VERSION).remove(APK).remove(SNOOZED).remove(TOLD).remove(FOUND_BETA).apply()
     }
 
     /**
@@ -245,7 +286,7 @@ object Updates {
             }
         }
         val text = TextView(activity).apply {
-            text = "Update available: v${release.version}"
+            text = "Update available: v${release.version}" + if (release.beta) " (beta)" else ""
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, if (placed) 16f else if (tv) 18f else 15f)
         }

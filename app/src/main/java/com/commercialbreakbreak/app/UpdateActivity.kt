@@ -47,6 +47,8 @@ class UpdateActivity : Activity() {
     private lateinit var message: TextView
     private lateinit var progress: ProgressBar
     private lateinit var buttons: LinearLayout
+    /** "Get beta versions" (see [showBeta]): only while checking, not while downloading. */
+    private lateinit var betaRow: LinearLayout
     private lateinit var gamepad: Gamepad
     /** The controller guide (TVs only; see ButtonHints). */
     private var hints: ButtonHints? = null
@@ -76,6 +78,10 @@ class UpdateActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END
         }
+        betaRow = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val pad = (28 * density).toInt()
@@ -88,6 +94,8 @@ class UpdateActivity : Activity() {
             addView(progress, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 .apply { topMargin = (16 * density).toInt() })
             addView(buttons, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = (24 * density).toInt() })
+            addView(betaRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 .apply { topMargin = (24 * density).toInt() })
         }
         val width = (minOf(560, (resources.configuration.screenWidthDp * 0.9).toInt()) * density).toInt()
@@ -139,9 +147,31 @@ class UpdateActivity : Activity() {
         }
     }
 
+    /**
+     * "Get beta versions: Off/On" under the window's buttons (D-pad Down reaches it): pre-releases
+     * are offered too while it is on (see [Updates.beta]); changing it checks again at once.
+     */
+    private fun showBeta() {
+        betaRow.removeAllViews()
+        val on = Updates.beta(this)
+        betaRow.addView(Updates.button(this, "Get beta versions: " + if (on) "On" else "Off", tv) {
+            Updates.setBeta(this, !on)
+            check()
+            betaRow.getChildAt(0)?.requestFocus()
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        betaRow.addView(TextView(this).apply {
+            text = "Beta versions come out before everyone gets them, to try new things first. They may have problems."
+            setTextColor(Color.rgb(0x9A, 0x9A, 0xA8))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (tv) 14f else 13f)
+            setPadding(0, (8 * resources.displayMetrics.density).toInt(), 0, 0)
+        })
+        betaRow.visibility = View.VISIBLE
+    }
+
     /** Asks GitHub now, whatever the daily check last found. */
     private fun check() {
         show("Checking for updates…")
+        showBeta()
         Thread {
             val found = Updates.fetch(applicationContext)
             runOnUiThread {
@@ -160,7 +190,8 @@ class UpdateActivity : Activity() {
                     )
                     else -> {
                         release = found
-                        show(required + "Update available: v${found.version} (installed: v$installed).", "Update" to ::update, (if (required.isNotEmpty()) "Not now" else "Later") to {
+                        val beta = if (found.beta) " (beta)" else ""
+                        show(required + "Update available: v${found.version}$beta (installed: v$installed).", "Update" to ::update, (if (required.isNotEmpty()) "Not now" else "Later") to {
                             Updates.later(this)
                             finish()
                         })
@@ -173,6 +204,7 @@ class UpdateActivity : Activity() {
     /** Downloads and installs [release], once the user allows this app to install apps. */
     private fun update() {
         val release = release ?: return finish()
+        betaRow.visibility = View.GONE
         if (!packageManager.canRequestPackageInstalls()) {
             // TVs show the list of apps rather than this app's own switch, and some Android versions close
             // the app when the switch is turned on, so the message says what to do either way.

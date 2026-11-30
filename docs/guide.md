@@ -396,6 +396,7 @@ Once a day, as it opens, the app asks GitHub for the [latest release](https://gi
 - If there's a newer version, a small bar says "Update available: v… — Update / Later". On a TV it's at the top of the picker (press **Up** to reach it); on a phone, at the top of the Commercial Break² icon's hub, or at the bottom of a service's screen. A TV service opened from its own tile says once that an update is waiting in the picker.
 - **Update** downloads the APK (with progress), checks that it comes from this project's releases and is signed with the app's key, and installs it. Sign-ins and settings are kept. **Later** asks again the next day.
 - To check any time: **Check for updates** in the TV picker, or on a phone in the Commercial Break² icon's hub (or the long-press menu of a service's icon in the app list).
+- **Get beta versions** (in the same window, under its buttons; off by default): also offers beta versions, which come out before everyone gets them and may have problems. Turning it off again keeps the beta you have until the next regular version is newer.
 
 The first update asks you once to allow Commercial Break² to install apps ("Install unknown apps"); the app opens that setting for you (on a phone its switch, on a TV a list of apps), and you press **Back** after turning it on. On Android 12 and later the update then installs without a further question from Android; earlier versions ask Android's usual "Do you want to update this app?". The app closes as it updates; open it again from the home screen.
 
