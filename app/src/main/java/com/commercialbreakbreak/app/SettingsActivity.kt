@@ -79,14 +79,13 @@ class SettingsActivity : Activity() {
     }
 
     /**
-     * Opened again while it is open (singleTask): the list as it is, or a service's Settings over it
-     * if the new launch names one. Whatever else it carries is ignored, as at the first launch.
+     * Opened again while it is open (singleTask): the list as it is, or, if the new launch names a
+     * service, that service's Settings in its place, as at a first launch. Whatever else it carries
+     * is ignored.
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (!::content.isInitialized) return
-        val service = serviceOf(intent, true) ?: return
-        startActivity(ModsActivity.intent(this, service))
+        if (::content.isInitialized) jump(true, intent)
     }
 
     /**
@@ -157,9 +156,9 @@ class SettingsActivity : Activity() {
         this.scroll = scroll
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            // Its children clipped: rows scrolled up must not draw over the title (the list's own
+            // padding leaves room for the focused row's border and growth).
             setPadding(dp(Look.SAFE_SIDE), dp(Look.SAFE_TOP), dp(Look.SAFE_SIDE), 0)
-            clipChildren = false
-            clipToPadding = false
         }
         column.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL

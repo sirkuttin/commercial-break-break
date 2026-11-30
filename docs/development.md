@@ -190,7 +190,7 @@ What it opens:
 - **On a phone,** the Commercial Break² hub ([The settings hub](guide.md#the-settings-hub)), which is this screen there: the services with their Settings, Choose services, Add icons to home screen, Check for updates, Report a problem, the version and the guide link.
 - **With `service`,** that service's Settings screen straight away (`controller`: the Controller settings); Back from it returns to the caller. An id that isn't one of the device's services is ignored and the list opens.
 
-Back returns to the caller: the screen has a task of its own (and is left out of recents), so the picker's task never comes up. It works with the app not running. It only ever shows settings: it reads nothing but `service`, and only as one of the ids above (exactly as written); the intent's data, any other extra and extras it can't read are ignored. Nothing is installed, opened in a browser or changed by the launch itself.
+Back returns to the caller: the screen has a task of its own (and is left out of recents), so the picker's task never comes up. It works with the app not running. It only ever shows settings: it reads nothing but `service`, and only as one of the ids above (exactly as written); the intent's data, any other extra and extras it can't read are ignored (an intent by action must carry no data, or it won't resolve: the filters have none). Nothing is installed, opened in a browser or changed by the launch itself.
 
 ```
 adb shell am start -a com.commercialbreakbreak.app.action.SETTINGS
@@ -211,7 +211,7 @@ try {
 }
 ```
 
-Or by component: `Intent().setComponent(ComponentName("com.commercialbreakbreak.app", "com.commercialbreakbreak.app.SettingsEntry"))`. A launcher that looks for any app's settings generically finds it with `Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(pkg)` (`packageManager.resolveActivity(...)`); on a phone, Android's App info page can offer it as the app's settings too (Android 13 and later show an "App settings" entry where an app has one). The launcher needs no permission, and on Android 11 and later no `<queries>` entry just to start it (only to look it up first: then `<package android:name="com.commercialbreakbreak.app" />`). The `newUser` test build ([Testing on a device](#testing-on-a-device)) answers the same action as package `com.commercialbreakbreak.app.test` (same class name), so with both installed, use `setPackage`.
+Or by component: `Intent().setComponent(ComponentName("com.commercialbreakbreak.app", "com.commercialbreakbreak.app.SettingsEntry"))`. A launcher that looks for any app's settings generically finds it with `Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(pkg)` (`packageManager.resolveActivity(...)`); on a phone, Android's App info page can offer it as the app's settings too (the ZenFone 10, Android 15, shows "Additional settings in the app"; Back returns to App info). The launcher needs no permission, and on Android 11 and later no `<queries>` entry just to start it (only to look it up first: then `<package android:name="com.commercialbreakbreak.app" />`). The `newUser` test build ([Testing on a device](#testing-on-a-device)) answers the same action as package `com.commercialbreakbreak.app.test` (same class name), so with both installed, use `setPackage`.
 
 ## Build
 
