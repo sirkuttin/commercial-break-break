@@ -57,6 +57,8 @@ class NativePlayerSession(
 
     /** When the sleep timer this player waits for goes off. */
     private var sleepAt = 0L
+    /** The timer this player has acted on. */
+    private var sleptAt = 0L
     private val sleep = Runnable { sleepNow() }
     // Kept in a field: SharedPreferences holds its listeners weakly.
     private val sleepTimerChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> watchSleepTimer() }
@@ -147,7 +149,13 @@ class NativePlayerSession(
     private fun watchSleepTimer() {
         handler.removeCallbacks(sleep)
         if (released) return
-        val end = SleepTimer.endAt(activity) ?: return
+        val end = SleepTimer.endAt(activity)
+        if (end == null) {
+            // Gone off just now in a service's screen, which marks it as fired before this player's
+            // own wait is up: that change lands here, and the player has to act on it too.
+            if (sleepAt != 0L && sleepAt <= System.currentTimeMillis() && SleepTimer.firedAt(activity) == sleepAt) sleepNow()
+            return
+        }
         sleepAt = end
         handler.postDelayed(sleep, end - System.currentTimeMillis())
     }
@@ -155,8 +163,11 @@ class NativePlayerSession(
     /** As a service's screen does (ServiceActivity.sleepNow): pause, or close the player. */
     private fun sleepNow() {
         val end = sleepAt
+        // Once per timer (marking it fired below comes back through watchSleepTimer).
+        if (end == sleptAt) return
         // Cancelled or restarted meanwhile (an open service may have marked it as gone off already).
         if (SleepTimer.storedEnd(activity) != end && SleepTimer.firedAt(activity) != end) return
+        sleptAt = end
         SleepTimer.fired(activity, end)
         val mod = Mods.byId(SleepTimer.ID) ?: return
         val action = Mods.choice(activity, source.service, mod, mod.choices.first { it.key == SleepTimer.ACTION })
