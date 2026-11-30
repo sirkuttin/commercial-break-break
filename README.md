@@ -16,6 +16,7 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 
 - **The real TV apps, with your remote.** No re-skins: YouTube, Tubi, Pluto TV and Paramount+ as they look on a smart TV.
 - **Fewer ads.** Ad breaks are skipped on Tubi and cut from Pluto TV and Paramount+ movies and episodes; YouTube's video ads and "Sponsored" tiles are removed.
+- **Better pictures where the box allows.** On TV boxes with hardware copy protection, Pluto TV's and Paramount+'s movies and episodes play in the app's own player: Pluto's in HD instead of 576p, Paramount+'s with HDR on HDR TVs, both with picture-in-picture.
 - **YouTube, better.** [SponsorBlock](https://sponsor.ajay.app) skips sponsor segments, chapters open in one press, and quality never goes above what your screen can show.
 - **Game controllers welcome.** A small prompt and a full guide show what each button does, drawn as your controller (Xbox, PlayStation or Nintendo). A Controller settings screen turns the prompt off or picks the button style.
 - **Only the services you use.** Pick them on first run; add a home-screen tile for each.
@@ -30,7 +31,7 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 | **YouTube** | ✓ | ✓ | No video ads or "Sponsored" items, SponsorBlock, chapters in one press, background play on phones |
 | **Tubi** | ✓ | ✓ | No ad breaks; starts as a guest on TV; intros and recaps skipped |
 | **Pluto TV** | ✓ | ✓ | No ad breaks in movies and episodes (live channels keep theirs); on TVs with hardware copy protection, movies and episodes in up to 1080p in the app's own player, with picture-in-picture; background play on phones |
-| **Paramount+** | ✓ | ✓ | No ad breaks in movies and episodes on ad-supported plans; intros and recaps skipped on TV; on phones, movies and episodes play in the app's own player (the website can't play them there), linked to your account once like a TV |
+| **Paramount+** | ✓ | ✓ | No ad breaks in movies and episodes on ad-supported plans; intros and recaps skipped on TV; on TVs with hardware copy protection, movies and episodes in the app's own player, with picture-in-picture and HDR and 4K where the TV and your plan allow; on phones, movies and episodes play in the app's own player (the website can't play them there), linked to your account once like a TV |
 | **SoundCloud** | | ✓ | No audio ads, background play |
 | **Spotify** | | ✓ | Background play; ad blocking is an opt-in mod (Spotify may close accounts that block ads) |
 | **YouTube Music** | | ✓ | No ads, background play |
@@ -59,7 +60,7 @@ Tested on an NVIDIA Shield TV (2017, Android 11), an onn 4K Pro (Google TV, Andr
 
 ## Limitations
 
-- **Pluto TV** plays at up to 576p in its own player, and **Paramount+** at up to 1080p with no 4K or HDR: an app's web view only gets the software level of their copy protection. Pluto's movies and episodes get up to 1080p in the app's own player on TV boxes with hardware copy protection (Widevine L1, e.g. the Shield); it doesn't send your watch progress to Pluto, and Pluto could stop it working at any time.
+- **Pluto TV** plays at up to 576p in its own player, and **Paramount+** at up to 1080p with no 4K or HDR: an app's web view only gets the software level of their copy protection. On TV boxes with hardware copy protection (Widevine L1, e.g. the Shield and the onn 4K Pro), their movies and episodes play in the app's own player instead: Pluto's in up to 1080p, Paramount+'s in up to 1080p on the test TVs and with HDR10 or Dolby Vision, and 4K where the TV, the box and your Paramount+ plan allow (not seen: the test TVs are 1080p SDR, and the test account's Essential plan got no 4K key). Neither sends your watch progress to the service, Paramount+'s needs the TV's HDMI copy protection (HDCP) to be on, and either service could stop it working at any time; the service's own player then plays the title as before.
 - **Paramount+ on phones:** the website can't play movies and episodes on Android, so the app plays them in its own player, as Paramount+'s Android TV app. That needs the app linked to your account once with a TV code (it counts as one more TV device on your account), doesn't send your watch progress to Paramount+, and Paramount+ could stop it working at any time. Live TV stays on the website.
 - **Live TV ads stay** on Pluto TV and Paramount+: they're part of the broadcast.
 - **HDR is untested** (no HDR TV on the test boxes).

@@ -12,6 +12,7 @@ The full guide, with screenshots. For what the app is, the list of services and 
   - [Controller settings](#controller-settings)
   - [What changes in each service](#what-changes-in-each-service)
   - [Pluto TV's HD player](#pluto-tvs-hd-player)
+  - [Paramount+ in the app's player](#paramount-in-the-apps-player)
 - [On a phone or tablet](#on-a-phone-or-tablet)
   - [The settings hub](#the-settings-hub)
   - [Choosing your services](#choosing-your-services)
@@ -70,7 +71,7 @@ The services only show the remote's controls, so the app teaches the controller'
 | A | Select |
 | B | Back (hold: back to the picker) |
 | X, Start (tap) | Play / pause |
-| Y | Menu (YouTube: search, or the chapter list during a video with chapters; in the picker: choose services; in [Pluto TV's HD player](#pluto-tvs-hd-player): subtitles & audio) |
+| Y | Menu (YouTube: search, or the chapter list during a video with chapters; in the picker: choose services; in the app's own player, [Pluto TV's](#pluto-tvs-hd-player) and [Paramount+'s](#paramount-in-the-apps-player): subtitles & audio) |
 | L1 / R1 | Rewind / fast-forward |
 | Hold Start, or Select | The controller guide for this screen (in a service, A there presses its **CB² settings** button) |
 | R3 (press the right stick) | YouTube: jump to the video's SponsorBlock highlight |
@@ -85,7 +86,7 @@ The services only show the remote's controls, so the app teaches the controller'
 |---|---|
 | ![The controller guide over a paused YouTube video, with Xbox-style X, L1 R1, Y, B, A and R3, ending with the CB² settings and Controller settings buttons](screenshots/tv-guide-xbox.png) | ![The same guide drawn for a PlayStation controller: square, triangle, circle and cross](screenshots/tv-guide-playstation.png) |
 
-**Now and then**, a small prompt in the top-right corner names one or two buttons the remote doesn't teach, never A or B: in a player **X** Pause (or Play) and **L1 R1** Seek, or **Y** Chapters during a YouTube video with chapters; over live TV and while browsing **Y** Menu (YouTube: Search). In the HD player, a pause shows **X** Play and **L1 R1** Seek. Where a service has its logo in that corner, the prompt moves aside: beside the YouTube logo while browsing YouTube, under the Tubi logo in Tubi.
+**Now and then**, a small prompt in the top-right corner names one or two buttons the remote doesn't teach, never A or B: in a player **X** Pause (or Play) and **L1 R1** Seek, or **Y** Chapters during a YouTube video with chapters; over live TV and while browsing **Y** Menu (YouTube: Search). In the app's own player (Pluto TV's HD player, Paramount+'s), a pause shows **X** Play and **L1 R1** Seek. Where a service has its logo in that corner, the prompt moves aside: beside the YouTube logo while browsing YouTube, under the Tubi logo in Tubi.
 
 ![A paused YouTube video with the corner prompt "Y Chapters | L1 R1 Seek" at the top right](screenshots/tv-corner-prompt.png)
 
@@ -103,7 +104,7 @@ The prompt stays out of the way:
 
 If your controller's buttons are drawn wrong (some controllers give no useful ids), choose its style in the [controller settings](#controller-settings).
 
-**Every hint follows your last input.** The app's own lines that name keys show the remote's keys after a remote key and the controller's buttons after a controller press: the picker's line, "Press **OK** (or **A**) to tick or untick" when choosing services, the settings pages' "**OK** turns a row on or off", and the HD player's keys line and its Subtitles & audio panel.
+**Every hint follows your last input.** The app's own lines that name keys show the remote's keys after a remote key and the controller's buttons after a controller press: the picker's line, "Press **OK** (or **A**) to tick or untick" when choosing services, the settings pages' "**OK** turns a row on or off", and the app's own player's keys line and its Subtitles & audio panel.
 
 ### Controller settings
 
@@ -138,7 +139,7 @@ One screen for the controller guidance in every service, titled "Controller sett
 
 **Pluto TV** runs its TV interface. Ad breaks are removed from movies and episodes. Ads on live channels are part of the broadcast and stay. On a TV box with hardware copy protection (the Shield, for one), movies and episodes play in **up to 1080p in the app's own player** ([below](#pluto-tvs-hd-player)); elsewhere, and for live channels, Pluto's own player plays them at up to 576p (see the README's Limitations).
 
-**Paramount+** runs its TV interface (sign in with a code at paramountplus.com). On ad-supported plans, ad breaks are removed from movies and episodes; ads on live channels stay. Intros and recaps are skipped, and "Are you still watching?" is answered for you.
+**Paramount+** runs its TV interface (sign in with a code at paramountplus.com). On ad-supported plans, ad breaks are removed from movies and episodes; ads on live channels stay. Intros and recaps are skipped, and "Are you still watching?" is answered for you. On a TV box with hardware copy protection, movies and episodes play **in the app's own player** ([below](#paramount-in-the-apps-player)): no ad breaks at all, picture-in-picture, and HDR on a TV that shows it; Paramount+'s own player plays live TV, trailers, and anything the app's player can't play as well.
 
 ### Pluto TV's HD player
 
@@ -175,6 +176,22 @@ The overlay shows the title (for an episode the show, season, episode and name),
 **If it doesn't work:** the HD player first asks Pluto for 1080p, then for 720p; if neither plays, Pluto's own player plays the title as before (a note says so), from where the HD player was. It never plays worse than Pluto's own player: if the best it could play on your box is no better than Pluto's 576p, Pluto's player takes over at once, from the same place ("HD isn't available on this TV"). To turn the HD player off, use **Play in HD (our own player)** in Pluto TV's [Settings](#settings). Pluto could stop it working at any time.
 
 Not (yet) in the HD player: your watch progress isn't sent to Pluto (Pluto's "Keep watching" doesn't move while you watch in HD), live channels, and phones and tablets.
+
+### Paramount+ in the app's player
+
+Paramount+'s TV web app plays at up to 1080p, without HDR, with its ad breaks stitched into the video (the app cuts them out). On a TV box whose copy protection is hardware-backed (Widevine L1: the Shield, the onn 4K Pro), the app plays Paramount+'s **movies and episodes** in its own player instead (the same player as Pluto TV's HD player). It plays the stream Paramount+ gives its Android TV app: **no ad breaks at all**, picture-in-picture, and the best version your TV and box can show, up to 4K with HDR10 or Dolby Vision where the TV reports them (see the limits below). You browse and choose in Paramount+ as always and sign in there as before: nothing to link. When you press **Watch Now**, **Resume**, the start-over arrow or an episode, the title opens in the app's player; **Back** closes it and you're on the title's page again (or the row you chose it from). Live TV and trailers stay in Paramount+'s own player.
+
+![The player's overlay: MobLand, "S1 E1 · Stick or Twist", an HD 1080p badge, the progress bar with times, and the keys](screenshots/tv-paramount-player.png)
+
+The keys, the overlay, **Subtitles & audio** (Paramount+'s subtitles, usually English, and its audio tracks, with audio description where a title has it), **next episode** (Paramount+'s own "up next", with a 10-second card and **Back to Paramount+**) and **picture-in-picture** (Home while it plays; open **Paramount+ CB²** again to bring it back full screen) are as in [Pluto TV's HD player](#pluto-tvs-hd-player). With a controller, the keys line and the Subtitles & audio panel show its buttons after any controller press, and the remote's keys after a remote key.
+
+**Where it starts:** where you left it in the app; if Paramount+'s own "continue watching" place has moved since (you watched on another device, or in Paramount+'s own player), that one wins. A small move doesn't count, nor one short of where you got in the app's player. The start-over arrow starts from the beginning.
+
+**Quality:** the badge says what is on screen (**HD 1080p** on both test boxes, whose TVs are 1080p). On an SDR TV the player plays SDR versions only, as an SDR TV can't show HDR. On a TV that reports HDR10 or Dolby Vision (in its current mode, and not turned off in the box's display settings), the player also offers those versions; on a 4K TV, up to 2160p. If the bigger versions don't play (Paramount+ didn't hand the 4K key to the test account, an Essential plan), it tries again up to 1080p, then in SDR, before giving up.
+
+**If it doesn't work:** Paramount+'s own player plays the title as before (a note says so), from where the app's player was, with its ad breaks cut out. It never plays worse than Paramount+'s own player: if your box can only play the title below 1080p, Paramount+'s player takes over at once from the same place ("This TV box can't play it better here"). That is also what happens when the TV's link to the box has no HDMI copy protection (HDCP) at that moment, as with a TV in standby or on another input: Paramount+ only allows its HD versions out over a protected link. To use Paramount+'s own player for everything, turn off **Play movies and shows in the app's player** in Paramount+'s [Settings](#settings); with **Remove ads** off, movies and episodes play there too, with their ads, as you chose. Paramount+ could stop it working at any time.
+
+Not in the app's player: your watch progress isn't sent to Paramount+ ("Continue watching" doesn't move while you watch in the app's player), live TV and trailers. 4K and HDR haven't been seen on screen: both test boxes are on 1080p SDR TVs.
 
 ## On a phone or tablet
 
@@ -306,7 +323,7 @@ Changes apply as you return to the service. If its page had to reload for them, 
 ![The "Settings applied" note in the bottom-left corner of YouTube](screenshots/tv-settings-applied.png)
 
 - **Use recommended settings** appears at the end of the list once anything differs from the defaults, and puts the service back to them (the sleep timer is left alone). Settings you never touched follow the app's defaults, so a better default reaches you with an update; ones you changed stay as you set them.
-- Spotify's ad blocking warns in its row and asks before it turns on. "Keep it off" is the default, and Back keeps it off. Pluto TV's **Play in HD** and Paramount+'s **Play movies and shows in the app's player** warn in their rows too (the service could stop them working at any time) but are on by default.
+- Spotify's ad blocking warns in its row and asks before it turns on. "Keep it off" is the default, and Back keeps it off. Pluto TV's **Play in HD** and Paramount+'s **Play movies and shows in the app's player** (on TVs and phones) warn in their rows too (the service could stop them working at any time) but are on by default.
 - A setting that should act on nearly every visit (ad removal) but hasn't in 7 days says so in its row: "Hasn't removed anything in a week. It may not be working."
 - Whose work the settings use is one line at the end of the list.
 
@@ -320,9 +337,10 @@ On a TV the controller guidance has one Settings screen for every service, [Cont
 |---|---|---|---|
 | Remove ads | YouTube | On | Removes video ads and "Sponsored" items from YouTube's data. |
 | Remove ads | Tubi | On | Blocks Tubi's ad server. |
-| Remove ads | Pluto TV, Paramount+ | On | Cuts the ads out of on-demand titles (live channels keep theirs). On phones, Paramount+'s player plays the title's own stream, which has none. |
+| Remove ads | Pluto TV, Paramount+ | On | Cuts the ads out of on-demand titles (live channels keep theirs). Paramount+'s titles in the app's player have none: on phones it plays the title's own stream, on TVs the Android TV app's; with it off, a TV plays Paramount+'s movies and episodes in Paramount+'s own player, with their ads. |
 | Play in HD (our own player) | Pluto TV (TV) | On | Movies and episodes play in the app's own player in up to 1080p, with picture-in-picture (see [Pluto TV's HD player](#pluto-tvs-hd-player)). Only on TV boxes with hardware copy protection (Widevine L1); elsewhere it does nothing. Off: Pluto's own player, up to 576p. Its row warns that Pluto could stop it working at any time. |
 | Play movies and shows in the app's player | Paramount+ (phones) | On | Movies and episodes play in the app's own player ([Paramount+ on a phone](#paramount-on-a-phone)), as the website can't play them on Android. Links the app to your account once, like a TV. Its row warns that Paramount+ could stop it working at any time. |
+| Play movies and shows in the app's player | Paramount+ (TV) | On | Movies and episodes play in the app's own player ([Paramount+ in the app's player](#paramount-in-the-apps-player)): no ad breaks, picture-in-picture, and HDR or 4K where the TV and box allow. Only on TV boxes with hardware copy protection (Widevine L1), and while **Remove ads** is on; elsewhere it does nothing. Off: Paramount+'s own player, up to 1080p. Its row warns that Paramount+ could stop it working at any time. |
 | Remove promoted posts | X | On | Removes promoted posts, accounts and trends. |
 | Remove ads | SoundCloud | On | Blocks SoundCloud's ad requests, and hides its banner ad slot (left empty in the app, it pushed the search box over the search page's tabs). |
 | Remove ads | YouTube Music | On | Removes ads from YouTube Music's data. |
@@ -343,7 +361,7 @@ On a TV the controller guidance has one Settings screen for every service, [Cont
 
 ## Updates
 
-Once a day, as it opens, the app asks GitHub for the [latest release](https://github.com/sirkuttin/commercial-break-break/releases/latest). Nothing is sent but the request. (The app's only other requests of its own are its players', for the title you chose: Pluto TV's HD player's, to Pluto, and on phones Paramount+'s, to Paramount+.)
+Once a day, as it opens, the app asks GitHub for the [latest release](https://github.com/sirkuttin/commercial-break-break/releases/latest). Nothing is sent but the request. (The app's only other requests of its own are its players', for the title you chose: Pluto TV's HD player's, to Pluto, and Paramount+'s player's, to Paramount+.)
 
 - If there's a newer version, a small bar says "Update available: v… — Update / Later". On a TV it's at the top of the picker (press **Up** to reach it); on a phone, at the top of the Commercial Break² icon's hub, or at the bottom of a service's screen. A TV service opened from its own tile says once that an update is waiting in the picker.
 - **Update** downloads the APK (with progress), checks that it comes from this project's releases and is signed with the app's key, and installs it. Sign-ins and settings are kept. **Later** asks again the next day.
