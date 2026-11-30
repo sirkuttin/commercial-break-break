@@ -48,7 +48,10 @@ class PickerActivity : Activity() {
 
         content = FrameLayout(this).apply { clipChildren = false }
         // The controller's card, corner prompt and guide are drawn over the picker (see ButtonHints).
-        hints = ButtonHints(this) { dispatchKeyEvent(it) }.apply { controllerSettings = { openControllerSettings() } }
+        hints = ButtonHints(this) { dispatchKeyEvent(it) }.apply {
+            controllerSettings = { openControllerSettings() }
+            report = { ReportActivity.open(this@PickerActivity) }
+        }
         root =FrameLayout(this).apply {
             setBackgroundColor(Look.BACKGROUND)
             addView(content)
@@ -81,6 +84,8 @@ class PickerActivity : Activity() {
         notedStick = false
         if (setup == null && menu == null) restoreFocus()
         Updates.onOpen(this) { showUpdate(it) }
+        // After a crash: "Commercial Break² closed unexpectedly. Report it?" (once).
+        if (setup == null) ReportActivity.askAfterCrash(this)
     }
 
     /**
@@ -140,7 +145,10 @@ class PickerActivity : Activity() {
         // The app's Controller settings (see ControllerSettings): button hints, the card, the button style.
         val controller = Look.button(this, "Controller", primary = false) { openControllerSettings() }
             .apply { id = View.generateViewId() }
-        val buttons = listOf(choose, check, controller)
+        // "Report a problem" (see ReportActivity): what went wrong, with the app's log, only on Send.
+        val report = Look.button(this, "Report a problem", primary = false) { ReportActivity.open(this) }
+            .apply { id = View.generateViewId() }
+        val buttons = listOf(choose, check, controller, report)
 
         val shown = ServiceChoice.tvChosen(this)
         // Gaps that keep four tiles inside the safe area; fewer get more room.

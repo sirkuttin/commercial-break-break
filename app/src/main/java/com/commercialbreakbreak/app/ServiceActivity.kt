@@ -218,6 +218,7 @@ abstract class ServiceActivity : Activity() {
             val hints = ButtonHints(this) { dispatchKeyEvent(it) }.apply {
                 mods = { openMods() }
                 controllerSettings = { startActivity(ControllerSettings.intent(this@ServiceActivity)) }
+                report = { ReportActivity.open(this@ServiceActivity, service = service.id) }
                 setScreen(controllerScreen())
             }
             this.hints = hints
@@ -263,6 +264,8 @@ abstract class ServiceActivity : Activity() {
             NativePlayer.pageShown(service.id)
             applyMods()
         }
+        // After a crash: "Commercial Break² closed unexpectedly. Report it?" (once).
+        ReportActivity.askAfterCrash(this, service.id)
     }
 
     /**

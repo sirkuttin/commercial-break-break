@@ -52,6 +52,23 @@ object PlayerDiagnostics {
 
     private var deviceLogged = false
 
+    /** Widevine's level and HDCP in a few words ("L1, HDCP 1.x of 2.2"), for a report; "?" if unknown. */
+    fun widevineSummary(): String = runCatching {
+        MediaDrm(WIDEVINE).run {
+            try {
+                fun prop(name: String) = runCatching { getPropertyString(name) }.getOrDefault("?")
+                val hdcp = if (Build.VERSION.SDK_INT >= 28) {
+                    "HDCP ${hdcp(runCatching { connectedHdcpLevel }.getOrDefault(-1))} of ${hdcp(runCatching { maxHdcpLevel }.getOrDefault(-1))}"
+                } else {
+                    "HDCP ${prop("hdcpLevel")} of ${prop("maxHdcpLevel")}"
+                }
+                "${prop("securityLevel")}, $hdcp"
+            } finally {
+                close()
+            }
+        }
+    }.getOrDefault("?")
+
     /** Logs (once per process) Widevine's level and HDCP, the display, and the secure video decoders. */
     fun logDevice(context: Context) {
         if (deviceLogged) return

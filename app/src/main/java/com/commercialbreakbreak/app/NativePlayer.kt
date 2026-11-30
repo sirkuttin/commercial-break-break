@@ -91,6 +91,8 @@ object NativePlayer {
 
     /** Starts the player for [source]'s title; [answer] tells the page how it ended (null: let go). */
     fun begin(context: Context, source: PlayerSource, answer: (Ending?) -> Unit) {
+        // The title's name never reaches the report log (see ReportLog).
+        Redact.title(source.service, source.first)
         Log.i(TAG, "hand-over from ${source.service}: ${source.first.id}, page start ${source.pageStart}")
         // It kept failing here lately (see PlayerFailures): the page plays the title, as before.
         if (source.pageCanPlay && PlayerFailures.paused(context, source.service)) {

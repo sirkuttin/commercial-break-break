@@ -104,8 +104,11 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
      */
     var controllerSettings: (() -> Unit)? = null
 
+    /** Opens "Report a problem" ([ReportActivity]): the guide's last button. */
+    var report: (() -> Unit)? = null
+
     /** The guide's buttons, as (label, action), and which one A (or OK) presses. */
-    private val guideButtons get() = listOfNotNull(mods?.let { "CB² settings" to it }, controllerSettings?.let { "Controller settings" to it })
+    private val guideButtons get() = listOfNotNull(mods?.let { "CB² settings" to it }, controllerSettings?.let { "Controller settings" to it }, report?.let { "Report a problem" to it })
     private var guideAt = 0
     private var guideStick: Int? = null // the stick or D-pad direction held in the guide (moved once per push)
 
@@ -736,6 +739,8 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
             GuideFit(top = 32, afterTitle = 14, row = 40, glyph = 32, letterSp = 18f, rule = 6, button = 44, buttonSp = 17f, beforeButtons = 12),
             GuideFit(top = 28, afterTitle = 10, row = 37, glyph = 30, letterSp = 17f, rule = 5, button = 42, buttonSp = 17f, beforeButtons = 10),
             GuideFit(top = 24, afterTitle = 8, row = 35, glyph = 28, letterSp = 16f, rule = 4, button = 40, buttonSp = 16f, beforeButtons = 8),
+            // Three buttons (CB² settings, Controller settings, Report a problem) under YouTube's seven rows.
+            GuideFit(top = 20, afterTitle = 6, row = 32, glyph = 26, letterSp = 15f, rule = 3, button = 36, buttonSp = 15f, beforeButtons = 6),
         )
 
         // Shared by every screen of the app: the user carries the controller from one to the next.

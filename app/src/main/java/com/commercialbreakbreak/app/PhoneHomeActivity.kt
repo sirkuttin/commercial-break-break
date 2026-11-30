@@ -75,6 +75,7 @@ class PhoneHomeActivity : Activity() {
         pins.onResume()
         // As the TV picker: the "Update available" bar above the list (once; Updates.prompt skips a second).
         Updates.onOpen(this) { bar -> updateSlot.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48))) }
+        ReportActivity.askAfterCrash(this)
     }
 
     override fun onPause() {
@@ -105,6 +106,7 @@ class PhoneHomeActivity : Activity() {
             addView(action("Choose services", "Which services you use, and their icons") { startActivity(PhoneSetupActivity.choose(this@PhoneHomeActivity)) }, params(top = 16))
             addView(action("Add icons to home screen", "A home-screen icon for each service that has none") { addIcons() }, params(top = 8))
             addView(action("Check for updates", null) { Updates.checkNow(this@PhoneHomeActivity) }, params(top = 8))
+            addView(action("Report a problem", "Tell the developer what went wrong; you see what is sent first") { ReportActivity.open(this@PhoneHomeActivity) }, params(top = 8))
             addView(Look.text(context, "Version ${Updates.installed(context)}", 13f, Look.DIM), params(top = 28))
             addView(Look.text(context, "How to use Commercial Break² (the guide)", 14f, LINK).apply {
                 paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG

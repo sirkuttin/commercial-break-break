@@ -32,6 +32,7 @@
          picker, a service's own Back key, the controller's B replayed as Back), which a callback
          doesn't give. Raising targetSdk past 36 needs this checked again. -->
     <application
+        android:name=".App"
         android:label="Commercial Break²"
         android:banner="@drawable/tile_app"
         android:icon="@drawable/tile_app"
@@ -174,6 +175,20 @@
             android:launchMode="singleTop"
             android:excludeFromRecents="true"
             android:exported="true" />
+
+        <!-- "Report a problem" (ReportActivity): from the picker, the controller guide, the phone hub and
+             the prompt after a crash. Not exported. Its report file is shared (phones, the share sheet)
+             by ReportFileProvider, also not exported: the share grants one-time read access. -->
+        <activity
+            android:name=".ReportActivity"
+            android:label="Report a problem"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false" />
+        <provider
+            android:name=".ReportFileProvider"
+            android:authorities="${applicationId}.reports"
+            android:grantUriPermissions="true"
+            android:exported="false" />
 
         <!-- A service's Settings screen (ModsActivity). Exported for the phone icons' "Settings" shortcut.
              No history: it closes when left. Each service's launch carries its own data

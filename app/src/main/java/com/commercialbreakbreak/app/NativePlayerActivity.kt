@@ -177,6 +177,7 @@ class NativePlayerActivity : Activity() {
             handler.post {
                 if (closing) return@post
                 title = source.first
+                Redact.title(source.service, title)
                 pageStart = source.pageStart
                 val saved = PlayerResume.saved(this, source.service, title.id)
                 load(if (source.restart) 0 else PlayerResume.startPosition(pageStart, saved))
@@ -573,6 +574,7 @@ class NativePlayerActivity : Activity() {
 
     private fun playNext() {
         val upNext = next ?: return
+        Redact.title(source.service, upNext)
         closeNextCard()
         Log.i(TAG, "next episode ${upNext.id}")
         player?.release()
