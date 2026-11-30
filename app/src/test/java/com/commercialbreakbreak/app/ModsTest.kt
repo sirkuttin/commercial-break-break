@@ -33,6 +33,15 @@ class ModsTest {
     }
 
     @Test
+    fun plutoWelcomeSkipOnTvs() {
+        val skip = Mods.byId("pluto.skipWelcome")!!
+        assertTrue(skip.appliesTo("pluto", tv = true))
+        assertFalse(skip.appliesTo("pluto", tv = false))
+        assertTrue(skip.default(tv = true))
+        assertEquals(listOf("pluto-welcome.js"), skip.tvAssets)
+    }
+
+    @Test
     fun nextEpisodeIsAChildSwitch() {
         val skipIntro = Mods.byId("tubi.skipIntro")!!
         assertNull(skipIntro.choicesPage)

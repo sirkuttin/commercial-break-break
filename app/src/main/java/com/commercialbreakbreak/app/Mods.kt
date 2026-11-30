@@ -271,6 +271,13 @@ object Mods {
             summary = "Opens Tubi as a guest. Sign in any time from its menu.",
             tvAssets = listOf("tubi.js"),
         ),
+        // Pluto's TV app opens on its sign-up slides at each launch; the website (phones) doesn't.
+        Mod(
+            id = "pluto.skipWelcome", services = setOf("pluto"), phone = false, group = Group.SKIPS,
+            title = "Skip the welcome screen",
+            summary = "Opens Pluto TV on its home screen. Sign in any time from its menu.",
+            tvAssets = listOf("pluto-welcome.js"),
+        ),
 
         // Playback.
         Mod(
