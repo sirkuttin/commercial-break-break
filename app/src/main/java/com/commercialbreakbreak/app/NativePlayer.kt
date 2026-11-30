@@ -85,7 +85,8 @@ object NativePlayer {
 
     /**
      * Brings the player back from picture-in-picture (or from the background) to full screen (set by
-     * it while it is small or stopped); true if it did. Opening the service again does that.
+     * it while it is small or stopped, so also what tells that it is out of sight); true if it did.
+     * Opening the service again does that.
      */
     var bringBack: (() -> Boolean)? = null
 
@@ -153,16 +154,67 @@ object NativePlayer {
     }
 
     /**
-     * The service's page shows again ([service] is its id): tells it how the player ended. While the
-     * player goes on in picture-in-picture, opening the service brings the player back to full
-     * screen; should that fail, the page is let go instead (and can be used meanwhile).
+     * A service's screen comes to the front ([service] is its id; every [ServiceActivity] says so as
+     * it resumes). The page that handed the title over hears how the player ended; while the player
+     * goes on in picture-in-picture (or out of sight), opening that service brings the player back to
+     * full screen, and should that fail, the page is let go instead (and can be used meanwhile).
+     * Another service's screen closes a player that is out of sight (see [meet]).
      */
-    fun pageShown(service: String) {
+    fun pageShown(service: String) = meet(service, playback = false)
+
+    /**
+     * Something started playing in a service's page ([service] is its id): now-playing.js on TVs,
+     * background-play.js on phones. A player out of sight closes for it (see [meet]).
+     */
+    fun playbackStarted(service: String) = meet(service, playback = true)
+
+    private fun meet(service: String, playback: Boolean) {
         val handover = current ?: return
-        if (handover.source.service != service) return
-        when {
-            handover.ending != null -> handover.deliver()
-            handover.open && bringBack?.invoke() != true -> handover.release()
+        val outOfSight = bringBack != null
+        when (meeting(handover.source.service, service, playback, handover.ending != null, handover.open, handover.released, outOfSight)) {
+            Meeting.DELIVER -> handover.deliver()
+            Meeting.BRING_BACK -> if (bringBack?.invoke() != true) handover.release()
+            Meeting.CLOSE -> {
+                Log.i(TAG, "closing the player's ${handover.source.service} title out of sight: $service " +
+                    if (playback) "plays something" else "came to the front")
+                closeOpen?.invoke()
+            }
+            Meeting.NOTHING -> {}
+        }
+    }
+
+    /** What a service's screen coming to the front, or playback starting in it, does to the player. */
+    enum class Meeting {
+        NOTHING,
+        /** The page that handed the title over hears how the player ended. */
+        DELIVER,
+        /** The player comes back to full screen (or, failing that, lets the page go). */
+        BRING_BACK,
+        /** The player closes, its media session with it: one CB² stream at a time. */
+        CLOSE,
+    }
+
+    /**
+     * The rule for [pageShown] and [playbackStarted]: the player has [player]'s title, and [other]'s
+     * screen came to the front (or, with [playback], started playing). [ended]: the player is done
+     * and its page not told yet; [open]: it is open (in sight, small or stopped); [released]: its page
+     * was let go; [outOfSight]: it is in picture-in-picture or stopped (Home without picture-in-
+     * picture, background play), not on the screen.
+     *
+     * Another service (or the let-go page itself playing something) closes a player that is out of
+     * sight, as one CB² stream is all there should be: its picture-in-picture window doesn't stay
+     * over another CB² service. The launcher or another app in front closes nothing (that's what
+     * picture-in-picture is for); neither does the page that handed the title over and waits for it.
+     */
+    fun meeting(player: String, other: String, playback: Boolean, ended: Boolean, open: Boolean, released: Boolean, outOfSight: Boolean): Meeting {
+        val same = player == other
+        return when {
+            ended -> if (same && !playback) Meeting.DELIVER else Meeting.NOTHING
+            !open -> Meeting.NOTHING
+            same && !playback -> Meeting.BRING_BACK
+            !outOfSight -> Meeting.NOTHING
+            same && !released -> Meeting.NOTHING
+            else -> Meeting.CLOSE
         }
     }
 }

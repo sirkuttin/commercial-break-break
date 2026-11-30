@@ -27,7 +27,7 @@ import org.json.JSONObject
  * The activity never pauses the WebView (WebView.onPause, pauseTimers). Nothing is drawn while the
  * app is out of sight, and the service's wake lock is only held while something plays.
  */
-class BackgroundPlay(private val activity: Activity, private val view: PageView, origins: Set<String>) : PlaybackService.Player {
+class BackgroundPlay(private val activity: Activity, private val service: String, private val view: PageView, origins: Set<String>) : PlaybackService.Player {
 
     /**
      * The service's WebView, which can be kept shown to the page while the app isn't: WebView hears
@@ -92,6 +92,8 @@ class BackgroundPlay(private val activity: Activity, private val view: PageView,
             return
         }
         if (state.playing) {
+            // One CB² stream at a time: the app's player, small or out of sight, closes for it.
+            NativePlayer.playbackStarted(service)
             view.keepShown = true
             askForNotifications(activity)
         }

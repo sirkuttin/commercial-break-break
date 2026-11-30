@@ -221,6 +221,8 @@ class NowPlaying(
                 val now = message.data?.let { Report.parse(it) } ?: return@addWebMessageListener
                 page = reply
                 hold.report(now, SystemClock.elapsedRealtime())
+                // One CB² stream at a time: the app's player, small or out of sight, closes for it.
+                if (now.state == Report.PLAYING) NativePlayer.playbackStarted(serviceId)
                 show()
             }
         } else {

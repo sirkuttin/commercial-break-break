@@ -215,7 +215,7 @@ abstract class ServiceActivity : Activity() {
         }
         addPageAssets()
         watchMods()
-        if (pageView != null) backgroundPlay = BackgroundPlay(this, pageView, pageOrigins())
+        if (pageView != null) backgroundPlay = BackgroundPlay(this, service.id, pageView, pageOrigins())
 
         if (tv) {
             val hints = ButtonHints(this) { dispatchKeyEvent(it) }.apply {
@@ -266,7 +266,9 @@ abstract class ServiceActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::view.isInitialized) {
-            // The app's own player had a title from this page: the page hears how it ended (see NativePlayer).
+            // The app's own player had a title from this page: the page hears how it ended, or the
+            // player comes back to full screen. A player with another service's title, in
+            // picture-in-picture or out of sight, closes instead (see NativePlayer.meeting).
             NativePlayer.pageShown(service.id)
             applyMods()
             // In front again (and the app's player may be done with the title: the page's session

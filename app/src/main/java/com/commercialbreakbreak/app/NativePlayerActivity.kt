@@ -116,6 +116,13 @@ class NativePlayerActivity : Activity() {
     private lateinit var media: NativePlayerSession
     /** Out of sight (between onStop and onStart). */
     private var stopped = false
+    /**
+     * This player's [NativePlayer.closeOpen] and [NativePlayer.bringBack], kept so that only this
+     * player takes back its own: an old player destroyed after a new one has started (a new title
+     * handed over) must not take away the new one's.
+     */
+    private val closeMe: () -> Unit = { close(NativePlayer.Ending.Done, showPage = false) }
+    private val bringMeBack: () -> Boolean = { bringBack() }
 
     private val handler = Handler(Looper.getMainLooper())
     private val background = Executors.newSingleThreadExecutor()
@@ -160,7 +167,7 @@ class NativePlayerActivity : Activity() {
         // Named after the service ("Pluto TV CB²"), as its picture-in-picture window and menus show it.
         @Suppress("DEPRECATION") // the String constructor: the Builder is API 33
         setTaskDescription(android.app.ActivityManager.TaskDescription("${source.serviceName} CB²"))
-        NativePlayer.closeOpen = { close(NativePlayer.Ending.Done, showPage = false) }
+        NativePlayer.closeOpen = closeMe
         // The notification's close and the sleep timer: back to the page only if the player is in sight.
         media = NativePlayerSession(this, source) { close(NativePlayer.Ending.Done, showPage = !stopped && !inPip) }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -440,6 +447,14 @@ class NativePlayerActivity : Activity() {
             updateOverlay()
         }
 
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // Another app's (or a service page's) sound took the audio focus: the player pauses, as
+            // players do. In picture-in-picture that looks like a stopped window; the log says why.
+            if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
+                Log.i(TAG, "paused: another app took the sound (audio focus)" + if (inPip) ", in picture-in-picture" else "")
+            }
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (!isPlaying) savePosition()
             updateOverlay()
@@ -621,6 +636,8 @@ class NativePlayerActivity : Activity() {
         if (ending is NativePlayer.Ending.Page && source.pageCanPlay) PlayerFailures.failed(this, source.service)
         else if (started) PlayerFailures.succeeded(this, source.service)
         handover?.let { NativePlayer.end(it, ending) }
+        // Closed: nothing is left to bring back, and nothing out of sight for a service to close.
+        forgetCallbacks()
         media.release()
         player?.release()
         player = null
@@ -628,6 +645,12 @@ class NativePlayerActivity : Activity() {
         // explicitly, rather than whatever was behind it (after picture-in-picture, the home screen).
         if (showPage) startActivity(Intent(this, source.page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
+    }
+
+    /** Takes this player's callbacks out of [NativePlayer] (never a newer player's). */
+    private fun forgetCallbacks() {
+        if (NativePlayer.closeOpen === closeMe) NativePlayer.closeOpen = null
+        if (NativePlayer.bringBack === bringMeBack) NativePlayer.bringBack = null
     }
 
     /** The video decoder's counts so far (the evidence of smooth playback in the logs). */
@@ -676,7 +699,7 @@ class NativePlayerActivity : Activity() {
             return
         }
         // Opening the service again (or the notification) brings it back from here.
-        if (!inPip) NativePlayer.bringBack = { bringBack() }
+        if (!inPip) NativePlayer.bringBack = bringMeBack
         if (media.background && player?.playWhenReady == true) {
             Log.i(TAG, "plays on in the background" + if (screenOff) " (screen off)" else "")
         } else {
@@ -691,8 +714,7 @@ class NativePlayerActivity : Activity() {
         runCatching { unregisterReceiver(pipActions) }
         handover?.let { if (!closing) NativePlayer.end(it, NativePlayer.Ending.Done) }
         if (::media.isInitialized) media.release()
-        if (NativePlayer.closeOpen != null && handover != null) NativePlayer.closeOpen = null
-        if (inPip) NativePlayer.bringBack = null
+        forgetCallbacks()
         player?.release()
         player = null
         super.onDestroy()
@@ -764,13 +786,15 @@ class NativePlayerActivity : Activity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPip = isInPictureInPictureMode
+        Log.i(TAG, (if (inPip) "into" else "out of") + " picture-in-picture, " +
+            (if (player?.isPlaying == true) "playing" else "not playing (state ${player?.playbackState})"))
         if (inPip) {
             wasInPip = true
             hideOverlay()
             hints.visibility = View.GONE
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(pipActions, IntentFilter(PIP_ACTION), Context.RECEIVER_NOT_EXPORTED)
             else registerReceiver(pipActions, IntentFilter(PIP_ACTION))
-            NativePlayer.bringBack = { bringBack() }
+            NativePlayer.bringBack = bringMeBack
         } else {
             NativePlayer.bringBack = null
             runCatching { unregisterReceiver(pipActions) }
