@@ -30,9 +30,16 @@
          callback then finished the activity (Settings from a sub-page, a service with pages to go
          back to). Every screen takes Back as a key: TVs need its press and release (hold Back for the
          picker, a service's own Back key, the controller's B replayed as Back), which a callback
-         doesn't give. Raising targetSdk past 36 needs this checked again. -->
+         doesn't give. Raising targetSdk past 36 needs this checked again.
+         No backup: the app's data is the services' sign-ins (WebView's cookies) and the Paramount+
+         TV link's session, which must not leave the device in a cloud backup or a transfer to a
+         new phone. allowBackup="false" covers Android 11 and older (backup_rules.xml says the same);
+         dataExtractionRules covers 12 and later, where allowBackup no longer stops a transfer. -->
     <application
         android:name=".App"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="Commercial Break²"
         android:banner="@drawable/tile_app"
         android:icon="@drawable/tile_app"

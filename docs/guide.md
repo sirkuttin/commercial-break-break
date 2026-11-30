@@ -243,7 +243,7 @@ Long-press a service's icon in the app list for its menu: **Settings**, **Choose
 ### Using a service
 
 - Full-screen, with no browser bars. The Back gesture goes back through the site, then closes the service. Sign-in windows ("Continue with Google", Apple, Facebook) open over the site; other popups (ads) are not shown. A video's full-screen button fills the screen in landscape.
-- Sign-ins are kept per service.
+- Sign-ins are kept per service. They stay on this device: Android's backup and its transfer to a new phone leave the app out (since 0.9), so on a new phone you sign in again.
 - Links to app stores and to other apps are ignored, so a service never hands you over to its official app or to Google Play.
 - On YouTube and YouTube Music, the "Open App" buttons (a signed-out watch page shows **Sign in** there again) and the Premium trial offers that slide up from the bottom are hidden.
 - On YouTube, video ads and the feed's "Sponsored" items are removed and SponsorBlock skips sponsor segments (choose which in [Settings](#settings)). Videos with chapters get a **Chapters** button under the player, naming the chapter playing, that opens YouTube's chapter list in one tap.
