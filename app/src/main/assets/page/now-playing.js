@@ -235,6 +235,25 @@ function addressVideoId() {
 const SCREEN_TITLE = ".ytp-title-text, #video-title, [class*='video-title'], [class*='videoTitle'], [class*='shorts-title'], [class*='shortsTitle']";
 const SCREEN_CHANNEL = ".ytp-title-channel-name, [class*='channel-name'], [class*='channelName'], [class*='owner-name'], [class*='ownerName'], [class*='byline']";
 
+// YouTube TV's watch page (youtube.com/tv, the "ytlr" interface) keeps the playing video's title and
+// channel in its metadata tray, also while the controls (and so the tray) are hidden. Seen on the
+// onn 4K Pro, 2026-11-30: the player's getVideoData() and player response carry the video id but an
+// empty title and author there, so this tray is the only place that knows them.
+const TV_TITLE = "ytlr-video-title-tray yt-formatted-string";
+const TV_CHANNEL = "ytlr-video-metadata-line yt-formatted-string";
+
+function tvWatchText(selector) {
+  let el = null;
+  try {
+    el = document.querySelector(selector);
+  } catch (e) {
+    return ""; // a document that can't read the selector (the page tests' small DOM)
+  }
+  if (!el || el.closest("[class*='tile'], ytlr-tile-renderer")) return "";
+  const text = String(el.textContent || "").replace(/[\s‎‏]+/g, " ").trim();
+  return text.length <= 300 ? text : "";
+}
+
 function screenText(selector) {
   for (const el of document.querySelectorAll(selector)) {
     if (el.closest("[class*='tile'], ytlr-tile-renderer")) continue;
@@ -257,8 +276,8 @@ function youTube(m) {
   return {
     player,
     id,
-    title: data.title || screenText(SCREEN_TITLE),
-    author: data.author || screenText(SCREEN_CHANNEL),
+    title: data.title || tvWatchText(TV_TITLE) || screenText(SCREEN_TITLE),
+    author: data.author || tvWatchText(TV_CHANNEL) || screenText(SCREEN_CHANNEL),
   };
 }
 

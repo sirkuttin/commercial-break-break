@@ -307,6 +307,8 @@ Requirements: JDK 17 or newer and the Android SDK (platform 37).
 
 The APK is written to `app/build/outputs/apk/release/`. Release builds are shrunk with R8 (code and resources; about 1.5 MB, of which media3-session and Guava are some 0.25 MB): the app uses no reflection and no `@JavascriptInterface` (pages talk to it over WebView message listeners), Media3 and AndroidX bring their own keep rules, and [`app/proguard-rules.pro`](../app/proguard-rules.pro) has the rest. A crash's stack trace from a release build is obfuscated: `app/build/outputs/mapping/release/mapping.txt` from the same build maps it back (keep it with the release). Debug builds aren't shrunk.
 
+**YouTube TV's watch page** (youtube.com/tv, checked on the onn 4K Pro with the web view inspected, 2026-11-30): its player's `getVideoData()` and player response carry the video id but an empty title and author, and no answer the page reads holds them either. The only place that knows them is the hidden metadata tray: the first `ytlr-video-title-tray yt-formatted-string` (title) and the first `ytlr-video-metadata-line yt-formatted-string` (channel), read whether or not they're shown. `now-playing.js` tries them right after the player's own data.
+
 ### Testing on a device
 
 Two ways, by what is being tested:
