@@ -31,9 +31,15 @@ import java.util.concurrent.Executors
  * now-playing.js reports over cb2NowPlaying what the page's video or audio is doing, its title,
  * artist, picture and whether there's a next video ([Report]); the session shows that, and its
  * controls (play, pause, seek, next) go back to the page as JavaScript. It is active while
- * something plays or is paused in the page, and inactive when the page leaves playback, when the
- * app's own player has the service's title ([NativePlayerSession] then has the session that counts),
- * and released with the screen ([release]).
+ * something plays or is paused in the page, and inactive when the page leaves playback with the
+ * screen in front, when the app's own player has the service's title ([NativePlayerSession] then has
+ * the session that counts), and released with the screen ([release]).
+ *
+ * The screen going out of sight (Home, another app in front) is a pause, never leaving playback
+ * ([Hold]): the page's player may stop or unload its video as the page is hidden, and the session
+ * then keeps what played last, paused where it was, with its actions, so the launcher's card stays.
+ * Play (or Next) from the card meanwhile brings the screen back to the front and plays there
+ * ([bringBack]): a hidden page doesn't play video on a TV.
  *
  * It is the platform's MediaSession rather than Media3's: the page isn't a Media3 Player, and the
  * platform session takes the page's reports as they are, as [PlaybackService] (background play on
@@ -112,14 +118,97 @@ class NowPlaying(
         }
     }
 
+    /**
+     * The rule for the screen out of sight: what the session shows, from the page's reports and
+     * whether the screen is in front. The page's own report counts while it plays or is paused; a
+     * "none" (or no report) while the screen is out of sight, or within [GRACE_MS] of its return,
+     * is a pause: the last thing that played, paused where it stopped (its position counted on to
+     * when it stopped, if it was playing). Only a "none" with the screen in front, after the grace,
+     * leaves playback. Times are SystemClock.elapsedRealtime.
+     */
+    class Hold {
+        /** The page's latest report, and when it came. */
+        private var latest: Report? = null
+        private var latestAt = 0L
+        /** The last report of something playing or paused, and when it came. */
+        private var last: Report? = null
+        private var lastAt = 0L
+        /** When the page stopped reporting it (its first "none" since), or the screen left: -1 if neither. */
+        private var stoppedAt = -1L
+        /** False while the screen is out of sight. */
+        var front = true
+            private set
+        private var shownAt = Long.MIN_VALUE / 2
+
+        fun report(report: Report, at: Long) {
+            latest = report
+            latestAt = at
+            if (report.active) {
+                last = report
+                lastAt = at
+                stoppedAt = -1
+            } else if (stoppedAt < 0) {
+                stoppedAt = at
+            }
+        }
+
+        /** The screen went out of sight (the activity paused: Home, another app in front). */
+        fun left(at: Long) {
+            front = false
+            if (stoppedAt < 0) stoppedAt = at
+        }
+
+        /** The screen is in front again. */
+        fun shown(at: Long) {
+            front = true
+            shownAt = at
+            if (latest?.active == true) stoppedAt = -1
+        }
+
+        /** Whether a "none" now would be held, rather than leave playback. */
+        fun holding(at: Long) = !front || at < shownAt + GRACE_MS
+
+        /** What the session shows at [at], and the time its position is from; null: nothing (inactive). */
+        fun showing(at: Long): Pair<Report, Long>? {
+            val now = latest
+            if (now != null && now.active) return now to latestAt
+            val kept = last ?: return null
+            if (!holding(at)) {
+                last = null
+                return null
+            }
+            val stopped = if (stoppedAt >= 0) stoppedAt else at
+            return paused(kept, lastAt, stopped) to stopped
+        }
+
+        companion object {
+            /** After the screen comes back, how long the page has to say what plays before a "none" counts. */
+            const val GRACE_MS = 3_000L
+
+            /** [report] (from [reportAt]) paused at [stoppedAt]: a playing position counted on to then. */
+            fun paused(report: Report, reportAt: Long, stoppedAt: Long): Report {
+                if (report.state == Report.PAUSED) return report
+                val position = when {
+                    report.live -> -1.0
+                    report.state == Report.PLAYING -> {
+                        val counted = report.position + maxOf(0L, stoppedAt - reportAt) / 1000.0 * report.rate
+                        if (report.duration > 0) counted.coerceAtMost(report.duration) else counted
+                    }
+                    else -> report.position
+                }
+                return report.copy(state = Report.PAUSED, position = position)
+            }
+        }
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private var session: MediaSession? = null
     private var released = false
     /** The page's end of cb2NowPlaying, for the session's controls. */
     private var page: JavaScriptReplyProxy? = null
-    private var report: Report? = null
-    /** When [report] came (SystemClock.elapsedRealtime), for the position. */
-    private var reportedAt = 0L
+    private val hold = Hold()
+    /** When Play (or Next) brought the screen back to the front, to play there; 0 if not asked. */
+    private var playAskedAt = 0L
     private var artworkUrl: String? = null
     private var artwork: Bitmap? = null
     /** What the session's metadata shows now (title, artist, duration, picture address, picture). */
@@ -131,8 +220,7 @@ class NowPlaying(
                 if (!isMainFrame) return@addWebMessageListener
                 val now = message.data?.let { Report.parse(it) } ?: return@addWebMessageListener
                 page = reply
-                report = now
-                reportedAt = SystemClock.elapsedRealtime()
+                hold.report(now, SystemClock.elapsedRealtime())
                 show()
             }
         } else {
@@ -140,8 +228,37 @@ class NowPlaying(
         }
     }
 
-    /** Shows the page's state again (the service's screen is back: the app's player may be done). */
+    /** Shows the page's state again (the app's player may have the title now, or be done with it). */
     fun refresh() = show()
+
+    /**
+     * The service's screen went out of sight (its activity paused: Home, another app in front): what
+     * plays is paused from now on, whatever the page then says, until the screen is back.
+     */
+    fun screenLeft() {
+        hold.left(SystemClock.elapsedRealtime())
+        show()
+    }
+
+    /**
+     * The service's screen is in front again: the page's reports count as they are once it has had
+     * [Hold.GRACE_MS] to say what plays. If Play or Next from the session brought it back, it plays.
+     */
+    fun screenShown() {
+        hold.shown(SystemClock.elapsedRealtime())
+        handler.removeCallbacks(graceOver)
+        handler.postDelayed(graceOver, Hold.GRACE_MS)
+        if (playAskedAt > 0 && SystemClock.elapsedRealtime() - playAskedAt < PLAY_ASKED_MS) {
+            Log.i(TAG, "now playing: $serviceId back in front, playing")
+            command("play")
+            // Again once the page has seen it is shown (a player that resumes on its own ignores it).
+            handler.postDelayed({ command("play") }, 1_000)
+        }
+        playAskedAt = 0
+        show()
+    }
+
+    private val graceOver = Runnable { show() }
 
     /** The service's screen is closing: the session goes. */
     fun release() {
@@ -163,8 +280,8 @@ class NowPlaying(
 
     private fun show() {
         if (released) return
-        val now = report
-        if (now == null || !now.active || nativePlayerHasIt()) {
+        val showing = hold.showing(SystemClock.elapsedRealtime())
+        if (showing == null || nativePlayerHasIt()) {
             session?.let {
                 if (it.isActive) Log.i(TAG, "media session inactive for $serviceId")
                 it.setPlaybackState(PlaybackState.Builder().setState(PlaybackState.STATE_NONE, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 0f).build())
@@ -172,6 +289,7 @@ class NowPlaying(
             }
             return
         }
+        val (now, reportedAt) = showing
         val session = session ?: create() ?: return
         loadArtwork(now.artwork)
         // Only as it changes: the position comes about once a second, the picture with it would too.
@@ -218,10 +336,16 @@ class NowPlaying(
     }.onFailure { Log.w(TAG, "no media session: $it") }.getOrNull().also { session = it }
 
     private inner class Callback : MediaSession.Callback() {
-        override fun onPlay() = command("play")
+        override fun onPlay() {
+            command("play")
+            bringBack()
+        }
+
         override fun onPause() = command("pause")
         override fun onSkipToNext() {
-            if (report?.next == true) command("next")
+            if (hold.showing(SystemClock.elapsedRealtime())?.first?.next != true) return
+            command("next")
+            bringBack()
         }
 
         override fun onSeekTo(pos: Long) = command("seek", pos / 1000.0)
@@ -245,6 +369,25 @@ class NowPlaying(
     private fun command(action: String, position: Double = 0.0) {
         runCatching { page?.postMessage(JSONObject().put("action", action).put("position", position).toString()) }
             .onFailure { Log.w(TAG, "now playing: page gone: $it") }
+    }
+
+    /**
+     * Play or Next with the screen out of sight: brings it back to the front (it is singleTask: the
+     * existing screen comes up, as the session activity does), where the page plays ([screenShown]).
+     * A hidden page doesn't play video on a TV (its player pauses or unloads it as the page is hidden),
+     * and a video playing unseen isn't what Play on a card means. The page was told already, so should
+     * Android refuse the start (Android 10 and later block starts from the background, with
+     * exceptions), a page that can play hidden still does.
+     */
+    private fun bringBack() {
+        if (hold.front || released || activity.isFinishing || activity.isDestroyed) return
+        playAskedAt = SystemClock.elapsedRealtime()
+        Log.i(TAG, "now playing: bringing $serviceId to the front to play")
+        runCatching { activity.startActivity(Intent(activity, activity.javaClass).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { Log.w(TAG, "now playing: can't bring $serviceId to the front: $it") }
+        handler.postDelayed({
+            if (!released && !hold.front) Log.w(TAG, "now playing: $serviceId didn't come to the front (a start from the background refused?)")
+        }, BRING_BACK_CHECK_MS)
     }
 
     /** Fetches the picture of what plays and makes it small (~[ARTWORK_SIZE] px), off the main thread. */
@@ -288,6 +431,9 @@ class NowPlaying(
         const val SCRIPT = "now-playing.js"
         private const val ARTWORK_SIZE = 320
         private const val MAX_TEXT = 300
+        /** How long Play's wish to play lasts, should the screen come back late. */
+        private const val PLAY_ASKED_MS = 10_000L
+        private const val BRING_BACK_CHECK_MS = 3_000L
 
         private val artworkLoader = Executors.newSingleThreadExecutor()
     }

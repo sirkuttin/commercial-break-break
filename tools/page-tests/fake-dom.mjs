@@ -1,7 +1,7 @@
 // A minimal fake browser for the page-script tests (tools/test-pages.mjs): just enough DOM, events,
 // timers and fetch Response for the app's page scripts (app/src/main/assets/page) to run in Node's
 // vm, the way ServiceActivity.addPageAssets adds them to a page. Not a browser: selectors are
-// simple ones only (a tag or *, [attr], [attr=value], #id, .class, and comma lists), layout is a
+// simple ones only (a tag or *, [attr], [attr=value], [attr*=value], #id, .class, and comma lists), layout is a
 // fixed box for every element not hidden, and time only moves when a test says so (clock.advance).
 
 import vm from "node:vm";
@@ -345,11 +345,12 @@ function compile(selector) {
       if (id) checks.push((el) => el.id === id);
       else if (cls) checks.push((el) => el.classList.contains(cls));
       else {
-        const a = /^\s*([\w-]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?\s*$/.exec(attr);
+        const a = /^\s*([\w-]+)\s*(?:(\*?=)\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?\s*$/.exec(attr);
         if (!a) throw new Error(`fake DOM: unsupported attribute selector "[${attr}]"`);
-        const [, name, v1, v2, v3] = a;
+        const [, name, op, v1, v2, v3] = a;
         const value = v1 ?? v2 ?? v3;
-        checks.push((el) => el.hasAttribute(name) && (value === undefined || el.getAttribute(name) === value));
+        const matches = op === "*=" ? (v) => v.includes(value) : (v) => v === value;
+        checks.push((el) => el.hasAttribute(name) && (value === undefined || matches(el.getAttribute(name))));
       }
     }
     return (el) => el instanceof Element && (!tag || el.tagName === tag) && checks.every((c) => c(el));

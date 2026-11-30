@@ -269,8 +269,9 @@ abstract class ServiceActivity : Activity() {
             // The app's own player had a title from this page: the page hears how it ended (see NativePlayer).
             NativePlayer.pageShown(service.id)
             applyMods()
-            // The app's player may be done with the title: the page's session counts again.
-            nowPlaying?.refresh()
+            // In front again (and the app's player may be done with the title: the page's session
+            // counts again); Play from a launcher's card may have brought it back, to play here.
+            nowPlaying?.screenShown()
         }
         // After a crash: "Commercial Break² closed unexpectedly. Report it?" (once).
         ReportActivity.askAfterCrash(this, service.id)
@@ -701,6 +702,8 @@ abstract class ServiceActivity : Activity() {
         // The WebView itself isn't paused (WebView.onPause, pauseTimers): Home leaves the service
         // running, and background play (see BackgroundPlay) needs the page going.
         CookieManager.getInstance().flush()
+        // Out of sight, what plays is paused, not over: the launcher's Now playing card stays (see NowPlaying).
+        nowPlaying?.screenLeft()
     }
 
     private val handler = Handler(Looper.getMainLooper())
