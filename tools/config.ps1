@@ -95,10 +95,10 @@ function Read-Edit {
 
 function Read-EditOrNew { if (Test-Path $EditFile) { Read-Edit } else { New-Payload } }
 
-function Write-Edit($config) {
+function Write-Edit($config, [switch] $Quiet) {
     New-Item -ItemType Directory -Force $KeyDir | Out-Null
     [System.IO.File]::WriteAllText($EditFile, ($config | ConvertTo-Json -Depth 6), (Utf8))
-    Write-Host "Saved $EditFile (not published yet: tools\config.ps1 publish)."
+    if (-not $Quiet) { Write-Host "Saved $EditFile (not published yet: tools\config.ps1 publish)." }
 }
 
 function Check-Config($config) {
@@ -278,7 +278,7 @@ switch ($Command) {
         $config.issued = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
         $text = Sign-Config $config
         Verify-Text $text | Out-Null
-        Write-Edit $config
+        Write-Edit $config -Quiet
         Publish $text
     }
     default {
