@@ -271,6 +271,16 @@ class ParamountSource private constructor(
         )
     }
 
+    /**
+     * Paramount+'s "Keep watching", for the account of the TV page's sign-in (TVs) or of the app's
+     * link (phones).
+     */
+    override val progress by lazy {
+        WatchProgress.Reporter(WatchProgress.PARAMOUNT, serviceName) {
+            ParamountSession.account(context, if (tv) ParamountSession.pageCookies() else null)
+        }
+    }
+
     /** The picture the title's page names (read before it plays: see [stream]). */
     override fun artwork(title: PlayerTitle): String? = details[title.id]?.artwork
 

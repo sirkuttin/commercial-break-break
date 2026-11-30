@@ -143,6 +143,16 @@ object PlutoSession {
         return session
     }
 
+    /**
+     * The account the page uses (its sign-in, or the guest account Pluto gives every device), from
+     * the apps API's login status with the page's own cookies and app token; null if it names none.
+     */
+    @Throws(IOException::class)
+    fun account(page: PageStart, userAgent: String): WatchProgress.Account? {
+        val at = page.appToken ?: return null
+        return WatchProgress.parseAccount(request("$ORIGIN/apps-api/v3.0/lg/login/status.json?at=${enc(at)}&locale=en-US", userAgent, null))
+    }
+
     /** Forgets a session that didn't work, so the next try starts a new one. */
     fun forget(identity: Identity) = synchronized(sessions) { sessions.remove(identity) }
 

@@ -224,6 +224,12 @@ interface PlayerSource {
     /** The address (https) of [title]'s picture, for the media notification and lock screen; null for none. */
     fun artwork(title: PlayerTitle): String? = null
 
+    /**
+     * Reports the place reached to the service's own "Continue watching" (see [WatchProgress]), or
+     * null if the service has no such report.
+     */
+    val progress: WatchProgress.Reporter? get() = null
+
     /** What the player says, by service. */
     class Words(
         /** Shown while a title starts ("Starting in HD…"). */

@@ -128,6 +128,11 @@ class PlutoSource(
 
     override fun artwork(title: PlayerTitle): String? = PlutoSession.artwork(title.id)
 
+    /** Pluto's "Continue watching", for the account the page uses (its sign-in, or its guest account). */
+    override val progress by lazy {
+        WatchProgress.Reporter(WatchProgress.PLUTO, serviceName) { PlutoSession.account(request.page, userAgent) }
+    }
+
     private companion object {
         const val ADS = "pluto.ads"
     }

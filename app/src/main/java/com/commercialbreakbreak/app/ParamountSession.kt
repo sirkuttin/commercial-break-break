@@ -168,6 +168,16 @@ object ParamountSession {
 
     class NotSignedIn : IOException("not signed in")
 
+    /**
+     * The account and profile of the sign-in used for the token (see [token]): the apps API's login
+     * status, asked as the Android TV app; null if it names none. Network: background thread.
+     */
+    @Throws(IOException::class)
+    fun account(context: Context, pageCookies: String? = null): WatchProgress.Account? {
+        val cookies = pageCookies ?: prefs(context).getString(COOKIES, null) ?: return null
+        return WatchProgress.parseAccount(request("$API/v3.0/androidtv/login/status.json?locale=en-US&at=${enc(appToken())}", cookies).body)
+    }
+
     /** The episode after [contentId] of show [showId] (Paramount+'s own "up next"; no sign-in needed). */
     @Throws(IOException::class)
     fun next(contentId: String, showId: String): PlayerTitle? = PlutoSession.parseNext(
