@@ -39,8 +39,8 @@ data class Report(
         const val MAX_BODY = 8000
         const val MAX_LOG = 600_000
         /**
-         * The report relay's address. Empty: no relay, reports go the no-server way. It will come
-         * from the remote config's `reportRelay`; until then this build constant decides.
+         * The report relay's address when the remote config has none (RemoteConfig.reportRelay, which
+         * wins). Empty: no relay, reports go the no-server way.
          */
         const val RELAY_URL = ""
 

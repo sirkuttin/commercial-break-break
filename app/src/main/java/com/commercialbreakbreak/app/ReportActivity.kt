@@ -37,7 +37,7 @@ import java.util.concurrent.Executors
  * the prompt after a crash). The user can describe the problem, see exactly what will be sent
  * ("Show what's included"), and send it or not. Nothing leaves the device before Send.
  *
- * Send goes to the report relay ([RelaySender]) when there is one ([Report.RELAY_URL]); it files a
+ * Send goes to the report relay ([RelaySender]) when there is one (the remote config's `reportRelay`, else [Report.RELAY_URL]); it files a
  * GitHub issue and the screen shows its number (on a TV, with a QR code of its address for the
  * phone). Without a relay, or when it fails, the report goes the no-server way: on a phone a
  * prefilled GitHub issue opens in the browser (the log shortened to fit a link, the full log offered
@@ -202,7 +202,7 @@ class ReportActivity : Activity() {
      */
     private fun link(report: Report) = if (tv) Report.issueLink(report, TV_LINK, maxParts = 2) else Report.issueLink(report, PHONE_LINK)
 
-    private fun relay(): ReportSender? = Report.RELAY_URL.takeIf { it.isNotEmpty() }?.let { RelaySender(it) }
+    private fun relay(): ReportSender? = (RemoteConfig.reportRelay(this) ?: Report.RELAY_URL).takeIf { it.isNotEmpty() }?.let { RelaySender(it) }
 
     // ---- Sending ----
 

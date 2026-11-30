@@ -194,7 +194,7 @@ object ParamountSession {
     @Throws(IOException::class)
     fun account(context: Context, pageCookies: String? = null): WatchProgress.Account? {
         val cookies = pageCookies ?: prefs(context).getString(COOKIES, null) ?: return null
-        return WatchProgress.parseAccount(request("$API/v3.0/androidtv/login/status.json?locale=en-US&at=${enc(appToken())}", cookies).body)
+        return WatchProgress.parseAccount(request("$api/v3.0/$platform/login/status.json?locale=en-US&at=${enc(appToken(appKeys(context)))}", cookies).body)
     }
 
     /** The episode after [contentId] of show [showId] (Paramount+'s own "up next"; no sign-in needed). */
