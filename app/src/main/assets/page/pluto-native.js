@@ -4,7 +4,7 @@
 // The page plays a movie or episode by asking streaming-url.json for its stream. That request is held
 // here, and the app is told what to play over cb2Pluto: the title's id, where Pluto would start it
 // (its "keep watching" time, from the playability.json answer the page gets just before), its name
-// (from the page's own catalogue answers), its show (for the next episode), and the page's session
+// and picture (from the page's own catalogue answers), its show (for the next episode), and the page's session
 // start request (address and body), which the app repeats to start an HD session of its own.
 // The page keeps its loading screen meanwhile. The app answers when its player closes:
 // - "done": the title was watched natively; Back (see pressBack) closes the loading screen and the
@@ -28,7 +28,7 @@ const LOADING = '[class*="LoadingSpinner_spinner"], [class*="LoadingOverlay_over
 const PLAY_WINDOW_MS = 20000;
 
 let pageStart = null; // { url, body } of the page's session start
-const titles = new Map(); // id -> { name, series, season, episode, showId }
+const titles = new Map(); // id -> { name, series, season, episode, showId, artwork }
 const playable = new Map(); // id -> { at: ms, start: seconds or null }
 let held = null; // { id, requests: [{ go, drop }] }
 let parked = null; // { id, requests, at: ms }: held requests of a title the app played, unanswered (see answer)
@@ -54,7 +54,36 @@ function param(url, name) {
   }
 }
 
-/** Notes names, series, season and episode numbers of titles in a catalogue answer. */
+// A catalogue item's picture (https), for the app's media session (a launcher's "Now playing" card):
+// its thumbnail (the TV app's apps API, shared with Paramount+), else another image field Pluto's
+// answers use (featuredImage, screenshot16_9 or covers: a string, an object with a url or path, or a
+// list of those, a 16:9 one first).
+const PICTURE_KEYS = ['thumbnail', 'thumbnailUrl', 'videoThumbnailUrl', 'screenshot16_9', 'featuredImage', 'covers', 'image', 'images'];
+
+function pictureUrl(v, depth) {
+  if (!v || depth > 3) return undefined;
+  if (typeof v === 'string') return /^https:\/\/\S+$/.test(v) && v.length < 2000 ? v : undefined;
+  if (Array.isArray(v)) {
+    const wide = v.filter((i) => i && /16:9|16x9|landscape/i.test(`${i.aspectRatio || i.type || i.name || ''}`));
+    for (const i of [...wide, ...v]) {
+      const url = pictureUrl(i, depth + 1);
+      if (url) return url;
+    }
+    return undefined;
+  }
+  if (typeof v === 'object') return pictureUrl(v.url || v.path || v.src, depth + 1) || picture(v, depth + 1);
+  return undefined;
+}
+
+function picture(value, depth = 0) {
+  for (const key of PICTURE_KEYS) {
+    const url = pictureUrl(value[key], depth);
+    if (url) return url;
+  }
+  return undefined;
+}
+
+/** Notes names, series, season and episode numbers and pictures of titles in a catalogue answer. */
 function learn(value, depth) {
   if (!value || typeof value !== 'object' || depth > 12) return;
   if (Array.isArray(value)) {
@@ -72,6 +101,7 @@ function learn(value, depth) {
       season: text(value.season) || text(value.seasonNum),
       episode: text(value.number) || text(value.episodeNum) || text(value.episode),
       showId: text(value.showId),
+      artwork: picture(value),
     };
     for (const [key, v] of Object.entries(fresh)) if (v !== undefined && known[key] === undefined) known[key] = v;
     titles.set(id, known);

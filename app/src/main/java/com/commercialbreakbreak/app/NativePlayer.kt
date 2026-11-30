@@ -176,17 +176,70 @@ data class PlayerTitle(
     val episode: String? = null,
     /** The show an episode belongs to (for the next episode), or null for a film. */
     val showId: String? = null,
+    /**
+     * The title's picture (https), as the service's own answers name it (the page's catalogue, or
+     * the next-episode answer), or null: the source may know another ([PlayerSource.artwork]).
+     */
+    val artwork: String? = null,
 ) {
     /** The overlay's big line: the series for an episode, else the title (empty if unknown). */
     val heading: String get() = series ?: name
+
+    /** An episode's season and number, "S1 E2"; null for a film or if unknown. */
+    val number: String?
+        get() {
+            if (series == null) return null
+            return listOfNotNull(season?.let { "S$it" }, episode?.let { "E$it" }).joinToString(" ").ifEmpty { null }
+        }
 
     /** The overlay's second line for an episode: "S1 E2 · Manhunt". */
     val detail: String?
         get() {
             if (series == null) return null
-            val number = listOfNotNull(season?.let { "S$it" }, episode?.let { "E$it" }).joinToString(" ")
-            return listOf(number, name).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }
+            return listOfNotNull(number, name.ifEmpty { null }).joinToString(" · ").ifEmpty { null }
         }
+
+    companion object {
+        /** [url] if it is a picture's https address, else null (what a page or an answer named). */
+        fun picture(url: String?): String? = url?.trim()?.takeIf { it.startsWith("https://") && it.length < 2000 && it.none(Char::isWhitespace) }
+
+        /**
+         * The picture an item of Paramount+'s or Pluto's apps API names (both TV apps share the
+         * platform): its thumbnail (a 16:9 still), else another of the image fields they use, or null.
+         */
+        fun pictureOf(item: org.json.JSONObject?): String? {
+            item ?: return null
+            for (key in PICTURE_KEYS) {
+                val value = item.opt(key)
+                val url = when (value) {
+                    is String -> value
+                    is org.json.JSONObject -> value.optString("url").ifEmpty { value.optString("path") }
+                    else -> null
+                }
+                picture(url)?.let { return it }
+            }
+            return null
+        }
+
+        private val PICTURE_KEYS = listOf("thumbnail", "thumbnailUrl", "videoThumbnailUrl", "screenshot16_9", "featuredImage", "image")
+    }
+}
+
+/**
+ * What the app's player's media session names for a title ([NativePlayerSession.metadata]): [title]
+ * is the episode's own title or the film's (an episode without one: its number, "S1 E2", else its
+ * series), [artist] the series for an episode, else the service; [subtitle] the episode line
+ * ("S1 E2 · Pilot") or null; [artwork] the picture's https address or null.
+ */
+data class SessionText(val title: String, val artist: String, val subtitle: String?, val artwork: String?) {
+    companion object {
+        fun of(serviceName: String, title: PlayerTitle, artwork: String?) = SessionText(
+            title = title.name.ifEmpty { title.number ?: title.heading }.ifEmpty { serviceName },
+            artist = title.series ?: serviceName,
+            subtitle = title.detail,
+            artwork = PlayerTitle.picture(artwork),
+        )
+    }
 }
 
 /**
@@ -239,8 +292,12 @@ interface PlayerSource {
     @Throws(IOException::class)
     fun next(title: PlayerTitle): PlayerTitle?
 
-    /** The address (https) of [title]'s picture, for the media notification and lock screen; null for none. */
-    fun artwork(title: PlayerTitle): String? = null
+    /**
+     * The address (https) of [title]'s picture, for the media session (a launcher's "Now playing"
+     * card, the media notification and lock screen); null for none. Asked as the title starts, after
+     * [stream] (which may look it up).
+     */
+    fun artwork(title: PlayerTitle): String? = title.artwork
 
     /**
      * Reports the place reached to the service's own "Continue watching" (see [WatchProgress]), or

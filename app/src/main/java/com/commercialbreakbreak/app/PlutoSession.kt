@@ -124,6 +124,7 @@ object PlutoSession {
             season = (details?.optString("seasonNum") ?: first.optString("seasonNum")).ifEmpty { null }?.takeIf { it != "null" },
             episode = (details?.optString("episodeNum") ?: first.optString("episodeNum")).ifEmpty { null }?.takeIf { it != "null" },
             showId = showId,
+            artwork = PlayerTitle.pictureOf(details) ?: PlayerTitle.pictureOf(first),
         )
     }
 

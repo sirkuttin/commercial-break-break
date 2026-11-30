@@ -42,7 +42,7 @@ object PlutoNative {
         // Pluto files a film under a "series" of its own name: no series line for it.
         val series = text("series")?.takeIf { !it.equals(name, ignoreCase = true) }
         Request(
-            PlayerTitle(id, name, series, text("season"), text("episode"), text("showId")),
+            PlayerTitle(id, name, series, text("season"), text("episode"), text("showId"), PlayerTitle.picture(text("artwork"))),
             if (json.isNull("start") || !json.has("start")) null else json.optDouble("start").toLong(),
             PlutoSession.PageStart(json.getString("startUrl"), json.getString("startBody")),
             json.optBoolean("restart"),
@@ -126,7 +126,8 @@ class PlutoSource(
         return found?.let { if (it.series == null) it.copy(series = title.series) else it }
     }
 
-    override fun artwork(title: PlayerTitle): String? = PlutoSession.artwork(title.id)
+    /** The picture Pluto's catalogue named for the title (see pluto-native.js), else its still on Pluto's image server. */
+    override fun artwork(title: PlayerTitle): String? = title.artwork ?: PlutoSession.artwork(title.id)
 
     /** Pluto's "Continue watching", for the account the page uses (its sign-in, or its guest account). */
     override val progress by lazy {
