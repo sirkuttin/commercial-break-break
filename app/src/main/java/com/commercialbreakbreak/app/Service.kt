@@ -74,6 +74,12 @@ data class Service(
          */
         val domains: List<String> = emptyList(),
         /**
+         * The service's link shorteners (X's t.co): their links load in the app, and where they
+         * redirect to decides whether it stays there (the service's own page) or opens in the
+         * browser (another site; see [Links.decide]).
+         */
+        val redirectors: List<String> = emptyList(),
+        /**
          * Keeps a playing video going (as sound) when the app goes to the background or the screen
          * turns off, with a media notification to control it (see [BackgroundPlay]).
          */
@@ -142,6 +148,7 @@ data class Service(
                     otherOrigins = listOf("https://www.youtube.com"),
                     pageAssets = listOf("widevine-web.js"),
                     domains = listOf("youtube.com"),
+                    redirectors = listOf("youtu.be"),
                     // The website keeps background play for YouTube Premium.
                     backgroundPlay = true,
                 ),
@@ -227,6 +234,7 @@ data class Service(
                     url = "https://open.spotify.com/",
                     pageAssets = listOf("widevine-web.js"),
                     domains = listOf("spotify.com", "scdn.co", "spotifycdn.com"),
+                    redirectors = listOf("spotify.link"),
                     backgroundPlay = true,
                 ),
             ),

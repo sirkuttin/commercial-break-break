@@ -141,7 +141,7 @@ abstract class ServiceActivity : Activity() {
         if (!tv) {
             val ownHosts = listOf(service.origin.substringAfter("://")) + service.phone?.domains.orEmpty()
             val name = info?.loadLabel(packageManager)?.toString()?.removeSuffix(" CB²") ?: service.id
-            phone = PhoneScreen(this, view, service.phone?.desktopSite == true, ownHosts, name)
+            phone = PhoneScreen(this, view, service.phone?.desktopSite == true, ownHosts, service.phone?.redirectors.orEmpty(), service.url, name)
         }
 
         val appContext = applicationContext

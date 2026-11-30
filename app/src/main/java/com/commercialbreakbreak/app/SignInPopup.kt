@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Message
 import android.util.Log
-import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -24,21 +23,24 @@ import android.widget.FrameLayout
  *
  * A popup is a second WebView full-screen over the site, made by the site's own page (so
  * `window.opener` and postMessage work between them) and sharing its cookies. Only popups the user
- * started (a tap) are shown, and only if their first page is a sign-in provider's or the
- * service's own; anything else (an ad's popup) is closed unseen. The popup goes when its page
- * closes itself (`window.close()`, at the end of a sign-in) or with Back.
+ * started (a tap) are made, and only shown if their first page is a sign-in provider's or the
+ * service's own. A link that opens a new tab (X's and Bluesky's links out) opens in the browser
+ * instead ([place]); anything else is closed unseen. The popup goes when its page closes itself
+ * (`window.close()`, at the end of a sign-in) or with Back.
  */
 class SignInPopup(
     private val screen: PhoneScreen,
     private val parent: FrameLayout,
-    /** The service's own hosts (its site and [Service.Phone.domains]): its own popups are shown too. */
-    private val serviceDomains: List<String>,
     /** The service's name, for the message when Google refuses the sign-in. */
     private val serviceName: String,
 ) {
     private var popup: WebView? = null
     /** False until the popup's first page is known to be a sign-in's: until then it isn't shown. */
     private var shown = false
+    /** True while the popup's page is the service's link shortener's, until it redirects (see [place]). */
+    private var waiting = false
+    /** True once the popup is to close (its link went to the browser, say): its pages are no longer looked at. */
+    private var closing = false
 
     val isOpen: Boolean get() = popup != null
 
@@ -66,13 +68,13 @@ class SignInPopup(
         child.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame) return false
-                if (!shown && !checkFirst(view, request.url.host.orEmpty())) return true
-                return screen.overrideLoading(request)
+                if (!shown) return !place(view, request.url.toString())
+                return screen.ignoresApp(request.url.toString())
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 // The first page of a window.open(url) needn't pass shouldOverrideUrlLoading.
-                if (!shown && !url.startsWith("about:")) checkFirst(view, Uri.parse(url).host.orEmpty())
+                if (!shown && !url.startsWith("about:")) place(view, url)
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -88,6 +90,8 @@ class SignInPopup(
         }
         popup = child
         shown = false
+        waiting = false
+        closing = false
         parent.addView(child, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         // Hidden until its first page shows it is a sign-in (see checkFirst).
         child.visibility = View.INVISIBLE
@@ -96,20 +100,49 @@ class SignInPopup(
         return true
     }
 
-    /** The popup's first page: shown if it is a sign-in's or the service's own, else closed. True if shown. */
-    private fun checkFirst(view: WebView, host: String): Boolean {
-        if (view != popup) return false
-        if (!opensSignIn(host, serviceDomains)) {
-            Log.i(TAG, "closed a popup to $host")
-            // Not from inside the popup's own callback.
-            parent.post { if (popup == view) close() }
-            return false
+    /**
+     * A page of the popup before it is shown ([url]: its first, or where the service's link
+     * shortener sends it): true if it loads in the popup. A sign-in's or the service's own first
+     * page is shown; a link out of the service (a post's link that opens a new tab) opens in the
+     * browser instead, and the popup closes; a shortener's page (t.co) loads unseen until it
+     * redirects, to the site's page itself for the service's own pages. Anything else (an app, an
+     * app store) is closed unseen.
+     */
+    private fun place(view: WebView, url: String): Boolean {
+        if (view != popup || closing) return false
+        val link = screen.classify(url)
+        val host = Links.host(link.url)
+        when {
+            link.kind == Links.Kind.REDIRECTOR -> {
+                if (!waiting) {
+                    waiting = true
+                    // A shortener that doesn't redirect (a warning page, say) is shown after all.
+                    parent.postDelayed({ if (popup == view && !shown) show(view, host) }, WAIT_MS)
+                }
+                return true
+            }
+            link.kind == Links.Kind.OWN && waiting -> {
+                Log.i(TAG, "popup link to the service's own page: ${url.take(80)}")
+                screen.loadInPage(link.url)
+            }
+            link.kind == Links.Kind.OWN || link.kind == Links.Kind.SIGN_IN -> {
+                show(view, host)
+                return true
+            }
+            link.kind == Links.Kind.OUTSIDE -> screen.openInBrowser(link.url)
+            else -> Log.i(TAG, "closed a popup to $host")
         }
+        // Not from inside the popup's own callback.
+        closing = true
+        parent.post { if (popup == view) close() }
+        return false
+    }
+
+    private fun show(view: WebView, host: String) {
         Log.i(TAG, "sign-in window: $host")
         shown = true
         view.visibility = View.VISIBLE
         view.requestFocus()
-        return true
     }
 
     /** Back, or the end of the sign-in: the popup goes, and the site's page is back on screen. */
@@ -117,6 +150,7 @@ class SignInPopup(
         val child = popup ?: return
         popup = null
         shown = false
+        waiting = false
         parent.removeView(child)
         child.stopLoading()
         child.destroy()
@@ -147,11 +181,8 @@ class SignInPopup(
             "accounts.google.com", "appleid.apple.com", "facebook.com", "m.facebook.com", "www.facebook.com",
         )
 
-        /** True if a popup whose first page is on [host] is a sign-in: a provider's, or the service's own. */
-        fun opensSignIn(host: String, serviceDomains: List<String>): Boolean {
-            val h = host.lowercase()
-            return (SIGN_IN_HOSTS + serviceDomains).any { h == it || h.endsWith(".$it") }
-        }
+        /** How long a popup on the service's link shortener's page waits for its redirect before it is shown. */
+        private const val WAIT_MS = 8000L
 
         /**
          * True if a Google page refuses to sign in in this browser: "This browser or app may not be

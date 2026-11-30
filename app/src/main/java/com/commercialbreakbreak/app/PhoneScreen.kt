@@ -1,10 +1,15 @@
 package com.commercialbreakbreak.app
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Message
+import android.provider.Browser
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
@@ -15,6 +20,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
@@ -28,8 +34,12 @@ class PhoneScreen(
     private val activity: Activity,
     private val view: WebView,
     private val desktopSite: Boolean,
-    /** The service's own hosts, whose popups are shown like a sign-in's (see [SignInPopup]). */
-    serviceDomains: List<String>,
+    /** The service's own hosts: their links stay in the app, and their popups are shown like a sign-in's (see [SignInPopup]). */
+    private val serviceDomains: List<String>,
+    /** The service's link shorteners (see [Service.Phone.redirectors]). */
+    private val redirectors: List<String>,
+    /** The service's start page. */
+    private val home: String,
     /** The service's name, for messages. */
     serviceName: String,
 ) {
@@ -41,7 +51,7 @@ class PhoneScreen(
     private var videoDone: WebChromeClient.CustomViewCallback? = null
 
     /** "Continue with Google" and the like: their popup windows, over the page (see [SignInPopup]). */
-    private val popup = SignInPopup(this, root, serviceDomains, serviceName)
+    private val popup = SignInPopup(this, root, serviceName)
 
     init {
         setUpBrowser(view)
@@ -140,19 +150,69 @@ class PhoneScreen(
     }
 
     /**
-     * The site's own links stay in the app (sign-ins go through other sites). Nothing is handed to
-     * other apps: links into them (intent:, market: and the like, e.g. "open in the app" banners)
-     * and to app stores or the app-install redirectors in front of them are ignored, so a service
-     * never sends the user to its official app or to Google Play (Paramount+'s mobile site does).
+     * Where a navigation of the site's page goes (see [Links.decide]): the service's own pages,
+     * sign-ins and its link shortener's pages load in place; a link from the service to another
+     * site opens in the default browser; links into other apps (intent:, market: and the like, e.g.
+     * "open in the app" banners) and to app stores or the app-install redirectors in front of them
+     * are ignored, so a service never sends the user to its official app or to Google Play
+     * (Paramount+'s mobile site does).
      */
     fun overrideLoading(request: WebResourceRequest): Boolean {
-        val scheme = request.url.scheme
-        val host = request.url.host.orEmpty()
-        val web = scheme == "http" || scheme == "https"
-        if (web && APP_STORES.none { host == it || host.endsWith(".$it") }) return false
-        if (!web && (scheme == "about" || scheme == "data" || scheme == "blob")) return false
-        Log.i("CB2", "ignored link to ${request.url.toString().take(80)}")
+        val url = request.url.toString()
+        val from = view.url
+        val decision = Links.decide(url, from, serviceDomains, redirectors, request.isForMainFrame, request.hasGesture(), request.isRedirect)
+        when (decision.go) {
+            Links.Go.STAY -> return false
+            Links.Go.IGNORE -> Log.i("CB2", "ignored link to ${url.take(80)}")
+            Links.Go.BROWSER -> {
+                openInBrowser(decision.url)
+                // A shortener's page (t.co) the link went through stays behind: back to the page the link was on.
+                if (from != null && classify(from).kind == Links.Kind.REDIRECTOR) {
+                    if (view.canGoBack()) view.goBack() else view.loadUrl(home)
+                }
+            }
+        }
         return true
+    }
+
+    /** A sign-in window's navigation to [url]: everything stays in it but links into other apps and app stores. */
+    fun ignoresApp(url: String): Boolean {
+        if (classify(url).kind != Links.Kind.APP) return false
+        Log.i("CB2", "ignored link to ${url.take(80)}")
+        return true
+    }
+
+    /** What the page at [url] is to this service (see [Links.classify]). */
+    fun classify(url: String) = Links.classify(url, serviceDomains, redirectors)
+
+    /** Loads [url] (the service's own, from a popup) in the site's page itself. */
+    fun loadInPage(url: String) = view.loadUrl(url)
+
+    /**
+     * Opens [url] in the default browser, not in an app that takes the site's links (X's link to a
+     * YouTube video opens in the browser). With no default browser set, Android asks which.
+     */
+    fun openInBrowser(url: String) {
+        Log.i("CB2", "opened in the browser: ${url.take(80)}")
+        val uri = Uri.parse(url)
+        val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+            // Chrome reuses one tab for this app's links rather than opening a tab for each.
+            .putExtra(Browser.EXTRA_APPLICATION_ID, activity.packageName)
+        // The default browser is whatever opens a web address of no particular site.
+        val browser = activity.packageManager.resolveActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://")).addCategory(Intent.CATEGORY_BROWSABLE),
+            PackageManager.MATCH_DEFAULT_ONLY,
+        )?.activityInfo?.packageName
+        if (browser != null && browser != "android") intent.setPackage(browser)
+        try {
+            activity.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            try {
+                activity.startActivity(intent.setPackage(null))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(activity, "No browser to open ${uri.host}", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     /** The site's video full-screen button: the video fills the screen in landscape, without system bars. */
@@ -190,13 +250,5 @@ class PhoneScreen(
         }
         videoDone?.onCustomViewHidden()
         videoDone = null
-    }
-
-    private companion object {
-        /** App stores, and the link services that send a phone on to an app or its store page. */
-        val APP_STORES = listOf(
-            "play.google.com", "market.android.com", "apps.apple.com", "itunes.apple.com",
-            "app.link", "onelink.me", "page.link", "app.adjust.com", "adj.st", "smart.link",
-        )
     }
 }
