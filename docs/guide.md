@@ -389,7 +389,9 @@ On a TV the controller guidance has one Settings screen for every service, [Cont
 
 ## Updates
 
-Once a day, as it opens, the app asks GitHub for the [latest release](https://github.com/sirkuttin/commercial-break-break/releases/latest). Nothing is sent but the request. (The app's only other requests of its own are its players', for the title you chose: Pluto TV's HD player's, to Pluto, and Paramount+'s player's, to Paramount+.)
+Once a day, as it opens, the app asks GitHub for the [latest release](https://github.com/sirkuttin/commercial-break-break/releases/latest), and for its settings file from the same project (see below). Nothing is sent but the requests. (The app's only other requests of its own are its players', for the title you chose: Pluto TV's HD player's, to Pluto, and Paramount+'s player's, to Paramount+.)
+
+**The settings file** lets the project react when a service changes something, without waiting for a new version. It can only turn one of the app's settings off for a while (the setting then says why in Settings and can't be turned on until it is lifted; your own choice comes back afterwards), ask you to update ("Please update", at most once an hour, and you can close it), and replace a few addresses and device names the app uses. It never contains anything the app runs, and the app ignores it unless it is signed with the project's key.
 
 - If there's a newer version, a small bar says "Update available: v… — Update / Later". On a TV it's at the top of the picker (press **Up** to reach it); on a phone, at the top of the Commercial Break² icon's hub, or at the bottom of a service's screen. A TV service opened from its own tile says once that an update is waiting in the picker.
 - **Update** downloads the APK (with progress), checks that it comes from this project's releases and is signed with the app's key, and installs it. Sign-ins and settings are kept. **Later** asks again the next day.

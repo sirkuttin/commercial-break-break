@@ -147,12 +147,20 @@ class UpdateActivity : Activity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 val installed = Updates.installed(this)
+                // The remote config's minimum version (see RemoteConfig.mustUpdate): said first.
+                val required = RemoteConfig.mustUpdate(this)?.let { note ->
+                    "Please update: this version of Commercial Break² is too old to work properly." +
+                        (if (note.isNotBlank()) " $note" else "") + "\n\n"
+                }.orEmpty()
                 when {
-                    found == null -> show("Couldn't check for updates. Check the connection and try again later.", "OK" to ::finish)
-                    !Updates.isNewer(found.version, installed) -> show("Commercial Break² is up to date (v$installed).", "OK" to ::finish)
+                    found == null -> show(required + "Couldn't check for updates. Check the connection and try again later.", "OK" to ::finish)
+                    !Updates.isNewer(found.version, installed) -> show(
+                        if (required.isNotEmpty()) required + "The new version isn't out yet. Try again later." else "Commercial Break² is up to date (v$installed).",
+                        "OK" to ::finish,
+                    )
                     else -> {
                         release = found
-                        show("Update available: v${found.version} (installed: v$installed).", "Update" to ::update, "Later" to {
+                        show(required + "Update available: v${found.version} (installed: v$installed).", "Update" to ::update, (if (required.isNotEmpty()) "Not now" else "Later") to {
                             Updates.later(this)
                             finish()
                         })

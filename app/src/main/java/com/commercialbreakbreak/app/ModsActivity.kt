@@ -255,7 +255,10 @@ class ModsActivity : Activity() {
         if (mod.id == ControllerSettings.CARD) return cardRow(mod)
         if (picksOne(mod)) return pickRow(mod)
         val sleep = opensPage(mod)
+        // Turned off by the remote config: says why, and stays off until the config lets it go.
+        val forced = if (sleep) null else RemoteConfig.offReason(this, service, mod.id)
         val (line, warn) = when {
+            forced != null -> forced to true
             mod.riskLine != null -> mod.riskLine to true
             on && Mods.mayNotWork(this, service, mod) -> HEALTH to true
             sleep -> (SleepTimer.describe(this, Mods.choice(this, service, mod, mod.choices.first { it.key == SleepTimer.ACTION })) ?: mod.summary) to false
@@ -270,7 +273,9 @@ class ModsActivity : Activity() {
         } else {
             row.addView(SwitchView(this, tv, on), switchParams())
             row.setOnClickListener {
-                if (!isOn(mod) && mod.risk != null) {
+                if (forced != null) {
+                    android.widget.Toast.makeText(this, forced, android.widget.Toast.LENGTH_LONG).show()
+                } else if (!isOn(mod) && mod.risk != null) {
                     confirm(mod)
                 } else {
                     Mods.set(this, service, mod, !isOn(mod))

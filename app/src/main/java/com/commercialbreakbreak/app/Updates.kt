@@ -23,8 +23,9 @@ import java.net.URL
 /**
  * Updates from the project's GitHub releases. As the app opens it asks GitHub, at most once a day,
  * for the latest release ([checkDaily]); a newer one is offered in a small bar ([prompt]) that
- * doesn't get in the way, and [UpdateActivity] downloads and installs it. That one request is the
- * app's only network call of its own; nothing is sent but the request itself.
+ * doesn't get in the way, and [UpdateActivity] downloads and installs it. With it the app fetches its
+ * remote config ([RemoteConfig], from the same repo). Those two requests are the app's only network
+ * calls of its own; nothing is sent but the requests themselves.
  *
  * A release is tagged v<version> (v0.5.0) and has the APK as an asset named
  * commercial-break-break-v<version>.apk. Versions compare by their numbers, so the tag v0.4.0 is the
@@ -47,6 +48,9 @@ object Updates {
     private const val APK = "apk" // and its APK's address
     private const val SNOOZED = "snoozed" // "Later": not offered again until then (ms)
     private const val TOLD = "told" // the version a TV service last mentioned (see onOpen)
+    private const val CONFIG_CHECKED = "config-checked" // when the remote config was last asked for (ms)
+    private const val ASKED = "asked" // when "Please update" (the config's minimum version) last showed (ms)
+    private const val HOUR = 60 * 60 * 1000L
     /** Debug builds only: another releases API address, for testing (see UpdateActivity). */
     const val API_OVERRIDE = "api"
 
@@ -96,6 +100,7 @@ object Updates {
      */
     fun fetch(context: Context): Release? {
         prefs(context).edit().putLong(CHECKED, System.currentTimeMillis()).apply()
+        fetchConfig(context)
         val release = runCatching {
             val connection = URL(api(context)).openConnection() as HttpURLConnection
             try {
@@ -117,6 +122,34 @@ object Updates {
         }.getOrNull() ?: return null
         prefs(context).edit().putString(VERSION, release.version).putString(APK, release.apkUrl).apply()
         return release
+    }
+
+    /** Asks for the remote config ([RemoteConfig]), with the update check. Blocks. */
+    private fun fetchConfig(context: Context) {
+        prefs(context).edit().putLong(CONFIG_CHECKED, System.currentTimeMillis()).apply()
+        RemoteConfig.fetch(context)
+    }
+
+    /**
+     * True if the remote config is due: a day since it was asked for, or an hour while the app has
+     * none yet (what needs its values waits for it).
+     */
+    private fun configDue(context: Context): Boolean {
+        val since = System.currentTimeMillis() - prefs(context).getLong(CONFIG_CHECKED, 0)
+        val wait = if (RemoteConfig.get(context) === RemoteConfig.NONE) HOUR else DAY
+        return since !in 0 until wait
+    }
+
+    /**
+     * The config's minimum version: when this one is older, the update window opens with "Please
+     * update" (at most once an hour; it can be closed, so the app is never locked out).
+     */
+    private fun askToUpdate(activity: Activity) {
+        if (activity.isFinishing || activity.isDestroyed || RemoteConfig.mustUpdate(activity) == null) return
+        val now = System.currentTimeMillis()
+        if (now - prefs(activity).getLong(ASKED, 0) in 0 until HOUR) return
+        prefs(activity).edit().putLong(ASKED, now).apply()
+        checkNow(activity)
     }
 
     /** The release found last, if it is newer than the installed version. */
@@ -145,6 +178,7 @@ object Updates {
      */
     fun onOpen(activity: Activity, place: ((View) -> Unit)? = null) {
         val tv = Device.isTv(activity)
+        askToUpdate(activity)
         checkDaily(activity) { release ->
             if (!tv || place != null) {
                 prompt(activity, release, place)
@@ -163,11 +197,22 @@ object Updates {
             available(activity)?.let(offer)
         }
         val since = System.currentTimeMillis() - prefs.getLong(CHECKED, 0)
-        if (since in 0 until DAY) return offerIfAny()
         val context = activity.applicationContext
+        if (since in 0 until DAY) {
+            offerIfAny()
+            // The config on its own (none yet: it is asked for hourly until there is one).
+            if (configDue(context)) Thread {
+                fetchConfig(context)
+                activity.runOnUiThread { askToUpdate(activity) }
+            }.start()
+            return
+        }
         Thread {
             fetch(context)
-            activity.runOnUiThread { offerIfAny() }
+            activity.runOnUiThread {
+                offerIfAny()
+                askToUpdate(activity)
+            }
         }.start()
     }
 

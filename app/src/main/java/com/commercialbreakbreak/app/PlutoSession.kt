@@ -31,7 +31,7 @@ object PlutoSession {
     /** Where Pluto's stitcher serves the manifests the streaming-url answer names (the page uses the same). */
     const val STITCHER = "https://ipv4.pluto.tv/apps-api/playout"
     const val LICENSE = "https://service-concierge.clusters.pluto.tv/v1/wv"
-    /** Pluto's Android TV app: the identity whose L1 sessions list 1080p. */
+    /** Pluto's Android TV app: the identity whose L1 sessions list 1080p (the remote config can replace it, and [STITCHER]). */
     const val ANDROID_TV = "androidtv"
     private const val TAG = "CB2pluto"
 
@@ -51,7 +51,7 @@ object PlutoSession {
 
     /** The ways to try, best first: Android TV at L1 (1080p), then the page's own app at L1 (720p). */
     fun identities(page: PageStart): List<Identity> =
-        listOf(Identity("L1", ANDROID_TV), Identity("L1", null)).distinctBy { it.appName ?: page.appName }
+        listOf(Identity("L1", RemoteConfig.value("pluto.appName") ?: ANDROID_TV), Identity("L1", null)).distinctBy { it.appName ?: page.appName }
 
     /** The page's start request body with the Widevine level and (if given) the app name changed. */
     fun startBody(pageBody: String, identity: Identity): String {
@@ -93,7 +93,7 @@ object PlutoSession {
         val paths = JSONObject(answer).optJSONArray("stitcherPaths") ?: return null
         for (i in 0 until paths.length()) {
             val path = paths.optJSONObject(i) ?: continue
-            if (path.optString("type") == "mpd") return STITCHER + path.optString("path").ifEmpty { return null }
+            if (path.optString("type") == "mpd") return (RemoteConfig.value("pluto.stitcher") ?: STITCHER) + path.optString("path").ifEmpty { return null }
         }
         return null
     }

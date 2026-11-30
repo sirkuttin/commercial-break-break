@@ -420,13 +420,16 @@ object Mods {
     private fun key(service: String, mod: Mod) = "$service|${mod.id}"
     private fun choiceKey(service: String, mod: Mod, choice: Choice) = "$service|${mod.id}.${choice.key}"
 
-    // The sleep timer is on while it runs (see SleepTimer), rather than by a stored setting.
+    // The sleep timer is on while it runs (see SleepTimer), rather than by a stored setting. The remote
+    // config can force a mod off (RemoteConfig.offReason) whatever is stored; the user's choice is kept.
     fun isOn(context: Context, service: String, tv: Boolean, mod: Mod): Boolean =
         if (mod.id == SleepTimer.ID) SleepTimer.endAt(context) != null
-        else prefs(context).getBoolean(key(service, mod), mod.default(tv))
+        else RemoteConfig.offReason(context, service, mod.id) == null && prefs(context).getBoolean(key(service, mod), mod.default(tv))
 
-    fun choice(context: Context, service: String, mod: Mod, choice: Choice): String =
-        choice.read(prefs(context).getString(choiceKey(service, mod, choice), null)) ?: choice.defaultFor(service)
+    fun choice(context: Context, service: String, mod: Mod, choice: Choice): String {
+        if (choice.isSwitch && RemoteConfig.get(context).optionOff(service, mod.id, choice.key)) return OFF
+        return choice.read(prefs(context).getString(choiceKey(service, mod, choice), null)) ?: choice.defaultFor(service)
+    }
 
     fun set(context: Context, service: String, mod: Mod, on: Boolean) {
         if (mod.id == SleepTimer.ID) return if (on) startSleepTimer(context, service, mod) else SleepTimer.cancel(context)
@@ -454,7 +457,8 @@ object Mods {
      * recommended settings"). The sleep timer is a tool, not a setting: it doesn't count.
      */
     fun differsFromDefaults(context: Context, service: String, tv: Boolean): Boolean =
-        of(service, tv).filter { it.id != SleepTimer.ID }.any { mod ->
+        // A mod forced off by the remote config isn't the user's difference.
+        of(service, tv).filter { it.id != SleepTimer.ID && RemoteConfig.offReason(context, service, it.id) == null }.any { mod ->
             isOn(context, service, tv, mod) != mod.default(tv) ||
                 mod.choicesFor(service).any { choice(context, service, mod, it) != it.defaultFor(service) }
         }

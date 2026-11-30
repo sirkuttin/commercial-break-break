@@ -37,7 +37,7 @@ How the app works, how to add a mod or a service, and how to build, sign and rel
 
 Testing the controller guidance without the controllers: a virtual controller made with Linux `uinput` from `adb shell` (a small Go program built for the box's ABI, run from `/data/local/tmp`) takes any name and USB ids, so Android loads that controller's key layout and the app detects its family: `045e:0b13` "Xbox Wireless Controller", `054c:0ce6` "DualSense Wireless Controller", `057e:2009` "Pro Controller" (the onn 4K Pro, Android 14, lets the shell user open `/dev/uinput`; a 32-bit process writes 16-byte input events). Its presses are a controller's to the app (`SOURCE_GAMEPAD`), unlike `adb shell input keyevent`, which counts as the remote. The Button style setting draws any family with any controller.
 - **[`PickerActivity.kt`](../app/src/main/java/com/commercialbreakbreak/app/PickerActivity.kt)** is the TV service picker (its line under the tiles for the remote is [`PickerHintLine.kt`](../app/src/main/java/com/commercialbreakbreak/app/PickerHintLine.kt)). Back from a screen or dialog it opened (Check for updates, Controller, a service's Settings), the control that had the focus keeps it (remembered in `onPause`); the tile chosen last takes it only when nothing usable has it: the first opening, a control that has gone (the update bar), or the window getting its focus with none (the controller freeze fix). Up to 0.8 `onResume` always focused a tile, so the next A or OK after closing the update dialog opened a service. Down from a tile goes to the bottom button whose middle is nearest the tile's (`nextFocusDownId`, set on each layout of the screen; up to 0.8.1 always "Choose services"), Up from a button to the tile focused last; **[`TvSetup.kt`](../app/src/main/java/com/commercialbreakbreak/app/TvSetup.kt)** its first-run steps and "Which services do you use?" checklist, and **[`PhoneSetupActivity.kt`](../app/src/main/java/com/commercialbreakbreak/app/PhoneSetupActivity.kt)** the phone's. **[`PhoneHomeActivity.kt`](../app/src/main/java/com/commercialbreakbreak/app/PhoneHomeActivity.kt)** is the phone hub behind the Commercial Break² launcher icon (the `HubPhone` alias, hidden on TVs with the service icons): the chosen services with their Settings, Choose services, Add icons to home screen, Check for updates, the update bar, and a link to the guide (opened in the default browser, the app's one link out). It exists because launchers like Nova show no menu on a pinned shortcut, so the service icons' long-press menus (`shortcuts_<id>.xml`) aren't reachable from the home screen; its own long-press menu (`shortcuts_hub.xml`) has "Commercial Break² settings". **[`PinQueue.kt`](../app/src/main/java/com/commercialbreakbreak/app/PinQueue.kt)** asks the launcher for the services' home-screen shortcuts one at a time, for both screens. **[`ServiceChoice.kt`](../app/src/main/java/com/commercialbreakbreak/app/ServiceChoice.kt)** keeps the choice (the picker's services on a TV; which phone icons are shown) and asks launchers for shortcuts; **[`Look.kt`](../app/src/main/java/com/commercialbreakbreak/app/Look.kt)** has these screens' colours and shared pieces.
-- **[`Updates.kt`](../app/src/main/java/com/commercialbreakbreak/app/Updates.kt)** asks GitHub for the latest release once a day and shows the "Update available" bar; **[`UpdateActivity.kt`](../app/src/main/java/com/commercialbreakbreak/app/UpdateActivity.kt)** checks on request, downloads the APK, checks it and installs it with Android's PackageInstaller.
+- **[`Updates.kt`](../app/src/main/java/com/commercialbreakbreak/app/Updates.kt)** asks GitHub for the latest release once a day (and the remote config, **[`RemoteConfig.kt`](../app/src/main/java/com/commercialbreakbreak/app/RemoteConfig.kt)**, see [Remote config](#remote-config)) and shows the "Update available" bar; **[`UpdateActivity.kt`](../app/src/main/java/com/commercialbreakbreak/app/UpdateActivity.kt)** checks on request, downloads the APK, checks it and installs it with Android's PackageInstaller.
 - **[`BackgroundPlay.kt`](../app/src/main/java/com/commercialbreakbreak/app/BackgroundPlay.kt)** and **[`PlaybackService.kt`](../app/src/main/java/com/commercialbreakbreak/app/PlaybackService.kt)** are phone background play, for services with `backgroundPlay` set (YouTube, Pluto TV and the music services; each also needs to be in the `phone.backgroundPlay` setting's services in `Mods.kt`, which is what turns it on): the WebView is kept shown to the page while a video plays (WebView itself pauses media in a hidden page), `assets/page/background-play.js` also tells the page it is visible, gives it a Media Session (WebView has none) and reports what plays; the foreground service holds the media session and notification and passes its buttons back to the page. The sleep timer's Pause (`ServiceActivity.sleepNow`) goes the same way: background-play.js calls the page's Media Session pause, then pauses every media element it knows of, in the document or not (SoundCloud plays a `new Audio()` it never adds to the page), holding a live stream paused as the notification's pause does, and refuses anything the page starts by itself afterwards (YouTube Music went on to the next song) until a tap or key in the page or the notification's play; without background play only the document's media elements are paused.
 - **[`Mods.kt`](../app/src/main/java/com/commercialbreakbreak/app/Mods.kt)** is the list of mods and their settings, and **[`ModsActivity.kt`](../app/src/main/java/com/commercialbreakbreak/app/ModsActivity.kt)** the Settings screen (users never see the word "mods"; D-pad on a TV, touch on a phone). [`SettingsApplied.kt`](../app/src/main/java/com/commercialbreakbreak/app/SettingsApplied.kt) is the "Settings applied" note a service shows after reloading for a change.
 
@@ -226,6 +226,47 @@ By hand:
 4. Attach `app/build/outputs/mapping/release/mapping.txt` from the same build to the release as `mapping-v<version>.txt`. Release builds are shrunk with R8, which renames classes and methods, so a crash report from that version can only be read with its mapping file.
 
 Debug builds can point the update check at a test server instead of GitHub (see `UpdateActivity.kt`).
+
+### Remote config
+
+The app reads a small signed config file with its daily update check, so a service's change can be answered without a release ([`RemoteConfig.kt`](../app/src/main/java/com/commercialbreakbreak/app/RemoteConfig.kt)). It is **data only**; nothing in it is ever run. It can:
+
+- **force settings off** (`off`): a mod id (`pluto.nativePlayer`) for every service, one service's (`pluto|pluto.nativePlayer`), or one option (`youtube.sponsorblock.intro`). The value is the message shown in the setting's row on the Settings screen (empty: "Turned off for now: the service changed something."). The setting reads as off and can't be turned on while it lasts; the user's own choice is kept and comes back when it is lifted. Use the id from `Mods.kt`.
+- **ask older versions to update** (`minVersion`: `version` and an optional `message`): a version below it opens the update window with "Please update" as it opens (at most once an hour; it can be closed, so a mistake can't lock anyone out).
+- **replace a few data values** (`values`), each checked against its kind (`RemoteConfig.VALUES`; a value that doesn't fit is dropped):
+
+| Name | What | Built in |
+|---|---|---|
+| `ua.youtube`, `ua.pluto`, `ua.paramount` | The TV page's user agent (`Service.kt`) | Cobalt / Fire TV agents |
+| `paramount.appUserAgent` | Paramount+ apps API requests | `SHIELD Android TV` Chrome agent |
+| `paramount.api` | Paramount+'s apps API (https, on `paramountplus.com`) | `https://www.paramountplus.com/apps-api` |
+| `paramount.platform` | The platform in its paths | `androidtv` |
+| `pluto.appName` | Pluto's `ptvAppName` for the HD player | `androidtv` |
+| `pluto.stitcher` | Pluto's manifest server (https, on `pluto.tv`) | `https://ipv4.pluto.tv/apps-api/playout` |
+| `reportRelay` | Report a problem's relay (`tools/report-relay`; https); empty: off | none |
+
+Unknown names are ignored. The page scripts' own rules (`paramount.js`'s `/lg/` → `/androidtv/` rewrite, selectors, ad hosts) are not in the config.
+
+**Where it lives:** `cb2-config.json` on the **`config` branch** of this repo, which holds nothing else (it shares no history with `main`), read from `https://raw.githubusercontent.com/sirkuttin/commercial-break-break/config/cb2-config.json`. A branch rather than a release asset, so it can never become the "Latest" release the updater reads. GitHub's raw files are cached for up to about 5 minutes.
+
+**Signature:** the file is `{"format":"cb2-config-1","key":<id>,"payload":<base64>,"signature":<base64>}`: the payload's exact bytes (JSON), signed with ECDSA P-256 and SHA-256 (DER). The app has the public key built in (`RemoteConfig.KEYS`) and takes a file only if the signature checks out, it names this app (`"app": "commercial-break-break"`) and its `serial` is not lower than the one it has. Anything else (a bad signature, another key, an older serial, a broken file) is ignored and the last good config stays. That one is kept in the app's storage, checked again and applied as the app starts, so it works offline. The private key is `C:\Users\sirku\keys\commercial-break-break\config-signing-key.pem`, next to the release key, never in the repo: **back it up with the release key**. If it is lost, make a new one (`new-key`) and release a version with the new public key in `KEYS`; until then the published config can't change.
+
+**When it is read:** with the update check (as the app opens, once a day; "Check for updates" asks again at once). While the app has no config yet, it asks every hour. A setting forced off takes effect the next time the service's screen is built (a service already open applies it as it comes back, like any changed setting).
+
+**Editing and publishing** (PowerShell 7 and a signed-in `gh`; run from the repo):
+
+```
+tools\config.ps1 pull                                   # the live config, signature checked, into config.json
+tools\config.ps1 off pluto.nativePlayer -Message "Pluto changed something. Back soon."
+tools\config.ps1 on pluto.nativePlayer                  # lift it
+tools\config.ps1 min 0.9.0 -Message "Pluto TV needs 0.9."   # or: min none
+tools\config.ps1 set ua.youtube "Mozilla/5.0 ..."       # unset ua.youtube to go back to the built-in one
+tools\config.ps1 show
+tools\config.ps1 publish                                # signs (serial above the live one's) and uploads
+tools\config.ps1 verify -Published                      # checks what is live
+```
+
+`config.json` (the payload) and `cb2-config.json` (the signed file) are kept in the keys folder, not in the repo. `publish` commits only to the `config` branch, through GitHub's API (`gh api`), as `sirkuttin` with the noreply address; it never touches `main` or a release. Run `tools\config.ps1` alone for the full list of commands.
 
 ## Limitations in detail
 

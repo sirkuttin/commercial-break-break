@@ -127,7 +127,8 @@ abstract class ServiceActivity : Activity() {
             // Autoplay only for services that ask for it (see Service.autoplay): it makes Tubi start a
             // movie on launch, and YouTube plays fine after a key press.
             mediaPlaybackRequiresUserGesture = !service.autoplay
-            service.userAgent?.let { userAgentString = it }
+            // The remote config can replace it (RemoteConfig.userAgent).
+            RemoteConfig.userAgent(this@ServiceActivity, service)?.let { userAgentString = it }
             // Lets the page's viewport tag (set to Service.layoutWidth in addPageAssets) choose the
             // layout width, and scales that width to fit the screen.
             if (service.layoutWidth != null) {

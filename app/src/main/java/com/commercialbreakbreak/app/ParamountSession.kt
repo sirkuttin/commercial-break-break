@@ -38,7 +38,9 @@ import javax.crypto.spec.SecretKeySpec
 object ParamountSession {
 
     const val ORIGIN = "https://www.paramountplus.com"
-    private const val API = "$ORIGIN/apps-api"
+    /** The apps API and the platform named in its paths: built in, or the remote config's (see [RemoteConfig]). */
+    private val api get() = RemoteConfig.value("paramount.api") ?: "$ORIGIN/apps-api"
+    private val platform get() = RemoteConfig.value("paramount.platform") ?: "androidtv"
     const val ACTIVATE_PAGE = "$ORIGIN/activate/androidtv/"
     private const val TAG = "CB2paramount"
     private const val PREFS = "paramount-app"
@@ -88,7 +90,7 @@ object ParamountSession {
     fun activationCode(context: Context): Pending {
         val now = System.currentTimeMillis()
         prefs(context).getString(PENDING, null)?.let { decodePending(it) }?.takeIf { it.until > now + 60_000 }?.let { return it }
-        val answer = JSONObject(request("$API/v2.0/androidtv/ott/auth/code.json?deviceId=${enc(deviceId(context))}&locale=en-US&at=${enc(appToken())}", null, post = true).body)
+        val answer = JSONObject(request("$api/v2.0/$platform/ott/auth/code.json?deviceId=${enc(deviceId(context))}&locale=en-US&at=${enc(appToken())}", null, post = true).body)
         val pending = parsePending(answer, now) ?: throw IOException("no activation code")
         prefs(context).edit().putString(PENDING, encodePending(pending)).apply()
         return pending
@@ -113,7 +115,7 @@ object ParamountSession {
      */
     @Throws(IOException::class)
     fun checkActivation(context: Context, pending: Pending): Boolean {
-        val url = "$API/v2.0/androidtv/ott/auth/status.json?deviceId=${enc(deviceId(context))}&activationCode=${enc(pending.code)}&deviceToken=${enc(pending.deviceToken)}" +
+        val url = "$api/v2.0/$platform/ott/auth/status.json?deviceId=${enc(deviceId(context))}&activationCode=${enc(pending.code)}&deviceToken=${enc(pending.deviceToken)}" +
             "&locale=en-US&at=${enc(appToken())}"
         val answer = request(url, null, post = true, errors = true)
         val json = runCatching { JSONObject(answer.body) }.getOrNull()
@@ -143,7 +145,7 @@ object ParamountSession {
     @Throws(IOException::class)
     fun token(context: Context, contentId: String, pageCookies: String? = null): Token {
         val cookies = pageCookies ?: prefs(context).getString(COOKIES, null) ?: throw NotSignedIn()
-        val answer = request("$API/v3.1/androidtv/irdeto-control/session-token.json?contentId=${enc(contentId)}&locale=en-US&at=${enc(appToken())}", cookies)
+        val answer = request("$api/v3.1/$platform/irdeto-control/session-token.json?contentId=${enc(contentId)}&locale=en-US&at=${enc(appToken())}", cookies)
         val json = JSONObject(answer.body)
         if (json.has("isLoggedIn") && !json.optBoolean("isLoggedIn")) {
             if (pageCookies == null) unlink(context)
@@ -181,7 +183,7 @@ object ParamountSession {
     /** The episode after [contentId] of show [showId] (Paramount+'s own "up next"; no sign-in needed). */
     @Throws(IOException::class)
     fun next(contentId: String, showId: String): PlayerTitle? = PlutoSession.parseNext(
-        request("$API/v3.0/androidtv/video/autoplay/next-item.json?contentId=${enc(contentId)}&contentType=show&showId=${enc(showId)}" +
+        request("$api/v3.0/$platform/video/autoplay/next-item.json?contentId=${enc(contentId)}&contentType=show&showId=${enc(showId)}" +
             "&locale=en-US&at=${enc(appToken())}", null).body,
         showId,
     )
@@ -265,7 +267,7 @@ object ParamountSession {
 
     /** A request to Paramount+ with only the [cookies] given (never WebView's own, see the top). */
     @Throws(IOException::class)
-    private fun request(url: String, cookies: String?, post: Boolean = false, userAgent: String = USER_AGENT, accept: String = "application/json", errors: Boolean = false): Answer {
+    private fun request(url: String, cookies: String?, post: Boolean = false, userAgent: String = RemoteConfig.value("paramount.appUserAgent") ?: USER_AGENT, accept: String = "application/json", errors: Boolean = false): Answer {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.instanceFollowRedirects = true
