@@ -108,15 +108,33 @@ class ParamountNativeTest {
 
     @Test
     fun theAppTokenIsTheTvBuildsSecretSealedWithAFreshIv() {
-        val token = Base64.getDecoder().decode(ParamountSession.appToken(SecureRandom()))
+        // Made-up keys: the real ones come with the remote config, never from the source.
+        val keys = ParamountSession.AppKeys("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", "1000|", "abc")
+        val token = Base64.getDecoder().decode(ParamountSession.appToken(keys, SecureRandom()))
         assertEquals(0, token[0].toInt())
         assertEquals(16, token[1].toInt())
         val iv = token.copyOfRange(2, 18)
-        val key = "302a6a0d70a7e9b967f91d39fef3e387816e3095925ae4537bce96063311f9c5".chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val key = keys.salt.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
         val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding").apply { init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv)) }
-        assertEquals("1426730400|23bc6ef76d1dd8c1", String(cipher.doFinal(token.copyOfRange(18, token.size))))
+        assertEquals("1000|abc", String(cipher.doFinal(token.copyOfRange(18, token.size))))
         // A new IV each time.
-        assertFalse(ParamountSession.appToken().contentEquals(ParamountSession.appToken()))
+        assertFalse(ParamountSession.appToken(keys).contentEquals(ParamountSession.appToken(keys)))
+    }
+
+    @Test
+    fun withoutTheConfigsKeysTheAppsPlayersWait() {
+        // No remote config: both Paramount+ players are off (TVs play in the page's own player).
+        assertEquals(RemoteConfig.WAITING, RemoteConfig.NONE.offReason("paramount", ParamountNative.TV_MOD))
+        assertEquals(RemoteConfig.WAITING, RemoteConfig.NONE.offReason("paramount", ParamountNative.MOD))
+        assertNull(RemoteConfig.NONE.offReason("paramount", ParamountNative.ADS))
+        val salt = "ab".repeat(32)
+        val partial = RemoteConfig.parse("""{"app":"commercial-break-break","values":{"paramount.salt":"$salt","paramount.prefix":"1|"}}""")!!
+        assertEquals(RemoteConfig.WAITING, partial.offReason("paramount", ParamountNative.TV_MOD))
+        val full = RemoteConfig.parse("""{"app":"commercial-break-break","values":{"paramount.salt":"$salt","paramount.prefix":"1|","paramount.secret":"s"}}""")!!
+        assertNull(full.offReason("paramount", ParamountNative.TV_MOD))
+        // Forced off still wins.
+        val off = RemoteConfig.parse("""{"app":"commercial-break-break","off":{"paramount.tvPlayer":"Not now."},"values":{"paramount.salt":"$salt","paramount.prefix":"1|","paramount.secret":"s"}}""")!!
+        assertEquals("Not now.", off.offReason("paramount", ParamountNative.TV_MOD))
     }
 
     @Test

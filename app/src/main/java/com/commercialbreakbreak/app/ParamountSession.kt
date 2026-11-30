@@ -33,7 +33,7 @@ import javax.crypto.spec.SecretKeySpec
  * left as it is.
  *
  * Every apps API request carries an app token (`at`): the TV builds' secret, AES-encrypted with a
- * fresh IV, as the LG build makes it (its build's `api.salt` and `authTokenPrefix`).
+ * fresh IV, as the LG build makes it (its build's `api.salt` and `authTokenPrefix`; see [AppKeys]).
  */
 object ParamountSession {
 
@@ -48,17 +48,34 @@ object ParamountSession {
     private const val DEVICE = "device"
     private const val PENDING = "pending"
 
-    // The LG build's api.salt (hex: the AES-256 key), its authTokenPrefix and its platform secret.
-    private const val SALT = "302a6a0d70a7e9b967f91d39fef3e387816e3095925ae4537bce96063311f9c5"
-    private const val PREFIX = "1426730400|"
-    private const val SECRET = "23bc6ef76d1dd8c1"
+    /**
+     * The TV build's app keys: its api.salt (hex: the AES-256 key), its authTokenPrefix and its
+     * platform secret. They are not in the source: they come with the remote config
+     * ([RemoteConfig.PARAMOUNT_KEYS]); until the app has one, the settings that need them are off
+     * (the TV page's own player plays, see [RemoteConfig.offReason]).
+     */
+    data class AppKeys(val salt: String, val prefix: String, val secret: String)
+
+    /** Paramount+ needs app keys the app doesn't have yet (no remote config). */
+    class NoAppKeys : IOException("no Paramount+ app keys yet (they come with the remote config)")
+
+    /** The app keys from the remote config (read first with [context] if given), or [NoAppKeys] (logged). */
+    @Throws(IOException::class)
+    fun appKeys(context: Context? = null): AppKeys {
+        context?.let { RemoteConfig.get(it) }
+        val (salt, prefix, secret) = RemoteConfig.PARAMOUNT_KEYS.map { RemoteConfig.value(it) }
+        if (salt != null && prefix != null && secret != null) return AppKeys(salt, prefix, secret)
+        Log.w(TAG, "no app keys in the remote config yet: the app's player can't ask Paramount+")
+        throw NoAppKeys()
+    }
 
     /** A fresh app token: [2-byte IV length][IV][AES-CBC("prefix|secret")], base64. */
-    fun appToken(random: SecureRandom = SecureRandom()): String {
+    @Throws(IOException::class)
+    fun appToken(keys: AppKeys = appKeys(), random: SecureRandom = SecureRandom()): String {
         val iv = ByteArray(16).also { random.nextBytes(it) }
         val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
-        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(hex(SALT), "AES"), IvParameterSpec(iv))
-        val sealed = cipher.doFinal((PREFIX + SECRET).toByteArray())
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(hex(keys.salt), "AES"), IvParameterSpec(iv))
+        val sealed = cipher.doFinal((keys.prefix + keys.secret).toByteArray())
         val all = ByteArray(2 + iv.size + sealed.size)
         all[1] = iv.size.toByte()
         iv.copyInto(all, 2)
@@ -90,7 +107,7 @@ object ParamountSession {
     fun activationCode(context: Context): Pending {
         val now = System.currentTimeMillis()
         prefs(context).getString(PENDING, null)?.let { decodePending(it) }?.takeIf { it.until > now + 60_000 }?.let { return it }
-        val answer = JSONObject(request("$api/v2.0/$platform/ott/auth/code.json?deviceId=${enc(deviceId(context))}&locale=en-US&at=${enc(appToken())}", null, post = true).body)
+        val answer = JSONObject(request("$api/v2.0/$platform/ott/auth/code.json?deviceId=${enc(deviceId(context))}&locale=en-US&at=${enc(appToken(appKeys(context)))}", null, post = true).body)
         val pending = parsePending(answer, now) ?: throw IOException("no activation code")
         prefs(context).edit().putString(PENDING, encodePending(pending)).apply()
         return pending
@@ -116,7 +133,7 @@ object ParamountSession {
     @Throws(IOException::class)
     fun checkActivation(context: Context, pending: Pending): Boolean {
         val url = "$api/v2.0/$platform/ott/auth/status.json?deviceId=${enc(deviceId(context))}&activationCode=${enc(pending.code)}&deviceToken=${enc(pending.deviceToken)}" +
-            "&locale=en-US&at=${enc(appToken())}"
+            "&locale=en-US&at=${enc(appToken(appKeys(context)))}"
         val answer = request(url, null, post = true, errors = true)
         val json = runCatching { JSONObject(answer.body) }.getOrNull()
         Log.i(TAG, "activation check: HTTP ${answer.status}, success ${json?.optBoolean("success")}, fields ${json?.keys()?.asSequence()?.toList()}, message ${json?.optString("message")?.take(160)}, cookies ${answer.cookies.keys}")
@@ -145,7 +162,7 @@ object ParamountSession {
     @Throws(IOException::class)
     fun token(context: Context, contentId: String, pageCookies: String? = null): Token {
         val cookies = pageCookies ?: prefs(context).getString(COOKIES, null) ?: throw NotSignedIn()
-        val answer = request("$api/v3.1/$platform/irdeto-control/session-token.json?contentId=${enc(contentId)}&locale=en-US&at=${enc(appToken())}", cookies)
+        val answer = request("$api/v3.1/$platform/irdeto-control/session-token.json?contentId=${enc(contentId)}&locale=en-US&at=${enc(appToken(appKeys(context)))}", cookies)
         val json = JSONObject(answer.body)
         if (json.has("isLoggedIn") && !json.optBoolean("isLoggedIn")) {
             if (pageCookies == null) unlink(context)

@@ -66,8 +66,18 @@ object RemoteConfig {
 
     const val REPORT_RELAY = "reportRelay"
 
-    /** Settings that can't work without some values, which only the config gives. */
-    private val NEEDS = emptyMap<String, List<String>>()
+    /** Paramount+'s app keys (the app token's AES key, prefix and secret): only ever from the config. */
+    val PARAMOUNT_KEYS = listOf("paramount.salt", "paramount.prefix", "paramount.secret")
+
+    /**
+     * Settings that can't work without some values, which only the config gives: off until it has
+     * them. Paramount+'s players need its app keys; without them TVs play in the page's own player,
+     * and phones' movies and episodes don't play (the website's can't on Android).
+     */
+    private val NEEDS = mapOf(
+        ParamountNative.MOD to PARAMOUNT_KEYS,
+        ParamountNative.TV_MOD to PARAMOUNT_KEYS,
+    )
 
     /** The Settings row's line for a setting that waits for the config's values. */
     const val WAITING = "Not available yet: the app is still getting what it needs from the internet. Try again later."
