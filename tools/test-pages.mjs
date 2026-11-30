@@ -454,6 +454,63 @@ test("now-playing: YouTube's player response, the address and the screen's text 
   assert.equal(last().artwork, "https://i.ytimg.com/vi/xyz98765432/hqdefault.jpg");
 });
 
+test("now-playing: YouTube TV's title and channel come from the player response the page read", async () => {
+  // As on the Shield: the TV interface's player says nothing (no getVideoData), the screen's class
+  // names match nothing, and the page's title is "YouTube on TV"; the id is in the address.
+  const { p, video, last } = await nowPlayingPage("https://www.youtube.com/tv#/watch?v=aqz-KE-bpKQ", "YouTube",
+    '<div class="html5-video-player"><video src="https://example.com/v.mp4"></video></div>');
+  p.document.title = "YouTube on TV";
+  // The page reads the player response (JSON.parse), and one asked ahead for the next video.
+  const data = p.eval("JSON.parse")(fixture("youtube-tv-player-with-ads.json"));
+  assert.equal(data.videoDetails.videoId, "aqz-KE-bpKQ", "the answer reaches the page unchanged");
+  p.eval("JSON.parse")(JSON.stringify({ responseContext: {}, videoDetails: { videoId: "nextVideo01", title: "Asked ahead", author: "Someone" } }));
+  await video.play();
+  assert.equal(last().title, "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film");
+  assert.equal(last().artist, "Blender");
+  assert.equal(last().artwork, "https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg");
+});
+
+test("now-playing: YouTube TV's answers read with Response.json: a /next overlay, then a Short's player response", async () => {
+  const { p, video, last } = await nowPlayingPage("https://www.youtube.com/tv#/watch?v=cutCable123", "YouTube",
+    '<div class="html5-video-player"><video src="https://example.com/v.mp4"></video></div>');
+  p.document.title = "YouTube on TV";
+  const Response = p.eval("Response");
+  // A watch page's /next answer: the video it is for, and the overlay's title and channel.
+  await new Response({
+    responseContext: {},
+    currentVideoEndpoint: { watchEndpoint: { videoId: "cutCable123" } },
+    playerOverlays: { playerOverlayRenderer: { videoDetails: { playerOverlayVideoDetailsRenderer: {
+      title: { simpleText: "What If You Cut A Deep Sea Internet Cable?" },
+      subtitle: { runs: [{ text: "Cleo Abram" }, { text: " • " }, { text: "2.1M views" }] },
+    } } } },
+  }).json();
+  await video.play();
+  assert.equal(last().title, "What If You Cut A Deep Sea Internet Cable?");
+  assert.equal(last().artist, "Cleo Abram");
+  // A Short: its reel_item_watch answer carries the player response; the address names the Short.
+  await new Response({ responseContext: {}, playerResponse: { videoDetails: { videoId: "nprShort01", title: "Why the moon is drifting away", author: "NPR" } } }).json();
+  p.window.location.hash = "#/shorts/nprShort01";
+  await p.clock.advance(2000);
+  assert.equal(last().title, "Why the moon is drifting away");
+  assert.equal(last().artist, "NPR");
+  assert.equal(last().artwork, "https://i.ytimg.com/vi/nprShort01/hqdefault.jpg");
+});
+
+test("now-playing: YouTube's answers win over the screen's text once the page reads them, beside youtube-ads", async () => {
+  const { p, video, last } = await nowPlayingPage("https://www.youtube.com/tv#/watch?v=aqz-KE-bpKQ", "YouTube",
+    '<div class="ytlr-video-title">Something on screen</div>' +
+    '<div class="html5-video-player"><video src="https://example.com/v.mp4"></video></div>');
+  // The app adds youtube-ads.js too: both wrap JSON.parse, and each still does its part.
+  p.run(script("youtube-ads.js"), { "youtube.ads": {} });
+  await video.play();
+  assert.equal(last().title, "Something on screen");
+  const data = p.eval("JSON.parse")(fixture("youtube-tv-player-with-ads.json"));
+  assert.ok(!("adPlacements" in data), "the ads are still cut");
+  await p.clock.advance(2000);
+  assert.equal(last().title, "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film");
+  assert.equal(last().artist, "Blender");
+});
+
 test("now-playing: YouTube with nothing known is \"YouTube\", never \"YouTube on TV\"", async () => {
   const { p, video, last } = await nowPlayingPage("https://www.youtube.com/tv#/", "YouTube",
     '<div class="html5-video-player"><video src="https://example.com/v.mp4"></video></div>');
