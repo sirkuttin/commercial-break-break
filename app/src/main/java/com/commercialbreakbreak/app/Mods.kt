@@ -431,6 +431,8 @@ object Mods {
     fun set(context: Context, service: String, mod: Mod, on: Boolean) {
         if (mod.id == SleepTimer.ID) return if (on) startSleepTimer(context, service, mod) else SleepTimer.cancel(context)
         prefs(context).edit().putBoolean(key(service, mod), on).apply()
+        // Turning the app's player off or on tries it afresh (see PlayerFailures).
+        if (mod.id in PlayerFailures.MODS) PlayerFailures.reset(context, service)
     }
 
     fun setChoice(context: Context, service: String, mod: Mod, choice: Choice, value: String) {
@@ -467,6 +469,7 @@ object Mods {
             if (name.startsWith("$service|") && !name.startsWith("$service|${SleepTimer.ID}")) edit.remove(name)
         }
         edit.apply()
+        PlayerFailures.reset(context, service)
     }
 
     /**

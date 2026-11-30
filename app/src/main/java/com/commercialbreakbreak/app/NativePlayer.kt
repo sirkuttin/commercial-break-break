@@ -91,7 +91,16 @@ object NativePlayer {
 
     /** Starts the player for [source]'s title; [answer] tells the page how it ended (null: let go). */
     fun begin(context: Context, source: PlayerSource, answer: (Ending?) -> Unit) {
-        Log.i(TAG, "hand-over from ${source.service}: ${source.first.id} (${source.first.heading}), page start ${source.pageStart}")
+        Log.i(TAG, "hand-over from ${source.service}: ${source.first.id}, page start ${source.pageStart}")
+        // It kept failing here lately (see PlayerFailures): the page plays the title, as before.
+        if (source.pageCanPlay && PlayerFailures.paused(context, source.service)) {
+            Log.i(TAG, "the player is paused for ${source.service} after ${PlayerFailures.LIMIT} hand-backs in a row: the page plays it")
+            if (PlayerFailures.tellOnce(context, source.service)) {
+                android.widget.Toast.makeText(context, pausedNote(source), android.widget.Toast.LENGTH_LONG).show()
+            }
+            answer(Ending.Page(0))
+            return
+        }
         // One player at a time: one left in picture-in-picture closes for the new title.
         // The page can only have asked for it after it was let go (see ServiceActivity), so the old
         // one has nothing more to tell it.
@@ -102,6 +111,13 @@ object NativePlayer {
         context.startActivity(Intent(context, NativePlayerActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
     }
+
+    /**
+     * Said once when the player is paused for a service (see [PlayerFailures]); two lines at most,
+     * which is all a toast shows on Android 12 and later. The guide says how to try again sooner.
+     */
+    fun pausedNote(source: PlayerSource) =
+        "The app's player failed ${PlayerFailures.LIMIT} times in a row, so ${source.serviceName}'s own player plays its titles until tomorrow."
 
     /** How a stream's best video compares with what the service's page plays (see [quality]). */
     enum class Quality {

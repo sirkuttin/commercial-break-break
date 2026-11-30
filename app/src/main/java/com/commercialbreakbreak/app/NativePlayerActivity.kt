@@ -614,6 +614,10 @@ class NativePlayerActivity : Activity() {
         logFrames()
         savePosition()
         source.progress?.close()
+        // Remembered: a hand-back to the page counts towards pausing the player for the service, a
+        // title that played starts afresh (see PlayerFailures).
+        if (ending is NativePlayer.Ending.Page && source.pageCanPlay) PlayerFailures.failed(this, source.service)
+        else if (started) PlayerFailures.succeeded(this, source.service)
         handover?.let { NativePlayer.end(it, ending) }
         media.release()
         player?.release()
