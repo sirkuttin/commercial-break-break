@@ -3,6 +3,7 @@ package com.commercialbreakbreak.app
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Bundle
 import android.util.Log
@@ -135,8 +136,10 @@ class PickerActivity : Activity() {
         val choose = Look.button(this, "Choose services", primary = false) { showSetup(firstRun = false) }
             .apply { id = View.generateViewId() }
         val check = Look.button(this, "Check for updates", primary = false) { Updates.checkNow(this) }
+            .apply { id = View.generateViewId() }
         // The app's Controller settings (see ControllerSettings): button hints, the card, the button style.
         val controller = Look.button(this, "Controller", primary = false) { openControllerSettings() }
+            .apply { id = View.generateViewId() }
         val buttons = listOf(choose, check, controller)
 
         val shown = ServiceChoice.tvChosen(this)
@@ -151,7 +154,6 @@ class PickerActivity : Activity() {
             // Up from the buttons returns to the tile focused last.
             val card = card(tile) { tileView -> buttons.forEach { it.nextFocusUpId = tileView.id } }
             card.id = View.generateViewId()
-            card.nextFocusDownId = choose.id
             card.setOnClickListener { open(tile) }
             cards[tile.id] = card
             row.addView(card, LinearLayout.LayoutParams(dp(TILE_WIDTH + 2 * RING), LinearLayout.LayoutParams.WRAP_CONTENT)
@@ -175,6 +177,14 @@ class PickerActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             buttons.forEachIndexed { i, button -> addView(button, params().apply { if (i > 0) marginStart = dp(16) }) }
         }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START))
+        // Down from a tile goes to the button nearest it across the screen (up to 0.8.1 always to
+        // "Choose services", so Down from the third of four tiles jumped far to the left). Set once
+        // the screen is laid out, and again whenever it changes (another screen size, the update bar).
+        val tileCards = shown.mapNotNull { cards[it.id] }
+        screen.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val buttonCenters = buttons.map { centerX(screen, it) }
+            for (card in tileCards) card.nextFocusDownId = buttons[nearest(centerX(screen, card), buttonCenters)].id
+        }
         content.addView(screen, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         hints.setScreen(ButtonHints.pickerScreen())
         focusLast()
@@ -419,10 +429,20 @@ class PickerActivity : Activity() {
             " stick ${event.getAxisValue(MotionEvent.AXIS_X)},${event.getAxisValue(MotionEvent.AXIS_Y)}")
     }
 
+    /** [view]'s horizontal middle in [screen], as laid out (a focused tile's growth doesn't move it). */
+    private fun centerX(screen: ViewGroup, view: View): Int {
+        val box = Rect(0, 0, view.width, view.height)
+        screen.offsetDescendantRectToMyCoords(view, box)
+        return box.centerX()
+    }
+
     private fun dp(value: Int): Int = Look.dp(this, value)
 
-    private companion object {
-        const val TAG = "CB2picker"
+    companion object {
+        /** Which of [centers] (the bottom buttons' middles) is nearest [x] (a tile's middle); the first on a tie. */
+        fun nearest(x: Int, centers: List<Int>): Int = centers.indices.minBy { abs(centers[it] - x) }
+
+        private const val TAG = "CB2picker"
         /** Input events logged per opening (see note). */
         const val NOTE_MAX = 40
         val arrows = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)

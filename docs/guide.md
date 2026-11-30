@@ -50,6 +50,7 @@ X, Bluesky and the music services have no TV interface, so a TV doesn't offer th
 - A short press of **OK** opens a service. **Each service keeps its own window**, so you can switch from YouTube to Pluto and back without losing your place.
 - Hold **OK** (or **A** on a controller) on a service for a small menu beside it: its **Settings**, **Add tile to home screen** (its own tile), or **Cancel**.
 - **Choose services** changes which services the picker shows; **Check for updates** looks for a new version now (see [Updates](#updates)); **Controller** opens the [controller settings](#controller-settings).
+- **Down** from a service goes to the button nearest below it, and **Up** from a button goes back to the service you came from. When an update is waiting, its bar sits above the services (**Up** from a service).
 - The line under the tiles shows what the buttons do: with the remote "**OK** open · Hold **OK** for Settings and home-screen tile", with a controller "**A** Open · Hold **A** Settings and home-screen tile · **Y** Choose services", drawn as your controller's buttons. It follows your last input: press a remote key and it shows the remote's again.
 
 ![Holding OK on YouTube opens a menu: Settings, Add tile to home screen, Cancel](screenshots/tv-hold-ok.png)
