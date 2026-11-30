@@ -1,0 +1,11 @@
+{"data":{"home":{"home_timeline_urt":{"instructions":[{"type":"TimelineAddEntries","entries":[
+{"entryId":"tweet-1001","sortIndex":"9","content":{"entryType":"TimelineTimelineItem","__typename":"TimelineTimelineItem","itemContent":{"itemType":"TimelineTweet","__typename":"TimelineTweet","tweet_results":{"result":{"__typename":"Tweet","rest_id":"1001","legacy":{"full_text":"Our product was promoted today"}}},"tweetDisplayType":"Tweet"}}},
+{"entryId":"promoted-tweet-1002-abc","sortIndex":"8","content":{"entryType":"TimelineTimelineItem","__typename":"TimelineTimelineItem","itemContent":{"itemType":"TimelineTweet","__typename":"TimelineTweet","tweet_results":{"result":{"__typename":"Tweet","rest_id":"1002"}},"tweetDisplayType":"Tweet","promotedMetadata":{"advertiser_results":{"result":{}},"disclosureType":"NoDisclosure","impressionId":"i","impressionString":"s"}}}},
+{"entryId":"tweet-1003","sortIndex":"7","content":{"entryType":"TimelineTimelineItem","itemContent":{"itemType":"TimelineTweet","tweet_results":{"result":{"rest_id":"1003"}},"promotedMetadata":{"impressionId":"j"}}}},
+{"entryId":"tweet-1004","sortIndex":"6","content":{"__typename":"TimelineTimelineItem","content":{"__typename":"TimelineTweet","tweetResult":{"rest_id":"1004"},"promoted_metadata":{"impression_id":"k"}}}},
+{"entryId":"who-to-follow-1005","sortIndex":"5","content":{"entryType":"TimelineTimelineModule","items":[
+  {"entryId":"who-to-follow-1005-user-1","item":{"itemContent":{"itemType":"TimelineUser","user_results":{"result":{"rest_id":"u1"}}}}},
+  {"entryId":"who-to-follow-1005-user-2","item":{"itemContent":{"itemType":"TimelineUser","user_results":{"result":{"rest_id":"u2"}},"promotedMetadata":{"impressionId":"m"}}}}
+]}},
+{"entryId":"cursor-top-1006","sortIndex":"4","content":{"entryType":"TimelineTimelineCursor","value":"c","cursorType":"Top"}}
+]}]}}}}

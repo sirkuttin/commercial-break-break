@@ -1,0 +1,43 @@
+{
+  "responseContext": {
+    "serviceTrackingParams": [{ "service": "GFEEDBACK", "params": [{ "key": "is_alc_surface", "value": "false" }] }],
+    "maxAgeSeconds": 0
+  },
+  "playabilityStatus": { "status": "OK", "playableInEmbed": true },
+  "streamingData": {
+    "expiresInSeconds": "21540",
+    "adaptiveFormats": [
+      { "itag": 137, "mimeType": "video/mp4; codecs=\"avc1.640028\"", "width": 1920, "height": 1080 },
+      { "itag": 140, "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"" }
+    ]
+  },
+  "playerAds": [
+    { "playerLegacyDesktopWatchAdsRenderer": { "playerAdParams": { "showContentThumbnail": true, "enabledEngageTypes": "3,6,4,5,17,1" } } }
+  ],
+  "adPlacements": [
+    {
+      "adPlacementRenderer": {
+        "config": { "adPlacementConfig": { "kind": "AD_PLACEMENT_KIND_START", "adTimeOffset": { "offsetStartMilliseconds": "0", "offsetEndMilliseconds": "-1" } } },
+        "renderer": { "linearAdSequenceRenderer": { "linearAds": [{ "instreamVideoAdRenderer": { "skipOffsetMilliseconds": 5000 } }] } }
+      }
+    },
+    {
+      "adPlacementRenderer": {
+        "config": { "adPlacementConfig": { "kind": "AD_PLACEMENT_KIND_MILLISECONDS", "adTimeOffset": { "offsetStartMilliseconds": "300000" } } },
+        "renderer": { "adBreakServiceRenderer": { "prefetchMilliseconds": "10000" } }
+      }
+    }
+  ],
+  "adSlots": [
+    { "adSlotRenderer": { "adSlotMetadata": { "slotId": "0:1", "slotType": "SLOT_TYPE_PLAYER_BYTES", "slotPhysicalPosition": 1 } } }
+  ],
+  "videoDetails": {
+    "videoId": "aqz-KE-bpKQ",
+    "title": "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film",
+    "lengthSeconds": "635",
+    "author": "Blender",
+    "isLiveContent": false
+  },
+  "captions": { "playerCaptionsTracklistRenderer": { "captionTracks": [] } },
+  "trackingParams": "CAAQu2kiEwj"
+}

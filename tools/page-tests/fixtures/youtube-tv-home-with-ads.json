@@ -1,0 +1,53 @@
+{
+  "responseContext": { "visitorData": "Cgt0ZXN0" },
+  "contents": {
+    "tvBrowseRenderer": {
+      "content": {
+        "tvSurfaceContentRenderer": {
+          "content": {
+            "sectionListRenderer": {
+              "contents": [
+                {
+                  "adSlotRenderer": {
+                    "adSlotMetadata": { "slotId": "0:0", "slotType": "SLOT_TYPE_PAGE_TOP" },
+                    "fulfillmentContent": { "fulfilledLayout": { "tvMastheadRenderer": { "headline": "Sponsored" } } }
+                  }
+                },
+                { "tvMastheadRenderer": { "headline": "An older banner, without an ad-slot wrapper" } },
+                {
+                  "shelfRenderer": {
+                    "title": { "runs": [{ "text": "Recommended" }] },
+                    "content": {
+                      "horizontalListRenderer": {
+                        "items": [
+                          { "tileRenderer": { "contentId": "video-1", "header": { "tileHeaderRenderer": {} } } },
+                          { "adSlotRenderer": { "adSlotMetadata": { "slotId": "0:1", "slotType": "SLOT_TYPE_IN_FEED" } } },
+                          { "tileRenderer": { "contentId": "video-2" } },
+                          { "tileRenderer": { "contentId": "video-3" } }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "shelfRenderer": {
+                    "title": { "runs": [{ "text": "Shorts" }] },
+                    "content": {
+                      "horizontalListRenderer": {
+                        "items": [
+                          { "tileRenderer": { "contentId": "short-1", "onSelectCommand": { "reelWatchEndpoint": { "videoId": "short-1" } } } },
+                          { "tileRenderer": { "contentId": "short-ad" }, "command": { "reelWatchEndpoint": { "adClientParams": { "isAd": true } } } },
+                          { "tileRenderer": { "contentId": "short-2" } }
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

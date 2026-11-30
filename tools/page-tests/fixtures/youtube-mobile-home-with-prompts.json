@@ -1,0 +1,43 @@
+{
+  "responseContext": { "visitorData": "Cgt0ZXN0" },
+  "overlay": {
+    "mealbarPromoRenderer": {
+      "messageTexts": [{ "runs": [{ "text": "Try 1 month of Premium for $0" }] }],
+      "actionButton": { "buttonRenderer": { "navigationEndpoint": { "commandMetadata": { "webCommandMetadata": { "url": "/premium" } } } } }
+    }
+  },
+  "contents": {
+    "singleColumnBrowseResultsRenderer": {
+      "tabs": [
+        {
+          "tabRenderer": {
+            "content": {
+              "richGridRenderer": {
+                "contents": [
+                  { "richItemRenderer": { "content": { "videoWithContextRenderer": { "videoId": "video-1" } } } },
+                  { "richItemRenderer": { "content": { "adSlotRenderer": { "adSlotMetadata": { "slotType": "SLOT_TYPE_IN_FEED" } } } } },
+                  {
+                    "richSectionRenderer": {
+                      "content": {
+                        "statementBannerRenderer": {
+                          "title": { "runs": [{ "text": "YouTube Premium" }] },
+                          "actionButton": { "buttonRenderer": { "navigationEndpoint": { "commandMetadata": { "webCommandMetadata": { "url": "/premium?ybp=x" } } } } }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "richSectionRenderer": {
+                      "content": { "statementBannerRenderer": { "title": { "runs": [{ "text": "Today's doodle" }] } } }
+                    }
+                  },
+                  { "richItemRenderer": { "content": { "videoWithContextRenderer": { "videoId": "video-2" } } } }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

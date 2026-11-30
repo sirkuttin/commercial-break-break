@@ -65,6 +65,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // Unit tests run the app's parsers off a device: android.util.Log calls in them (PlutoAds) do
+    // nothing there instead of failing.
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {

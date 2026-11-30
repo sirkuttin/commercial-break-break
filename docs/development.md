@@ -15,6 +15,7 @@ How the app works, how to add a mod or a service, and how to build, sign and rel
   - [Adding a mod](#adding-a-mod)
   - [Adding a service](#adding-a-service)
 - [Build](#build)
+  - [Tests](#tests)
   - [Signing](#signing)
   - [Releasing](#releasing)
 - [Limitations in detail](#limitations-in-detail)
@@ -177,6 +178,16 @@ Requirements: JDK 17 or newer and the Android SDK (platform 37).
 ```
 
 The APK is written to `app/build/outputs/apk/release/`. Release builds are shrunk with R8 (code and resources; about 1.5 MB, of which media3-session and Guava are some 0.25 MB): the app uses no reflection and no `@JavascriptInterface` (pages talk to it over WebView message listeners), Media3 and AndroidX bring their own keep rules, and [`app/proguard-rules.pro`](../app/proguard-rules.pro) has the rest. A crash's stack trace from a release build is obfuscated: `app/build/outputs/mapping/release/mapping.txt` from the same build maps it back (keep it with the release). Debug builds aren't shrunk.
+
+### Tests
+
+```
+./gradlew testDebugUnitTest
+node tools/test-pages.mjs
+```
+
+- **JVM unit tests** (`app/src/test`): the parsers and rules that run off a device, among them Pluto's ad cut (`PlutoAdsTest`, on a real movie manifest with 38 ad Periods), the ad-blocking rules (`RequestsTest`), version comparison for updates (`UpdatesTest`) and the video-range filter on a real Paramount+ manifest (`VideoRangeRealTest`). Saved responses are in `app/src/test/resources` (session and device ids zeroed).
+- **Page-script tests** (`tools/test-pages.mjs`, Node 18 or later, nothing to install): `youtube-ads.js`, `x-ads.js`, `pluto-welcome.js` and `background-play.js` run as the app adds them, in a minimal fake page (`tools/page-tests/fake-dom.mjs`), against sample data and screens in `tools/page-tests/fixtures`, and the tests check what they removed or did. The samples are in the services' shapes as the scripts expect them (YouTube's player and browse responses, X's timeline, Pluto's welcome slides with its own test ids), written by hand rather than captured, since YouTube served the test devices no ads; replace them with captured ones when you have them. `node tools/test-pages.mjs pluto` runs only the tests whose name has "pluto".
 
 ### Signing
 

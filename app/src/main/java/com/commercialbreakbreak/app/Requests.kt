@@ -43,11 +43,11 @@ class Requests(
         if (service.onPhone) return interceptPhone(request)
         val url = request.url
         val host = url.host ?: return null
-        if (adsOn && BLOCKLIST.any { it.matches(host) }) return blockedAd(url)
+        if (adsOn && isAd(service.id, false, host, url.path)) return blockedAd(url)
         if (request.method != "GET") return null
         val path = url.path ?: return null
         return when {
-            host.endsWith(".pluto.tv") && adsOn && PLUTO_EPISODE.containsMatchIn(path) -> rewrite(request) { stripPluto(it) }
+            adsOn && isPlutoTitle(false, host, path) -> rewrite(request) { stripPluto(it) }
             // Pluto's player shows a title's running time from its playout session, which lists the
             // ad clips at their original places; with the ads removed from the manifest it showed
             // a 1:32 movie as 1:15. Without the session it uses the video's own (now real) length.
@@ -67,13 +67,12 @@ class Requests(
     private fun interceptPhone(request: WebResourceRequest): WebResourceResponse? {
         val url = request.url
         val host = url.host ?: return null
-        if (adsOn && PHONE_BLOCKLISTS[service.id].orEmpty().any { it.matches(host) }) return blockedAd(url)
+        if (adsOn && isAd(service.id, true, host, url.path)) return blockedAd(url)
         val path = url.path ?: return null
-        if (adsOn && PHONE_BLOCKED_PATHS[service.id].orEmpty().any { it.matches(host, path) }) return blockedAd(url)
         if (request.method != "GET") return null
         return when {
             // The website's on-demand manifests are the TV app's, under another path.
-            host.endsWith(".pluto.tv") && adsOn && PLUTO_WEB_EPISODE.containsMatchIn(path) -> rewrite(request) { stripPluto(it) }
+            adsOn && isPlutoTitle(true, host, path) -> rewrite(request) { stripPluto(it) }
             // As on TV (see intercept): an empty session, not a failure, which the site asked again
             // 20 times in a quarter of a second.
             host.endsWith(".pluto.tv") && adsOn && path.endsWith("/v3/session.json") && path.contains("/playout/") -> emptySession()
@@ -166,7 +165,7 @@ class Requests(
         WebResourceResponse("application/json", "utf-8", status, reason, emptyMap(), ByteArrayInputStream(body.toByteArray()))
 
     /** A blocked host; [only], when set, narrows a "*." wildcard to hostnames matching it. */
-    private class Blocked(val host: String, val only: Regex? = null) {
+    internal class Blocked(val host: String, val only: Regex? = null) {
         fun matches(hostname: String): Boolean {
             val hit = if (host.startsWith("*.")) {
                 hostname == host.drop(2) || hostname.endsWith(host.drop(1))
@@ -178,7 +177,7 @@ class Requests(
     }
 
     /** Requests under [prefix] on [domain] or its subdomains: ads from hosts that also serve the service itself. */
-    private class BlockedPath(val domain: String, val prefix: String) {
+    internal class BlockedPath(val domain: String, val prefix: String) {
         fun matches(hostname: String, path: String) =
             (hostname == domain || hostname.endsWith(".$domain")) && path.startsWith(prefix)
     }
@@ -217,6 +216,22 @@ class Requests(
         }
 
         const val SPONSORBLOCK_PATH = "/cb2-sponsorblock/"
+
+        /**
+         * True for one of [serviceId]'s ad requests, blocked while its ads mod is on: the TV apps'
+         * hosts, or on a phone ([onPhone]) the website's hosts and paths (see RequestsTest).
+         */
+        internal fun isAd(serviceId: String, onPhone: Boolean, host: String, path: String?): Boolean =
+            if (!onPhone) {
+                BLOCKLIST.any { it.matches(host) }
+            } else {
+                PHONE_BLOCKLISTS[serviceId].orEmpty().any { it.matches(host) } ||
+                    (path != null && PHONE_BLOCKED_PATHS[serviceId].orEmpty().any { it.matches(host, path) })
+            }
+
+        /** True for a Pluto movie's or episode's manifest (not a live channel's): its ads are cut out (PlutoAds). */
+        internal fun isPlutoTitle(onPhone: Boolean, host: String, path: String): Boolean =
+            host.endsWith(".pluto.tv") && (if (onPhone) PLUTO_WEB_EPISODE else PLUTO_EPISODE).containsMatchIn(path)
 
         /** Each service's ads mod: tubi.ads, pluto.ads, ... */
         private const val ADS_MOD = "%s.ads"
