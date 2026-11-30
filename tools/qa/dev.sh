@@ -3,8 +3,18 @@
 #
 #   D=<device> tools/qa/dev.sh <command> [args]
 #
-# Devices: D=shield | onn | zen | pixel (the test devices' adb serials below; change them in
-# DEVICES), or D=<any adb serial>. Commands:
+# Devices: D=shield | onn | zen8 | pixel (the test devices' adb serials below; change them in
+# DEVICES), or D=<any adb serial>.
+#
+# Device locks: several sessions share the test devices, so each takes a device by creating
+# <device>.lock in the shared lock folder ($QA_LOCKS, default ~/device-locks) saying who has it, and
+# deletes only its own when done. This script refuses a named device whose lock isn't yours: set
+# QA_LOCK_OWNER to the text your lock file starts with. `lock` and `unlock` take and give back the
+# device (lock refuses if someone else holds it).
+#
+# Commands:
+#   lock "<who and what>"  takes the device: creates its lock file
+#   unlock                 gives it back: deletes its lock file, if it is yours
 #   sh "<shell cmd>"       run a shell command on the device
 #   shot <name>            screenshot to $QA_OUT/<device>-<name>.png
 #   ui [n]                 the first n (80) texts and descriptions on screen, with their bounds
@@ -28,11 +38,38 @@ here="$(cd "$(dirname "$0")" && pwd)"
 declare -A DEVICES=(
     [shield]=192.168.12.101:5555 # Shield TV, arm64, Android 11
     [onn]=192.168.12.206:5555    # onn 4K Pro, 32-bit ARM, Google TV 14
-    [zen]=M8AIB760J108BV4        # ZenFone 8, Android 13
+    [zen8]=M8AIB760J108BV4       # ZenFone 8, Android 13
     [pixel]=27091JEGR04854       # Pixel 6a, Android 16+
 )
-name="${D:?set D=shield|onn|zen|pixel or D=<adb serial>}"
+name="${D:?set D=shield|onn|zen8|pixel or D=<adb serial>}"
 serial="${DEVICES[$name]:-$name}"
+
+LOCKS="${QA_LOCKS:-$HOME/device-locks}"
+lockfile="$LOCKS/$name.lock"
+holder() { [ -f "$lockfile" ] && head -1 "$lockfile"; }
+mine() { [ -n "$QA_LOCK_OWNER" ] && case "$(holder)" in "$QA_LOCK_OWNER"*) true ;; *) false ;; esac; }
+case "$1" in
+    lock)
+        if [ -f "$lockfile" ] && ! mine; then echo "$name is held: $(holder)" >&2; exit 1; fi
+        mkdir -p "$LOCKS"
+        cat > "$lockfile" <<EOF
+${2:?lock "<who and what>"}, since $(date '+%Y-%m-%d %H:%M')
+EOF
+        echo "locked $name: $(holder)"
+        exit 0
+        ;;
+    unlock)
+        if [ ! -f "$lockfile" ]; then echo "$name isn't locked"; exit 0; fi
+        if ! mine; then echo "$name is held by someone else: $(holder)" >&2; exit 1; fi
+        rm "$lockfile" && echo "unlocked $name"
+        exit 0
+        ;;
+esac
+if [ -n "${DEVICES[$name]}" ] && ! mine; then
+    if [ -f "$lockfile" ]; then echo "$name is held: $(holder)" >&2
+    else echo "$name isn't locked: take it first with D=$name $0 lock \"<who and what>\" (and set QA_LOCK_OWNER)" >&2; fi
+    exit 1
+fi
 
 if [ -z "$ADB" ]; then
     if command -v adb >/dev/null 2>&1; then ADB=adb
@@ -88,5 +125,5 @@ case "$cmd" in
     p) for c in "$@"; do adb shell "echo '$c' >> /data/local/tmp/pad.cmd"; sleep 0.5; done ;;
     padstop) adb shell "echo q >> /data/local/tmp/pad.cmd; sleep 0.5; pkill -x vpad" ;;
     raw) adb "$@" ;;
-    *) sed -n '2,27p' "$0" ;;
+    *) sed -n '2,37p' "$0" ;;
 esac

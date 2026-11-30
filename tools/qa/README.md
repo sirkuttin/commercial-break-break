@@ -4,7 +4,9 @@ Scripts for testing the app on real devices over adb: the ones the QA runs used,
 
 Requirements: adb (from the Android SDK's platform-tools), Git Bash for the `.sh` scripts on Windows, PowerShell 7 for the `.ps1` ones, and Go 1.23 or later for the controller. The scripts find adb on `PATH`, else in the Android SDK (`%LOCALAPPDATA%\Android\Sdk\platform-tools`); set `ADB` to use another.
 
-The test devices have short names (`shield`, `onn`, `zen`, `pixel`, set in `dev.sh` and `adb.ps1`); any adb serial works instead. The scripts work on the app's package, `com.commercialbreakbreak.app` (release and debug builds share it; another one can be set with `P=` or `PKG=` for the `.sh` scripts, `-Package` for the `.ps1` ones). Never clear or uninstall the app on a device someone is signed in on: test a build there by installing a release-signed APK over it (`adb install -r`). `choose.ps1` and `webview-js.ps1` need a debuggable build (`run-as` and WebView DevTools only work in one), so use them on a spare device or one without sign-ins to lose.
+The test devices have short names (`shield`, `onn`, `zen8`, `pixel`, set in `dev.sh` and `adb.ps1`); any adb serial works instead. The scripts work on the app's package, `com.commercialbreakbreak.app` (release and debug builds share it; another one can be set with `P=` or `PKG=` for the `.sh` scripts, `-Package` for the `.ps1` ones). Never clear or uninstall the app on a device someone is signed in on: test a build there by installing a release-signed APK over it (`adb install -r`). `choose.ps1` and `webview-js.ps1` need a debuggable build (`run-as` and WebView DevTools only work in one), so use them on a spare device or one without sign-ins to lose.
+
+**Device locks.** Several sessions share the test devices. Before using one, look in the shared lock folder, `C:\Users\sirku\device-locks\` (`~/device-locks`, or `QA_LOCKS`), for its lock file: `shield.lock`, `onn.lock`, `zen8.lock`, `zen10.lock` or `pixel.lock`. If it is there, someone else has the device. Take it with `QA_LOCK_OWNER="<you>" D=onn tools/qa/dev.sh lock "<you> (<what you test>)"`, which writes the file, and give it back with `unlock`, which deletes it only if it is yours. `dev.sh` and the `.ps1` scripts refuse a named device whose lock isn't yours (`QA_LOCK_OWNER` is the text your lock file starts with); a raw adb serial isn't checked.
 
 ## Which build to test
 
@@ -47,11 +49,11 @@ Commands, one per line (on its stdin, or appended to the file given with `-file`
 | `q` | remove the controller and quit |
 
 ```
-D=shield tools/qa/dev.sh push
-D=shield tools/qa/dev.sh pad                                   # the Shield pad
+D=onn tools/qa/dev.sh push
+D=onn tools/qa/dev.sh pad                                      # a Shield pad
 D=onn tools/qa/dev.sh pad "Xbox Wireless Controller" 0x045e 0x0b13
-D=shield tools/qa/dev.sh p "hat R" "hat D" "btn 304"           # right, down, A
-D=shield tools/qa/dev.sh padstop
+D=onn tools/qa/dev.sh p "hat R" "hat D" "btn 304"           # right, down, A
+D=onn tools/qa/dev.sh padstop
 ```
 
 ## Host scripts
@@ -69,7 +71,7 @@ D=shield tools/qa/dev.sh padstop
 
 ## Device scripts (`device/`)
 
-Run on the device after `dev.sh push`, from `/data/local/tmp` (`D=shield tools/qa/dev.sh sh "sh /data/local/tmp/fz.sh YouTubeCB2 key 1"`). `P=<package> sh ...` runs them on another package.
+Run on the device after `dev.sh push`, from `/data/local/tmp` (`D=onn tools/qa/dev.sh sh "sh /data/local/tmp/fz.sh YouTubeCB2 key 1"`). `P=<package> sh ...` runs them on another package.
 
 | Script | What it does | Run |
 |---|---|---|

@@ -4,6 +4,8 @@ About 15 minutes per device, on the release candidate (`tools/release.ps1` build
 
 Rules for every run: never sign out, never pick "Watch as guest" on YouTube, never clear data or uninstall the release app on a device someone is signed in on; keep signed-in playback under a minute; prefer Pluto TV and Tubi for playing. Install the release candidate over the release (`adb install -r`), which keeps the sign-ins: it is signed with the same key. A debug build is the same app signed with another key, so it can't be installed over a signed-in release without uninstalling it first: don't use one on such a device.
 
+Take each device's lock first (`C:\Users\sirku\device-locks\<device>.lock`, see [`tools/qa`](../tools/qa/README.md)), skip a device someone else holds, and delete only your own lock afterwards.
+
 Tools: [`tools/qa`](../tools/qa/README.md) (screenshots, the texts on screen, the virtual controller). Keep a screenshot of anything that fails, and the log: `adb logcat -s CB2:* CB2Console:* CB2hints:* CB2picker:* CB2player:* CB2Update:*`.
 
 Before the devices: `./gradlew testDebugUnitTest` and `node tools/test-pages.mjs` pass (the release script runs both).
