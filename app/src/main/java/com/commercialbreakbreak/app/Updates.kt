@@ -245,7 +245,13 @@ object Updates {
         fun offerIfAny() {
             if (activity.isFinishing || activity.isDestroyed) return
             if (System.currentTimeMillis() < prefs.getLong(SNOOZED, 0)) return
-            available(activity)?.let(offer)
+            val release = available(activity)
+            if (release == null) {
+                // Nothing to offer now (installed meanwhile, or beta versions turned off): a bar shown before goes.
+                activity.findViewById<View>(android.R.id.content)?.findViewWithTag<View>(PROMPT)?.let { (it.parent as? ViewGroup)?.removeView(it) }
+                return
+            }
+            offer(release)
         }
         val since = System.currentTimeMillis() - prefs.getLong(CHECKED, 0)
         val context = activity.applicationContext
