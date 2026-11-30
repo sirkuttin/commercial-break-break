@@ -10,7 +10,7 @@
         android:icon="@mipmap/ic_hub">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="@string/application_id"
+            android:targetPackage="com.commercialbreakbreak.app"
             android:targetClass="com.commercialbreakbreak.app.PhoneHomeActivity" />
     </shortcut>
 </shortcuts>

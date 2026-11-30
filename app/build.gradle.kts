@@ -12,6 +12,30 @@ val localProperties = Properties().apply {
 fun releaseSigning(name: String): String? =
     localProperties.getProperty("cb2.$name")
         ?: System.getenv("CB2_" + name.replace(Regex("([A-Z])"), "_$1").uppercase())
+
+/**
+ * The phone icons' shortcuts (res/xml/shortcuts_*.xml) for an app whose id isn't the classes'
+ * package (the newUser build): a copy of each with android:targetPackage set to that id. Android
+ * reads targetPackage as written (a string resource there stays "@2131492865"), so each such
+ * build gets its own copies, which take the place of main's.
+ */
+abstract class ShortcutsForAppId : DefaultTask() {
+    @get:InputFiles abstract val shortcuts: ConfigurableFileCollection
+    @get:Input abstract val appId: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val xml = outputDir.get().dir("xml").asFile.apply { deleteRecursively(); mkdirs() }
+        val classes = "android:targetPackage=\"com.commercialbreakbreak.app\""
+        for (file in shortcuts.files) {
+            val text = file.readText()
+            check(classes in text) { "${file.name} has no $classes" }
+            File(xml, file.name).writeText(text.replace(classes, "android:targetPackage=\"${appId.get()}\""))
+        }
+    }
+}
+
 android {
     namespace = "com.commercialbreakbreak.app"
     compileSdk {
@@ -30,13 +54,6 @@ android {
         // The names the launcher shows (AndroidManifest.xml); newUser builds change them (see below).
         manifestPlaceholders["appLabel"] = "Commercial Break²"
         manifestPlaceholders["labelSuffix"] = ""
-        // The package the phone icons' shortcuts open (res/xml/shortcuts_*.xml, android:targetPackage):
-        // the application id, which differs from the classes' package in newUser builds.
-        resValue("string", "application_id", "com.commercialbreakbreak.app")
-    }
-
-    buildFeatures {
-        resValues = true
     }
 
     // Release signing: the keystore and its passwords come from local.properties (cb2.storeFile,
@@ -74,7 +91,6 @@ android {
             applicationIdSuffix = ".test"
             manifestPlaceholders["appLabel"] = "CB² test"
             manifestPlaceholders["labelSuffix"] = " test"
-            resValue("string", "application_id", "com.commercialbreakbreak.app.test")
             // Libraries have no newUser variant: use their debug one.
             matchingFallbacks += "debug"
         }
@@ -98,6 +114,17 @@ android {
     // nothing there instead of failing.
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+}
+
+// The newUser build's own copies of the shortcuts, naming its app id (see ShortcutsForAppId).
+androidComponents {
+    onVariants(selector().withBuildType("newUser")) { variant ->
+        val shortcuts = tasks.register<ShortcutsForAppId>("${variant.name}Shortcuts") {
+            this.shortcuts.from(fileTree("src/main/res/xml") { include("shortcuts_*.xml") })
+            appId.set(variant.applicationId)
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(shortcuts, ShortcutsForAppId::outputDir)
     }
 }
 

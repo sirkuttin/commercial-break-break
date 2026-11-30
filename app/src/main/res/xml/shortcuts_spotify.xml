@@ -10,7 +10,7 @@
         android:icon="@mipmap/ic_spotify">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="@string/application_id"
+            android:targetPackage="com.commercialbreakbreak.app"
             android:targetClass="com.commercialbreakbreak.app.ModsActivity"
             android:data="cb2://settings/spotify">
             <extra android:name="service" android:value="spotify" />
@@ -22,7 +22,7 @@
         android:icon="@mipmap/ic_spotify">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="@string/application_id"
+            android:targetPackage="com.commercialbreakbreak.app"
             android:targetClass="com.commercialbreakbreak.app.PhoneSetupActivity" />
     </shortcut>
     <shortcut
@@ -31,7 +31,7 @@
         android:icon="@mipmap/ic_spotify">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="@string/application_id"
+            android:targetPackage="com.commercialbreakbreak.app"
             android:targetClass="com.commercialbreakbreak.app.UpdateActivity" />
     </shortcut>
 </shortcuts>
