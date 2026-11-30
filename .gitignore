@@ -8,3 +8,7 @@ aib-shared/
 aib-docs/
 .claude/
 outputs/
+# The QA virtual controller's builds (tools/qa/README.md), and QA screenshots.
+tools/qa/vpad/vpad-arm
+tools/qa/vpad/vpad-arm64
+qa-out/

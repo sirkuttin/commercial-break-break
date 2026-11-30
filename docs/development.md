@@ -206,6 +206,10 @@ The release key is the development key releases up to 0.4 were signed with (it w
 
 ### Releasing
 
+`tools/release.ps1 -Version 0.9.1` does steps 1 and 2 and collects the files for 3 and 4: it raises the version, runs the unit and page-script tests, builds the release, checks the APK's package, version and that it is signed with the release key alone, copies the APK and mapping to `build/release/v0.9.1/` under the names below, and prints the `git` and `gh release create` commands that publish it (`-Prerelease` makes it a pre-release). It commits, pushes and publishes nothing unless given `-Publish`. Before publishing, run the [smoke checklist](smoke-checklist.md) on the TVs and an Android 16+ phone. QA scripts and the virtual controller are in [`tools/qa`](../tools/qa/README.md).
+
+By hand:
+
 1. Raise `versionCode` (by one) and `versionName` in `app/build.gradle.kts`.
 2. Build with `./gradlew assembleRelease` and check the signature as above.
 3. Publish a GitHub release tagged `v<versionName>` as three numbers (versionName `0.5` → tag `v0.5.0`), with the APK attached as `commercial-break-break-v<version>.apk` (`commercial-break-break-v0.5.0.apk`). The app compares the tag's numbers with its own versionName (`0.5` and `v0.5.0` are the same version) and only downloads that asset name from this repo's release downloads.

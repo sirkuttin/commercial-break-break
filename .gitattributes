@@ -3,3 +3,6 @@ gradlew text eol=lf
 *.bat text eol=crlf
 *.jar binary
 *.png binary
+*.keystore binary
+# Shell scripts run on Android devices (tools/qa/device) and in bash: always LF.
+*.sh text eol=lf
