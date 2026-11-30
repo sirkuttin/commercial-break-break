@@ -43,8 +43,15 @@ object ServiceChoice {
         return tiles.filter { it.id in ids }.ifEmpty { tiles }
     }
 
+    /**
+     * Saves the TV choice, which also completes the first-run setup (every way through it ends
+     * here). A launcher watching the services list ([LauncherProvider], contract 1) is told: the
+     * preferences in memory change at once (apply only delays the write to disk), so a query it
+     * makes on the change already reads the new choice.
+     */
     fun setTvChosen(context: Context, ids: Set<String>) {
         tvPrefs(context).edit().putStringSet(SERVICES, ids).putBoolean(SET_UP, true).apply()
+        LauncherProvider.changed(context)
     }
 
     /** A service on a phone: its launcher icon (an activity-alias) and how the choice lists it. */

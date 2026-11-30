@@ -18,14 +18,25 @@ import android.widget.Toast
  * a welcome, "Which services do you use?" and "Add them to your home screen?"; from the picker's
  * "Choose services" it is the checklist alone. The choice is saved as it finishes ([finished] then
  * shows the picker); Back goes a step back (from the welcome it leaves the app, to be asked again).
+ *
+ * [forLauncher]: the steps a launcher asks for ([LauncherSetupActivity], contract 1): the welcome
+ * and the checklist only, never the home-screen step (the launcher puts the services on its own
+ * home screen), so the checklist's button saves and finishes. Back from the checklist alone calls
+ * [cancelled] (by default [finished], which is what the picker and the settings list want: nothing
+ * saved, their own screen again), so the launcher can tell a choice from a Back.
  */
 class TvSetup(
     private val activity: Activity,
     private val content: FrameLayout,
     private val hints: ButtonHints,
     private val firstRun: Boolean,
+    private val forLauncher: Boolean = false,
+    private val cancelled: (() -> Unit)? = null,
     private val finished: () -> Unit,
 ) {
+    /** "Step n of 3", or of 2 for a launcher, which leaves out the home-screen step. */
+    private val stepCount = if (forLauncher) 2 else 3
+
     // First run starts with every service ticked: one OK goes on with all of them.
     private val picked = ServiceChoice.tvChosen(activity).map { it.id }.toMutableSet()
     private var onBack: () -> Unit = {}
@@ -89,7 +100,7 @@ class TvSetup(
             addView(start)
             addView(Look.text(activity, "Takes about 30 seconds. You can change everything later.", 16f, Look.DIM), wrap(start = 24))
             addView(filler())
-            addView(Look.steps(activity, 1))
+            addView(Look.steps(activity, 1, stepCount))
         }, bottom())
         hints.setScreen(ButtonHints.setupScreen(firstRun))
         onBack = { activity.finish() }
@@ -100,9 +111,11 @@ class TvSetup(
     private fun choose() {
         val screen = screen()
         val top = column()
-        if (firstRun) top.addView(Look.steps(activity, 2), wrap(top = 2))
+        if (firstRun) top.addView(Look.steps(activity, 2, stepCount), wrap(top = 2))
         top.addView(Look.text(activity, "Which services do you use?", 34f, bold = true), wrap(top = if (firstRun) 6 else 2))
-        top.addView(ButtonHints.KeyHint(activity, "Press [OK|A] to tick or untick. The picker will show only these.", 18f, Look.DIM), wrap(top = 4))
+        // For a launcher the picker isn't where the services show: the launcher's home screen is.
+        val tickLine = if (forLauncher) "Press [OK|A] to tick or untick." else "Press [OK|A] to tick or untick. The picker will show only these."
+        top.addView(ButtonHints.KeyHint(activity, tickLine, 18f, Look.DIM), wrap(top = 4))
 
         val primary = Look.button(activity, "", primary = true) {}.apply { id = View.generateViewId(); minWidth = dp(300) }
         val all = Look.button(activity, "Select all", primary = false) {}.apply { id = View.generateViewId() }
@@ -115,6 +128,7 @@ class TvSetup(
             val n = picked.size
             primary.text = when {
                 n == 0 -> "Choose at least one service"
+                forLauncher -> "Use $n service${if (n == 1) "" else "s"}"
                 firstRun -> "Continue with $n service${if (n == 1) "" else "s"}"
                 else -> "Show $n service${if (n == 1) "" else "s"}"
             }
@@ -160,7 +174,7 @@ class TvSetup(
                 note.animate().alpha(0.2f).setDuration(120).withEndAction { note.animate().alpha(1f).setDuration(120).start() }.start()
                 return@setOnClickListener
             }
-            if (firstRun) {
+            if (firstRun && !forLauncher) {
                 tilesStep()
             } else {
                 ServiceChoice.setTvChosen(activity, picked.toSet())
@@ -182,7 +196,7 @@ class TvSetup(
         }, bottom())
         refresh()
         hints.setScreen(ButtonHints.setupScreen(firstRun))
-        onBack = if (firstRun) ({ welcome() }) else finished
+        onBack = if (firstRun) ({ welcome() }) else cancelled ?: finished
         first.requestFocus()
     }
 

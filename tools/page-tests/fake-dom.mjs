@@ -1,7 +1,7 @@
 // A minimal fake browser for the page-script tests (tools/test-pages.mjs): just enough DOM, events,
 // timers and fetch Response for the app's page scripts (app/src/main/assets/page) to run in Node's
 // vm, the way ServiceActivity.addPageAssets adds them to a page. Not a browser: selectors are
-// simple ones only (a tag or *, [attr], [attr=value], #id, .class, and comma lists), layout is a
+// simple ones only (a tag or *, [attr], [attr=value], [attr*=value], #id, .class, and comma lists), layout is a
 // fixed box for every element not hidden, and time only moves when a test says so (clock.advance).
 
 import vm from "node:vm";
@@ -257,9 +257,24 @@ export class HTMLMediaElement extends HTMLElement {
     this.duration = 600;
     this.currentTime = 0;
     this.playbackRate = 1;
+    this.readyState = 4; // HAVE_ENOUGH_DATA
+    this.srcObject = null;
+    this._played = 0;
+  }
+  static HAVE_FUTURE_DATA = 3;
+  get currentSrc() {
+    return this.getAttribute("src") ?? "";
+  }
+  get poster() {
+    return this.getAttribute("poster") ?? "";
+  }
+  /** Played at all (its TimeRanges' length is all scripts check). */
+  get played() {
+    return { length: this._played };
   }
   play() {
     if (this.paused) {
+      this._played = 1;
       this.paused = false;
       this.dispatchEvent(new Event("play"));
       this.dispatchEvent(new Event("playing"));
@@ -330,11 +345,12 @@ function compile(selector) {
       if (id) checks.push((el) => el.id === id);
       else if (cls) checks.push((el) => el.classList.contains(cls));
       else {
-        const a = /^\s*([\w-]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?\s*$/.exec(attr);
+        const a = /^\s*([\w-]+)\s*(?:(\*?=)\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?\s*$/.exec(attr);
         if (!a) throw new Error(`fake DOM: unsupported attribute selector "[${attr}]"`);
-        const [, name, v1, v2, v3] = a;
+        const [, name, op, v1, v2, v3] = a;
         const value = v1 ?? v2 ?? v3;
-        checks.push((el) => el.hasAttribute(name) && (value === undefined || el.getAttribute(name) === value));
+        const matches = op === "*=" ? (v) => v.includes(value) : (v) => v === value;
+        checks.push((el) => el.hasAttribute(name) && (value === undefined || matches(el.getAttribute(name))));
       }
     }
     return (el) => el instanceof Element && (!tag || el.tagName === tag) && checks.every((c) => c(el));
@@ -454,13 +470,14 @@ export async function settle() {
 /**
  * A fresh page at [url]: a vm context whose global is the window, with a document (optionally
  * holding [html] in its body), timers on a [Clock], a fetch Response, and the app's message
- * channels (cb2Mod for mods' "acted", cb2Media for background play) recording what is posted.
+ * channels (cb2Mod for mods' "acted", cb2Media for background play, cb2NowPlaying for the TVs'
+ * media session) recording what is posted.
  */
 export function page({ url = "https://example.com/", html = "", top = true } = {}) {
   observers = [];
   const clock = new Clock();
   const logs = [];
-  const posted = { cb2Mod: [], cb2Media: [] };
+  const posted = { cb2Mod: [], cb2Media: [], cb2NowPlaying: [] };
   const document = new Document();
   const windowTarget = new EventTarget();
   const location = new URL(url);
@@ -517,6 +534,9 @@ export function page({ url = "https://example.com/", html = "", top = true } = {
     queueMicrotask,
     cb2Mod: channel("cb2Mod"),
     cb2Media: channel("cb2Media"),
+    cb2NowPlaying: channel("cb2NowPlaying"),
+    // Everything is shown, as getBoundingClientRect has it.
+    getComputedStyle: () => ({ visibility: "visible", opacity: "1" }),
     Audio: class Audio extends HTMLAudioElement {
       constructor(src) {
         super("audio", document);

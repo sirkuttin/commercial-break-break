@@ -47,6 +47,12 @@
         android:enableOnBackInvokedCallback="false"
         android:usesCleartextTraffic="false">
 
+        <!-- The agreement with the Commercial Break launcher this version keeps (docs/development.md,
+             For launchers): the "tv" meta-data on the TV services, the services list
+             (LauncherProvider), the setup screen (LauncherSetupActivity) and SettingsEntry. An
+             integer; changing any of them means raising it, with the launcher. -->
+        <meta-data android:name="com.commercialbreakbreak.contract" android:value="1" />
+
         <!-- The app's only home-screen tile: launchers like Projectivy show one tile per app, so the
              services are picked inside the app. singleTask so returning to it never stacks pickers. -->
         <activity
@@ -76,6 +82,8 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
             <meta-data android:name="service" android:value="tubi" />
+            <!-- A TV service, for the launcher (contract 1); phone-only services have no "tv". -->
+            <meta-data android:name="tv" android:value="true" />
         </activity>
 
         <activity
@@ -88,6 +96,7 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
             <meta-data android:name="service" android:value="youtube" />
+            <meta-data android:name="tv" android:value="true" />
         </activity>
 
         <activity
@@ -100,6 +109,7 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
             <meta-data android:name="service" android:value="pluto" />
+            <meta-data android:name="tv" android:value="true" />
         </activity>
 
         <activity
@@ -112,6 +122,7 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
             <meta-data android:name="service" android:value="paramount" />
+            <meta-data android:name="tv" android:value="true" />
         </activity>
 
         <!-- The app's own player (NativePlayerActivity), opened by a service's page for a movie or
@@ -177,7 +188,8 @@
         <!-- Exported components: only what a launcher opens. The launcher entries (PickerActivity, the
              *Phone aliases) and the service activities they and a launcher's pinned shortcuts open (a
              page address they are given must be the service's own, see ServiceActivity), and
-             SettingsEntry, a launcher's way into the app's settings (below). The screens
+             SettingsEntry, a launcher's way into the app's settings (below), and for the Commercial
+             Break launcher LauncherSetupActivity and LauncherProvider (contract 1, below). The screens
              below are opened by the app itself and by the icons' shortcuts (res/xml/shortcuts_*.xml),
              which Android starts as this app, so they need not be exported and no other app can
              open them. -->
@@ -259,6 +271,34 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity-alias>
+
+        <!-- The Commercial Break launcher's way to ask "Which services do you use?" (contract 1,
+             LauncherSetupActivity): the picker's welcome and checklist, without the home-screen
+             step, then a result with the chosen ids. Started for a result, so it opens in the
+             launcher's task (standard launch mode, no task of its own) and the result reaches it.
+             It reads nothing from the intent. Landscape and its layout kept on turning, as the
+             picker whose screens it shows. -->
+        <activity
+            android:name=".LauncherSetupActivity"
+            android:label="Choose services"
+            android:screenOrientation="landscape"
+            android:excludeFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.commercialbreakbreak.app.action.SETUP" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- The services and the user's choice of them, read-only, for the launcher (contract 1,
+             LauncherProvider): content://com.commercialbreakbreak.app.launcher/services. Exported
+             with no permission: the launcher has another signing key, and nothing in it is private.
+             The newUser build's authority ends .test.launcher (two apps can't share one). -->
+        <provider
+            android:name=".LauncherProvider"
+            android:authorities="${applicationId}.launcher"
+            android:exported="true" />
 
         <!-- Phones: "Which services do you use?" (PhoneSetupActivity), once as a fresh install opens its
              first service, and from the icons' "Choose services" shortcut. Its own task, so it never
