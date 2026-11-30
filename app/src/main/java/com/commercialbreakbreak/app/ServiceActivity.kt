@@ -74,6 +74,8 @@ abstract class ServiceActivity : Activity() {
     private var modPage: JavaScriptReplyProxy? = null
     /** True while the video on screen has a SponsorBlock highlight R3 jumps to (YouTube). */
     private var highlight = false
+    /** TVs: what the page plays, announced in a media session for launchers (see [NowPlaying]). */
+    private var nowPlaying: NowPlaying? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -224,6 +226,7 @@ abstract class ServiceActivity : Activity() {
             }
             this.hints = hints
             watchPlayback()
+            nowPlaying = NowPlaying(this, service.id, view, pageOrigins()) { dispatchKeyEvent(it) }
             // Listened for even with the mod off: the mod can be turned on while the service is open.
             if (service.chapters) watchChapters()
             if (service.id == "pluto") watchPluto()
@@ -266,6 +269,8 @@ abstract class ServiceActivity : Activity() {
             // The app's own player had a title from this page: the page hears how it ended (see NativePlayer).
             NativePlayer.pageShown(service.id)
             applyMods()
+            // The app's player may be done with the title: the page's session counts again.
+            nowPlaying?.refresh()
         }
         // After a crash: "Commercial Break² closed unexpectedly. Report it?" (once).
         ReportActivity.askAfterCrash(this, service.id)
@@ -282,6 +287,7 @@ abstract class ServiceActivity : Activity() {
             val request = message.data?.let { PlutoNative.parse(it) } ?: return@addWebMessageListener
             val source = PlutoSource(applicationContext, request, view.settings.userAgentString)
             NativePlayer.begin(this, source) { ending -> answerPage(reply, ending) }
+            nowPlaying?.refresh() // the player's own session counts meanwhile
         }
     }
 
@@ -311,6 +317,7 @@ abstract class ServiceActivity : Activity() {
             if (!isMainFrame || !ParamountNative.tvEnabled(service, mods, tv)) return@addWebMessageListener
             val request = message.data?.let { ParamountNative.parseTv(it) } ?: return@addWebMessageListener
             ParamountNative.playTv(this, request, view.settings.userAgentString) { ending -> answerPage(reply, ending) }
+            nowPlaying?.refresh() // the player's own session counts meanwhile
         }
     }
 
@@ -443,7 +450,10 @@ abstract class ServiceActivity : Activity() {
             "(() => {\nconst layoutWidth = $width;\n$source\n})();"
         }, if (tv) {
             // Every TV service: tells the controller hints what the player is doing (see watchPlayback).
-            "(() => {\n${assets.open("page/playback.js").use { it.readBytes().decodeToString() }}\n})();"
+            "(() => {\n${assets.open("page/playback.js").use { it.readBytes().decodeToString() }}\n})();\n" +
+                // Every TV service: what plays, for the media session launchers show (see NowPlaying).
+                "(() => {\nconst serviceName = ${JSONObject.quote(serviceName())};\n" +
+                "${assets.open("page/${NowPlaying.SCRIPT}").use { it.readBytes().decodeToString() }}\n})();"
         } else {
             null
         }, if (PlutoNative.enabled(service, mods, tv)) {
@@ -470,6 +480,9 @@ abstract class ServiceActivity : Activity() {
         }
     }
 
+    /** The service's name as its tile shows it ("Pluto TV"). */
+    private fun serviceName() = tiles.firstOrNull { it.id == service.id }?.name ?: service.id
+
     /** The service's own pages: those that get its page scripts. */
     private fun pageOrigins() = setOf(service.origin) + if (service.onPhone) service.phone!!.otherOrigins else emptyList()
 
@@ -487,7 +500,7 @@ abstract class ServiceActivity : Activity() {
                 else -> "Menu"
             }
         }
-        val name = tiles.firstOrNull { it.id == service.id }?.name ?: service.id
+        val name = serviceName()
         // R3 jumps to a SponsorBlock highlight on YouTube only (youtube.js).
         val r3 = if (service.id == "youtube") highlight else null
         return ButtonHints.serviceScreen(name, playerState, y, chapterState != NO_CHAPTERS, r3, promptCorner())
@@ -744,6 +757,7 @@ abstract class ServiceActivity : Activity() {
         RemoteConfig.taken.remove(configTaken)
         if (::view.isInitialized) SleepTimer.prefs(this).unregisterOnSharedPreferenceChangeListener(sleepTimerChanged)
         backgroundPlay?.close()
+        nowPlaying?.release()
         phoneRequests?.let { Requests.forget(it) }
         if (!tv && ::phone.isInitialized) phone.closeWindow()
         if (::view.isInitialized) view.destroy() // not when onCreate found no service

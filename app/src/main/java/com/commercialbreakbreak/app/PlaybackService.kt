@@ -199,6 +199,8 @@ class PlaybackService : Service() {
         val open = player?.activityIntent?.let {
             PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
+        // Launchers' "Now playing" (and the system's controls) open the page from the session too.
+        session.setSessionActivity(open)
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(state.title)
