@@ -179,6 +179,7 @@ class UpdateActivity : Activity() {
                 val installed = Updates.installed(this)
                 // The remote config's minimum version (see RemoteConfig.mustUpdate): said first.
                 val required = RemoteConfig.mustUpdate(this)?.let { note ->
+                    Updates.asked(this) // not asked again by itself for an hour
                     "Please update: this version of Commercial Break² is too old to work properly." +
                         (if (note.isNotBlank()) " $note" else "") + "\n\n"
                 }.orEmpty()

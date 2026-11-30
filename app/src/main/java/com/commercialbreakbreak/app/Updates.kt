@@ -7,6 +7,7 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -57,6 +58,7 @@ object Updates {
     private const val TOLD = "told" // the version a TV service last mentioned (see onOpen)
     private const val CONFIG_CHECKED = "config-checked" // when the remote config was last asked for (ms)
     private const val ASKED = "asked" // when "Please update" (the config's minimum version) last showed (ms)
+    private const val ASKED_FOR = "asked-for" // and the minimum version it was for
     private const val HOUR = 60 * 60 * 1000L
     private const val BETA = "beta" // "Get beta versions" (off by default)
     private const val FOUND_BETA = "found-beta" // the release found last is a pre-release
@@ -186,10 +188,18 @@ object Updates {
      */
     private fun askToUpdate(activity: Activity) {
         if (activity.isFinishing || activity.isDestroyed || RemoteConfig.mustUpdate(activity) == null) return
-        val now = System.currentTimeMillis()
-        if (now - prefs(activity).getLong(ASKED, 0) in 0 until HOUR) return
-        prefs(activity).edit().putLong(ASKED, now).apply()
+        val prefs = prefs(activity)
+        val min = RemoteConfig.get(activity).minVersion
+        // A new minimum asks again at once.
+        if (System.currentTimeMillis() - prefs.getLong(ASKED, 0) in 0 until HOUR && prefs.getString(ASKED_FOR, null) == min) return
+        Log.i("CB2Update", "below the remote config's minimum version $min: asking to update")
+        asked(activity)
         checkNow(activity)
+    }
+
+    /** "Please update" has just been shown (by [askToUpdate], or in a check the user asked for). */
+    fun asked(context: Context) {
+        prefs(context).edit().putLong(ASKED, System.currentTimeMillis()).putString(ASKED_FOR, RemoteConfig.get(context).minVersion).apply()
     }
 
     /** The release found last, if it is newer than the installed version. */
