@@ -22,7 +22,8 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 - **Only the services you use.** Pick them on first run; add a home-screen tile for each.
 - **Phones too.** The same services plus SoundCloud, Spotify, YouTube Music, X and Bluesky, with background play for video and music.
 - **You're in charge.** Every change is a [setting](docs/guide.md#settings) you can switch off.
-- **Small and self-updating.** About 1.5 MB, one APK for every device. New versions install from inside the app.
+- **Small and self-updating.** About 1.6 MB, one APK for every device. New versions install from inside the app.
+- **Report a problem in two presses.** A report of what went wrong, with nothing personal in it, that you read in full before anything is sent (see [Reporting problems](#reporting-problems)).
 
 ## Services
 
@@ -60,8 +61,8 @@ Tested on an NVIDIA Shield TV (2017, Android 11), an onn 4K Pro (Google TV, Andr
 
 ## Limitations
 
-- **Pluto TV** plays at up to 576p in its own player, and **Paramount+** at up to 1080p with no 4K or HDR: an app's web view only gets the software level of their copy protection. On TV boxes with hardware copy protection (Widevine L1, e.g. the Shield and the onn 4K Pro), their movies and episodes play in the app's own player instead: Pluto's in up to 1080p, Paramount+'s in up to 1080p on the test TVs and with HDR10 or Dolby Vision, and 4K where the TV, the box and your Paramount+ plan allow (not seen: the test TVs are 1080p SDR, and the test account's Essential plan got no 4K key). Neither sends your watch progress to the service, Paramount+'s needs the TV's HDMI copy protection (HDCP) to be on, and either service could stop it working at any time; the service's own player then plays the title as before.
-- **Paramount+ on phones:** the website can't play movies and episodes on Android, so the app plays them in its own player, as Paramount+'s Android TV app. That needs the app linked to your account once with a TV code (it counts as one more TV device on your account), doesn't send your watch progress to Paramount+, and Paramount+ could stop it working at any time. Live TV stays on the website.
+- **Pluto TV** plays at up to 576p in its own player, and **Paramount+** at up to 1080p with no 4K or HDR: an app's web view only gets the software level of their copy protection. On TV boxes with hardware copy protection (Widevine L1, e.g. the Shield and the onn 4K Pro), their movies and episodes play in the app's own player instead: Pluto's in up to 1080p, Paramount+'s in up to 1080p on the test TVs and with HDR10 or Dolby Vision, and 4K where the TV, the box and your Paramount+ plan allow (not seen: the test TVs are 1080p SDR, and the test account's Essential plan got no 4K key). Both tell the service where you stopped, as its own player does, so its "Continue watching" stays up to date. Paramount+'s needs the TV's HDMI copy protection (HDCP) to be on, and either service could stop it working at any time; the service's own player then plays the title as before.
+- **Paramount+ on phones:** the website can't play movies and episodes on Android, so the app plays them in its own player, as Paramount+'s Android TV app. That needs the app linked to your account once with a TV code (it counts as one more TV device on your account), and Paramount+ could stop it working at any time. Live TV stays on the website.
 - **Live TV ads stay** on Pluto TV and Paramount+: they're part of the broadcast.
 - **HDR is untested** (no HDR TV on the test boxes).
 - **Phones get no push notifications** from these sites. **"Sign in with Google"** works, but Google may refuse some sign-ins inside apps; the app then says so, and email and password always work.
@@ -69,6 +70,12 @@ Tested on an NVIDIA Shield TV (2017, Android 11), an onn 4K Pro (Google TV, Andr
 - Blocking ads may be against these services' terms of use. Personal use, at your own risk.
 
 The technical details are in [Limitations in detail](docs/development.md#limitations-in-detail).
+
+## Reporting problems
+
+**Report a problem** (below the TV picker's services, in the controller guide, or in the phone's Commercial Break² hub) sends the developer a report as a GitHub issue. After a crash the app offers it once on the next launch.
+
+**Privacy:** GitHub issues are public, so a report holds nothing personal. It has what you type; the app's version, the device model, Android and WebView versions, copy protection and screen; which services and settings are on; and the app's own log of the last 30 minutes, kept on the device only. Names, e-mail addresses, the titles you watch, sign-ins, tokens, cookies, ids and web addresses' details are taken out of each line before it is even written. You see the exact text before sending, and nothing is ever sent without your **Send**. More in the guide's [Reporting a problem](docs/guide.md#reporting-a-problem).
 
 ## For developers
 

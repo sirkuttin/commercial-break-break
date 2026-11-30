@@ -23,6 +23,7 @@ The full guide, with screenshots. For what the app is, the list of services and 
 - [Settings](#settings)
   - [All settings](#all-settings)
 - [Updates](#updates)
+- [Reporting a problem](#reporting-a-problem)
 
 ## On a TV
 
@@ -49,7 +50,7 @@ X, Bluesky and the music services have no TV interface, so a TV doesn't offer th
 
 - A short press of **OK** opens a service. **Each service keeps its own window**, so you can switch from YouTube to Pluto and back without losing your place.
 - Hold **OK** (or **A** on a controller) on a service for a small menu beside it: its **Settings**, **Add tile to home screen** (its own tile), or **Cancel**.
-- **Choose services** changes which services the picker shows; **Check for updates** looks for a new version now (see [Updates](#updates)); **Controller** opens the [controller settings](#controller-settings).
+- **Choose services** changes which services the picker shows; **Check for updates** looks for a new version now (see [Updates](#updates)); **Controller** opens the [controller settings](#controller-settings); **Report a problem** sends the developer what went wrong (see [Reporting a problem](#reporting-a-problem)).
 - **Down** from a service goes to the button nearest below it, and **Up** from a button goes back to the service you came from. When an update is waiting, its bar sits above the services (**Up** from a service).
 - The line under the tiles shows what the buttons do: with the remote "**OK** open · Hold **OK** for Settings and home-screen tile", with a controller "**A** Open · Hold **A** Settings and home-screen tile · **Y** Choose services", drawn as your controller's buttons. It follows your last input: press a remote key and it shows the remote's again.
 
@@ -81,7 +82,7 @@ The services only show the remote's controls, so the app teaches the controller'
 
 ![The one-time "Using a controller" card listing A, B, X, Y, the D-pad and L1/R1](screenshots/tv-controller-card.png)
 
-**Any time**, hold **Start** (half a second; a tap still plays or pauses) or press **Select** (View, Create/Share or − on other controllers) for the guide: a panel on the right listing every button and what it does on the current screen ("YouTube · video paused"), with the ones that do nothing there dimmed (R3 when the video has no highlight). It ends with buttons: in a service **CB² settings** (the service's [Settings](#settings) screen), then everywhere **Controller settings** (the [controller settings](#controller-settings)). **Up** and **Down** choose between them (the chosen one is blue, ringed in white), **A** opens it. Any other button closes the guide.
+**Any time**, hold **Start** (half a second; a tap still plays or pauses) or press **Select** (View, Create/Share or − on other controllers) for the guide: a panel on the right listing every button and what it does on the current screen ("YouTube · video paused"), with the ones that do nothing there dimmed (R3 when the video has no highlight). It ends with buttons: in a service **CB² settings** (the service's [Settings](#settings) screen), then everywhere **Controller settings** (the [controller settings](#controller-settings)) and **Report a problem** (see [Reporting a problem](#reporting-a-problem)). **Up** and **Down** choose between them (the chosen one is blue, ringed in white), **A** opens it. Any other button closes the guide.
 
 | Xbox, Shield and other controllers | PlayStation controllers |
 |---|---|
@@ -176,7 +177,11 @@ The overlay shows the title (for an episode the show, season, episode and name),
 
 **If it doesn't work:** the HD player first asks Pluto for 1080p, then for 720p; if neither plays, Pluto's own player plays the title as before (a note says so), from where the HD player was. It never plays worse than Pluto's own player: if the best it could play on your box is no better than Pluto's 576p, Pluto's player takes over at once, from the same place ("HD isn't available on this TV"). To turn the HD player off, use **Play in HD (our own player)** in Pluto TV's [Settings](#settings). Pluto could stop it working at any time.
 
-Not (yet) in the HD player: your watch progress isn't sent to Pluto (Pluto's "Keep watching" doesn't move while you watch in HD), live channels, and phones and tablets.
+**Continue Watching:** the HD player tells Pluto where you are, as Pluto's own player does (about once a minute, and at once when you pause, stop or press Back), so Pluto's **Continue Watching** on this TV and on your other devices picks up from there. It goes to the account Pluto's page uses on this TV (your sign-in, or the guest account Pluto gives the TV), only for titles you played, and only the place you reached.
+
+**If it keeps failing:** when the HD player hands 3 titles in a row back to Pluto's own player on this TV, the next titles go straight to Pluto's player for a day, and a small note says so once. A title that plays in HD, an app update, or turning **Play in HD** off and on in Pluto's settings tries the HD player again at once.
+
+Not (yet) in the HD player: live channels, and phones and tablets.
 
 ### Paramount+ in the app's player
 
@@ -192,7 +197,11 @@ The keys, the overlay, **Subtitles & audio** (Paramount+'s subtitles, usually En
 
 **If it doesn't work:** Paramount+'s own player plays the title as before (a note says so), from where the app's player was, with its ad breaks cut out. It never plays worse than Paramount+'s own player: if your box can only play the title below 1080p, Paramount+'s player takes over at once from the same place ("This TV box can't play it better here"). That is also what happens when the TV's link to the box has no HDMI copy protection (HDCP) at that moment, as with a TV in standby or on another input: Paramount+ only allows its HD versions out over a protected link. To use Paramount+'s own player for everything, turn off **Play movies and shows in the app's player** in Paramount+'s [Settings](#settings); with **Remove ads** off, movies and episodes play there too, with their ads, as you chose. Paramount+ could stop it working at any time.
 
-Not in the app's player: your watch progress isn't sent to Paramount+ ("Continue watching" doesn't move while you watch in the app's player), live TV and trailers. 4K and HDR haven't been seen on screen: both test boxes are on 1080p SDR TVs.
+**Keep Watching:** the player tells Paramount+ where you are every 10 seconds, and at once when you pause, stop or press Back, as Paramount+'s own player does, so **Keep Watching** on every device picks up from there (for the main profile; another profile is untested). Only for titles you played, and only the place you reached.
+
+**If it keeps failing:** when the player hands 3 titles in a row back to Paramount+'s own player on this TV (for example with the TV off, so no HDCP), the next titles go straight to Paramount+'s player for a day, with a small note once. A title that plays in the app's player, an app update, or turning **Play movies and shows in the app's player** off and on tries again at once.
+
+Not in the app's player: live TV and trailers. 4K and HDR haven't been seen on screen: both test boxes are on 1080p SDR TVs.
 
 ## On a phone or tablet
 
@@ -206,6 +215,7 @@ The **Commercial Break²** icon (the white CB² badge on a dark tile) is in the 
 - **Choose services:** which services you use (see below).
 - **Add icons to home screen:** asks the home screen for an icon for each of your services that hasn't one there yet, one after another (icons already on it are skipped).
 - **Check for updates:** looks for a new version now (see [Updates](#updates)). When there is one, the "Update available" bar also shows at the top of the hub.
+- **Report a problem:** tell the developer what went wrong; you see exactly what is sent first (see [Reporting a problem](#reporting-a-problem)).
 - At the foot: the version, and a link to this guide (it opens in your browser).
 
 Long-press the Commercial Break² icon for **Commercial Break² settings** (shown as "CB² settings" on some home screens), which opens the hub too.
@@ -276,7 +286,9 @@ Paramount+'s website can't play movies and episodes on Android: its license serv
 
 To keep movies and episodes on the website instead (they won't play there), turn off **Play movies and shows in the app's player** in Paramount+'s [Settings](#settings). With **Remove ads** off, the player plays the stream Paramount+'s Android TV app is given instead of the title's own.
 
-Not in the app's player: your watch progress isn't sent to Paramount+ ("Continue watching" doesn't move while you watch here), 4K and HDR (untested; it plays up to the screen's size, 1080p on the ZenFone 8), and live TV, which stays on the website.
+**Continue watching:** the player tells Paramount+ where you are every 10 seconds and when you pause or leave, so Paramount+'s "Continue watching" on the website and your other devices picks up from there.
+
+Not in the app's player: 4K and HDR (untested; it plays up to the screen's size, 1080p on the ZenFone 8), and live TV, which stays on the website.
 
 ### Background play
 
@@ -388,3 +400,20 @@ The first update asks you once to allow Commercial Break² to install apps ("Ins
 On a phone with Google Play, **Google Play Protect** may then step in once with "App scan recommended": tap **Scan app**, wait for "This app looks safe" (about 15 seconds), then tap **Install**. ("Don't install app" stops the update; "Install without scanning", under More details, asks for your PIN or fingerprint.)
 
 Versions before 0.5 can't update themselves, so 0.5 has to be installed by hand once (see the README's [Install](../README.md#install)).
+
+## Reporting a problem
+
+Something not working? **Report a problem** sends the developer a short report, and nothing leaves the device until you press **Send**.
+
+- **Where:** on a TV, **Report a problem** below the picker's services, or the last button of the [controller guide](#with-a-game-controller); on a phone, **Report a problem** in the [settings hub](#the-settings-hub). After the app has closed unexpectedly, the next screen asks once: "Commercial Break² closed unexpectedly. Report it?" (**Report** or **Not now**).
+- **The screen:** type what went wrong (optional on a TV), then **Show what's included** to read exactly what will be sent, line by line. **Send** sends it; **Cancel** sends nothing. On a phone, **Copy** puts the report on the clipboard instead.
+- **Sending:** the report opens as a new issue on the project's GitHub page. On a phone it opens in your browser, filled in; check it and press **Submit** (you need a GitHub account). If the log was too long for the link, **Share the full log** saves or sends it as a file to attach. On a TV a QR code appears: scan it with your phone's camera to open the same issue there. (When the project's report service is running, **Send** files the issue directly and shows its number, and on a TV a QR code to follow it.)
+
+**What a report contains, and privacy.** GitHub issues are **public**: anyone can read a report. So it contains nothing personal:
+
+- what you typed;
+- the app's version, the device's make and model, its Android and WebView versions, its copy protection (Widevine level and HDCP) and screen;
+- which services and settings are on, how the app's player has done lately, and when each ad blocker last did its work;
+- the app's own log of the last 30 minutes (what it did: services opened, settings changed, the player's quality and fallbacks, blocked ad requests, errors), and the last crash's error, if there was one.
+
+The log is kept on this device only, in the app's private storage, and is cut to the last 30 minutes as it goes. Before a line is even written, the app takes out e-mail addresses, sign-ins, tokens and cookies, account, device and title ids, web addresses' details, and the names of the titles you watch in the app's player (they become "<pluto episode>", "<paramount film>" and so on). It has no other apps' logs, and no messages from the services' pages except the app's own. Nothing is sent automatically.
