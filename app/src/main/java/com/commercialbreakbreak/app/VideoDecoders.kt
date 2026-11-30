@@ -123,5 +123,5 @@ object VideoDecoders {
      * reading its types, Display.Mode.getSupportedHdrTypes, lists them anyway.
      */
     @Suppress("DEPRECATION") // Display.HdrCapabilities.getSupportedHdrTypes from API 34
-    private fun hdrTypes(display: Display): IntArray = display.hdrCapabilities?.supportedHdrTypes ?: intArrayOf()
+    fun hdrTypes(display: Display): IntArray = display.hdrCapabilities?.supportedHdrTypes ?: intArrayOf()
 }
