@@ -46,10 +46,19 @@ object Links {
      */
     private val SIGN_IN_PAGES = SignInPopup.SIGN_IN_HOSTS + listOf("consent.google.com", "myaccount.google.com", "accounts.youtube.com")
 
+    /** Facebook's sign-in pages (its other pages, an artist's, are links out): login, OAuth dialogs. */
+    private val FACEBOOK_SIGN_IN = Regex("""^/(v[\d.]+/)?(dialog|login|oauth|connect|checkpoint|recover)([/.?]|$)""")
+
+    /** True if [path] on a sign-in provider's [host] is a sign-in's page: Google's and Apple's all are, Facebook's only its sign-in. */
+    private fun signInPath(host: String, path: String) = !within(host, listOf("facebook.com")) || FACEBOOK_SIGN_IN.containsMatchIn(path)
+
+    private fun path(url: String) = "/" + url.substringAfter("://").substringAfter("/", "").substringBefore("?").substringBefore("#")
+
     /** Redirect wrappers in front of links out of a site: the host (and subdomains), path, and the parameter with the target. */
     private val WRAPPERS = listOf(
         Triple("youtube.com", "/redirect", "q"),
         Triple("gate.sc", "/", "url"),
+        Triple("go.bsky.app", "/redirect", "u"),
         Triple("l.facebook.com", "/l.php", "u"),
         Triple("google.com", "/url", "q"),
     )
@@ -64,9 +73,10 @@ object Links {
             when {
                 host.isEmpty() -> Kind.APP
                 within(host, APP_STORES) -> Kind.APP
-                within(host, own) -> Kind.OWN
-                within(host, SIGN_IN_PAGES) -> Kind.SIGN_IN
+                // Before the service's own: Bluesky's go.bsky.app is on its own domain.
                 within(host, redirectors) -> Kind.REDIRECTOR
+                within(host, own) -> Kind.OWN
+                within(host, SIGN_IN_PAGES) && signInPath(host, path(url)) -> Kind.SIGN_IN
                 else -> Kind.OUTSIDE
             },
             url,
@@ -111,7 +121,7 @@ object Links {
 
     /** The target of a redirect wrapper's link, if [url] is one and its target is a web address. */
     private fun unwrap(url: String, host: String): String? {
-        val path = "/" + url.substringAfter("://").substringAfter("/", "").substringBefore("?").substringBefore("#")
+        val path = path(url)
         val (_, _, param) = WRAPPERS.firstOrNull { (domain, wrapperPath, _) -> within(host, listOf(domain)) && path == wrapperPath }
             ?: return null
         val query = url.substringAfter("?", "").substringBefore("#")

@@ -31,6 +31,7 @@ val socialServices = listOf(
         id = "bluesky",
         url = "https://bsky.app/",
         backKey = KeyEvent.KEYCODE_ESCAPE,
-        phone = Service.Phone(url = "https://bsky.app/", domains = listOf("bsky.app")),
+        // Links out go through go.bsky.app/redirect.
+        phone = Service.Phone(url = "https://bsky.app/", domains = listOf("bsky.app"), redirectors = listOf("go.bsky.app")),
     ),
 ).associateBy { it.id }

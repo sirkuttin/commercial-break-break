@@ -40,6 +40,11 @@ class LinksTest {
         assertEquals(Kind.OUTSIDE, kind("https://eviltubitv.com/"))
         assertEquals(Kind.OUTSIDE, kind("https://accounts.google.com.evil.com/"))
         assertEquals(Kind.OUTSIDE, kind("https://user@evil.com:8080/tubitv.com"))
+        // Facebook's pages other than its sign-in's (an artist's page) are links out.
+        assertEquals(Kind.OUTSIDE, kind("https://facebook.com/kendricklamar/"))
+        assertEquals(Kind.OUTSIDE, kind("https://www.facebook.com/dialogue-band"))
+        assertEquals(Kind.SIGN_IN, kind("https://www.facebook.com/login.php?next=x"))
+        assertEquals(Kind.SIGN_IN, kind("https://m.facebook.com/dialog/oauth?client_id=1"))
     }
 
     @Test
@@ -124,6 +129,19 @@ class LinksTest {
         assertEquals(Links.Decision(Go.BROWSER, "https://www.instagram.com/artist"), Links.decide(out, "https://m.soundcloud.com/artist", sc, emptyList()))
         val home = "https://gate.sc/?url=https%3A%2F%2Fsoundcloud.com%2Fother&token=abc"
         assertEquals(Go.STAY, Links.decide(home, "https://m.soundcloud.com/artist", sc, emptyList()).go)
+    }
+
+    @Test
+    fun blueskyRedirectsAreUnwrappedOrFollowed() {
+        val own = listOf("bsky.app", "bsky.app")
+        val short = listOf("go.bsky.app")
+        assertEquals(
+            Links.Link(Kind.OUTSIDE, "https://buff.ly/abc"),
+            Links.classify("https://go.bsky.app/redirect?u=https%3A%2F%2Fbuff.ly%2Fabc&src=x", own, short),
+        )
+        // Its shortener's other links wait for the redirect, though it is on Bluesky's own domain.
+        assertEquals(Kind.REDIRECTOR, Links.classify("https://go.bsky.app/other", own, short).kind)
+        assertEquals(Kind.OWN, Links.classify("https://bsky.app/profile/bsky.app", own, short).kind)
     }
 
     @Test
