@@ -252,9 +252,24 @@ object RemoteConfig {
             temp.delete()
             Log.w(TAG, "couldn't store the config")
         }
+        Log.i(TAG, "config ${config.serial} taken (${config.off.size} off, ${config.values.size} values)")
+        take(config)
+        return true
+    }
+
+    /**
+     * Screens to tell when a fetched config is taken (on the fetching thread): an open service
+     * re-reads its settings, so one that waited for the config's values (Paramount+'s players) turns
+     * on in the page already open. Up to 0.9.0 it didn't: on the first run after an update, the
+     * service opened before the config came, and its movies and episodes stayed on the website
+     * (3304 on phones) until it was opened again.
+     */
+    val taken = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+
+    /** Puts [config] in effect and tells [taken]. */
+    internal fun take(config: Config) {
         loaded = config
         synchronized(logged) { logged.clear() }
-        Log.i(TAG, "config ${config.serial} taken (${config.off.size} off, ${config.values.size} values)")
-        return true
+        for (listener in taken) runCatching { listener() }.onFailure { Log.w(TAG, "config listener failed", it) }
     }
 }

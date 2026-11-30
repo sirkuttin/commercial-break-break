@@ -118,4 +118,32 @@ class RemoteConfigTest {
         assertFalse(RemoteConfig.replaces(one, two))
         assertTrue(RemoteConfig.replaces(one, null))
     }
+
+    /**
+     * The 0.9.0 regression (ZenFone 8, Paramount+ "error code: 3304"): on the first run after an
+     * update there is no stored config, so the open service read paramount.nativePlayer as "Not
+     * available yet" and never added the hand-over script; the config fetched moments later wasn't
+     * passed on, and Resume played in the website. A config taken must tell the open screens, and
+     * turn on what waited for its values.
+     */
+    @Test
+    fun takenConfigTellsOpenScreensAndTurnsOnWhatWaited() {
+        val before = RemoteConfig.NONE
+        assertEquals(RemoteConfig.WAITING, before.offReason("paramount", ParamountNative.MOD))
+        val keys = mapOf("paramount.salt" to "0".repeat(64), "paramount.prefix" to "1|", "paramount.secret" to "s")
+        val config = RemoteConfig.Config(5, null, null, emptyMap(), keys)
+        var told = 0
+        val listener: () -> Unit = {
+            told++
+            assertNull(RemoteConfig.current().offReason("paramount", ParamountNative.MOD))
+        }
+        RemoteConfig.taken.add(listener)
+        try {
+            RemoteConfig.take(config)
+        } finally {
+            RemoteConfig.taken.remove(listener)
+        }
+        assertEquals(1, told)
+        assertNull(RemoteConfig.current().offReason("paramount", ParamountNative.TV_MOD))
+    }
 }

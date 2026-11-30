@@ -237,6 +237,8 @@ abstract class ServiceActivity : Activity() {
             Look.lightBarIcons(window) // the page sits below the status bar, on black
             if (service.id == "paramount") watchParamount()
         }
+        // Before the update check, which may fetch the config (see configTaken).
+        RemoteConfig.taken.add(configTaken)
         Updates.onOpen(this)
         SleepTimer.prefs(this).registerOnSharedPreferenceChangeListener(sleepTimerChanged)
         watchSleepTimer()
@@ -696,6 +698,14 @@ abstract class ServiceActivity : Activity() {
     private val sleepTimerChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> watchSleepTimer() }
 
     /**
+     * A config taken while the service is open may turn settings on or off (Paramount+'s players wait
+     * for its keys): the page gets them at once, as after a change in Settings (see [RemoteConfig.taken]).
+     */
+    private val configTaken: () -> Unit = {
+        runOnUiThread { if (::view.isInitialized && !isDestroyed) applyMods() }
+    }
+
+    /**
      * Waits for the sleep timer (see [SleepTimer]), however it was started: from this service's Mods
      * screen, or another's while this one plays in the background.
      */
@@ -731,6 +741,7 @@ abstract class ServiceActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(sleep)
+        RemoteConfig.taken.remove(configTaken)
         if (::view.isInitialized) SleepTimer.prefs(this).unregisterOnSharedPreferenceChangeListener(sleepTimerChanged)
         backgroundPlay?.close()
         phoneRequests?.let { Requests.forget(it) }
