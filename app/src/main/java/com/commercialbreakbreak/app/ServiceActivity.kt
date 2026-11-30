@@ -225,6 +225,7 @@ abstract class ServiceActivity : Activity() {
             // Listened for even with the mod off: the mod can be turned on while the service is open.
             if (service.chapters) watchChapters()
             if (service.id == "pluto") watchPluto()
+            if (service.id == "paramount") watchParamountTv()
             setContentView(FrameLayout(this).apply {
                 addView(view)
                 addView(hints, ButtonHints.overlayParams())
@@ -289,6 +290,21 @@ abstract class ServiceActivity : Activity() {
             if (!isMainFrame || !ParamountNative.enabled(service, mods, tv)) return@addWebMessageListener
             val request = message.data?.let { ParamountNative.parse(it) } ?: return@addWebMessageListener
             ParamountNative.play(this, request, view.settings.userAgentString) { ending -> answerPage(reply, ending) }
+        }
+    }
+
+    /**
+     * TVs: Paramount+'s movies and episodes go to the app's own player (see [ParamountNative],
+     * paramount-tv-native.js): the page asks over cb2Paramount, holding its licence token request,
+     * and hears how it ended as it shows again (it plays the title itself if the player couldn't).
+     * Listened for even with the mod off: the mod can be turned on while the service is open.
+     */
+    private fun watchParamountTv() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        WebViewCompat.addWebMessageListener(view, "cb2Paramount", setOf(service.origin)) { _, message, _, isMainFrame, reply ->
+            if (!isMainFrame || !ParamountNative.tvEnabled(service, mods, tv)) return@addWebMessageListener
+            val request = message.data?.let { ParamountNative.parseTv(it) } ?: return@addWebMessageListener
+            ParamountNative.playTv(this, request, view.settings.userAgentString) { ending -> answerPage(reply, ending) }
         }
     }
 
@@ -427,6 +443,11 @@ abstract class ServiceActivity : Activity() {
         }, if (PlutoNative.enabled(service, mods, tv)) {
             // Pluto on a TV with hardware Widevine: movies and episodes go to the HD player (see watchPluto).
             "(() => {\n$prelude${assets.open("page/${PlutoNative.SCRIPT}").use { it.readBytes().decodeToString() }}\n})();"
+        } else {
+            null
+        }, if (ParamountNative.tvEnabled(service, mods, tv)) {
+            // Paramount+ on a TV with hardware Widevine: movies and episodes go to the app's player (see watchParamountTv).
+            "(() => {\n$prelude${assets.open("page/${ParamountNative.TV_SCRIPT}").use { it.readBytes().decodeToString() }}\n})();"
         } else {
             null
         }, if (view is BackgroundPlay.PageView) {

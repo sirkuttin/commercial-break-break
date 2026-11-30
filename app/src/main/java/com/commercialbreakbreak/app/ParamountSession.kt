@@ -16,7 +16,8 @@ import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Paramount+ as its Android TV app, for the app's own player on phones ([ParamountSource]).
+ * Paramount+ as its Android TV app, for the app's own player ([ParamountSource]). On TVs the TV
+ * page's own sign-in is used for the token (see [pageCookies]); what follows is the phones' sign-in.
  *
  * Why: Paramount+'s licence server (Irdeto) only grants Widevine licences to Android for the tokens of
  * its Android apps. The website's token is refused to Android's Widevine at any level, WebView's
@@ -129,20 +130,33 @@ object ParamountSession {
     data class Token(val session: String, val license: String, val streamingUrl: String?)
 
     /**
-     * The Android TV session token for [contentId] (network: background thread). Throws
-     * [NotSignedIn] if Paramount+ no longer takes the app's sign-in.
+     * The Android TV session token for [contentId] (network: background thread), asked with the
+     * app's own sign-in (phones), or with [pageCookies], the TV page's (TVs: its sign-in is the TV
+     * app's, which the apps API takes as it is). Throws [NotSignedIn] if Paramount+ doesn't take the
+     * sign-in (the app's own is then forgotten).
+     *
+     * Asked plainly, as the Android TV app does, the token names the Android TV stream: one Period
+     * without ads, with Dolby Vision, HDR10 and SDR versions up to 2160p. (The TV page asks it with
+     * the PS4 profile's platform and model, which gets a stream without the 1440p and 2160p versions
+     * and the parameters for Google's DAI, which puts the ads in.)
      */
     @Throws(IOException::class)
-    fun token(context: Context, contentId: String): Token {
-        val cookies = prefs(context).getString(COOKIES, null) ?: throw NotSignedIn()
+    fun token(context: Context, contentId: String, pageCookies: String? = null): Token {
+        val cookies = pageCookies ?: prefs(context).getString(COOKIES, null) ?: throw NotSignedIn()
         val answer = request("$API/v3.1/androidtv/irdeto-control/session-token.json?contentId=${enc(contentId)}&locale=en-US&at=${enc(appToken())}", cookies)
         val json = JSONObject(answer.body)
         if (json.has("isLoggedIn") && !json.optBoolean("isLoggedIn")) {
-            unlink(context)
+            if (pageCookies == null) unlink(context)
             throw NotSignedIn()
         }
         return parseToken(json) ?: throw IOException("no session token: ${json.optString("errors").take(120)}")
     }
+
+    /**
+     * TVs: the TV page's sign-in, WebView's cookies for Paramount+ (the TV web app signs in to the
+     * apps API with a code, as a TV), or null if it has none. Sent only with the token request.
+     */
+    fun pageCookies(): String? = CookieManager.getInstance().getCookie(ORIGIN)?.takeIf { it.isNotBlank() }
 
     fun parseToken(json: JSONObject): Token? {
         val session = json.optString("ls_session").ifEmpty { return null }

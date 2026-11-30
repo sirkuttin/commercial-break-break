@@ -167,8 +167,9 @@ object Mods {
             healthDays = 7,
         ),
         Mod(
-            // TVs: paramount-ads.js cuts the breaks out of the TV app's stream. Phones: read by the app's
-            // player (ParamountSource), which then plays the title's own stream, which has no ads.
+            // TVs: paramount-ads.js cuts the breaks out of the TV app's stream, and the app's player
+            // (paramount.tvPlayer) is used only while this is on (its stream has none). Phones: read by
+            // the app's player (ParamountSource), which then plays the title's own stream, which has no ads.
             id = ParamountNative.ADS, services = setOf("paramount"), group = Group.ADS,
             title = "Remove ads",
             summary = NO_AD_BREAKS,
@@ -306,6 +307,15 @@ object Mods {
             title = "Play movies and shows in the app's player",
             summary = "Movies and shows play here (the website can't). Links to your account once, like a TV.",
             phoneAssets = listOf("paramount-native.js"),
+            riskLine = "Paramount+ could stop it working at any time.",
+        ),
+        // TVs: read by the app (ServiceActivity, ParamountNative): paramount-tv-native.js is added to
+        // Paramount+'s pages only while it and Remove ads are on and the device has hardware
+        // Widevine (L1); elsewhere the TV app's own player plays everything, as before.
+        Mod(
+            id = ParamountNative.TV_MOD, services = setOf("paramount"), phone = false, group = Group.PLAYBACK,
+            title = "Play movies and shows in the app's player",
+            summary = "No ad breaks, up to 4K and HDR where your TV allows, with picture-in-picture. Live TV stays in Paramount+'s player.",
             riskLine = "Paramount+ could stop it working at any time.",
         ),
         Mod(

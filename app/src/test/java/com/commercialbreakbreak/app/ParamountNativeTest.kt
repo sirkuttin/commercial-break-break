@@ -100,14 +100,52 @@ class ParamountNativeTest {
     }
 
     @Test
-    fun theSettingsArePhoneOnlyPlayerAndPhoneAds() {
+    fun theSettingsAreAPlayerForEachFormFactorAndAdsForBoth() {
         val player = Mods.byId(ParamountNative.MOD)!!
         assertTrue(player.appliesTo("paramount", tv = false))
         assertFalse(player.appliesTo("paramount", tv = true))
         assertTrue(player.default(tv = false))
         assertNotNull(player.riskLine)
+        val tvPlayer = Mods.byId(ParamountNative.TV_MOD)!!
+        assertTrue(tvPlayer.appliesTo("paramount", tv = true))
+        assertFalse(tvPlayer.appliesTo("paramount", tv = false))
+        assertTrue(tvPlayer.default(tv = true))
+        assertEquals(player.title, tvPlayer.title)
+        assertEquals(player.riskLine, tvPlayer.riskLine)
         val ads = Mods.byId(ParamountNative.ADS)!!
         assertTrue(ads.appliesTo("paramount", tv = false))
         assertTrue(ads.appliesTo("paramount", tv = true))
+    }
+
+    @Test
+    fun aTvEpisodeHandOverGivesItsSeriesNumbersAndStart() {
+        val request = ParamountNative.parseTv("""{"type":"title","contentId":"kIDlVhoF0qb18G4ugh0_holK_mxEhBY5","start":150,"restart":false,
+            "title":{"name":"Stick or Twist","series":"MobLand","season":"1","episode":"1","showId":"955369957","fullEpisode":true,"mediaType":"Full Episode","live":false}}""")!!
+        assertEquals("MobLand", request.title.heading)
+        assertEquals("S1 E1 · Stick or Twist", request.title.detail)
+        assertEquals("955369957", request.title.showId)
+        assertEquals(150L, request.pageStart)
+        assertFalse(request.restart)
+    }
+
+    @Test
+    fun aTvFilmHasNoSeriesLineAndNoStartAtZero() {
+        val request = ParamountNative.parseTv("""{"type":"title","contentId":"ALVE01KZYT03JWE92VR0HVJ0PPJM5J","start":0,"restart":true,
+            "title":{"name":"Scary Movie (2026) - Extended Cut","fullEpisode":false,"mediaType":"Movie","showId":"123"}}""")!!
+        assertEquals("Scary Movie (2026) - Extended Cut", request.title.heading)
+        assertNull(request.title.detail)
+        assertNull(request.title.showId)
+        assertNull(request.pageStart)
+        assertTrue(request.restart)
+        // Details missing (a title the page didn't describe): still its id, no name.
+        assertEquals("", ParamountNative.parseTv("""{"type":"title","contentId":"ALVE01KZYT03JWE92VR0HVJ0PPJM5J","start":null}""")!!.title.name)
+    }
+
+    @Test
+    fun anOddTvHandOverIsRefused() {
+        assertNull(ParamountNative.parseTv("""{"type":"play","contentId":"kIDlVhoF0qb18G4ugh0_holK_mxEhBY5"}"""))
+        assertNull(ParamountNative.parseTv("""{"type":"title","contentId":"a b"}"""))
+        assertNull(ParamountNative.parseTv("""{"type":"title"}"""))
+        assertNull(ParamountNative.parseTv("nonsense"))
     }
 }
