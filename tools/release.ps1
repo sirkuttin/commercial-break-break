@@ -8,15 +8,20 @@ collects the files to publish.
   tools/release.ps1 -Version 0.9.1 -Prerelease     # the same, as a GitHub pre-release (beta)
   tools/release.ps1 -Version 0.9.1 -Publish        # and publish: commit, push, gh release create
   tools/release.ps1 -NoBump                        # rebuild and check the current version only
+  tools/release.ps1 -Version 0.9.1 -Targeted steps.txt -PrecheckDevices onn,pixel,shield
+  tools/release.ps1 -Version 0.9.1 -SkipPrecheck   # without the pre-release check
 
 Steps (see docs/development.md, Releasing):
  1. Checks the working tree is clean, the new version is later than the current one, and the
     release keystore is set up as the build reads it (cb2.storeFile, cb2.storePassword,
     cb2.keyAlias and cb2.keyPassword in local.properties, else the CB2_* environment variables):
     the file exists, opens with its password, and its key has the release certificate.
+    Then, the first real step, the pre-release check, tools/qa/precheck.ps1 (unless
+    -SkipPrecheck): the tests, the release build at the current version and the scripted smoke
+    test on the devices, about 10 minutes; the release stops if anything in it fails.
  2. Raises versionCode by one and sets versionName in app/build.gradle.kts (not with -NoBump).
  3. Runs the unit tests (gradlew testDebugUnitTest) and the page-script tests (node
-    tools/test-pages.mjs, when Node is installed).
+    tools/test-pages.mjs, when Node is installed), unless the pre-release check just ran them.
  4. Builds the release (gradlew assembleRelease) and checks the APK: its package, versionCode and
     versionName, and that it is signed with the release key alone (certificate SHA-256
     8b:f1:b4:09...9e:a9:a3). Without the release keystore the build is signed with the debug key
@@ -41,17 +46,19 @@ param(
     # Leave the version as it is: rebuild and check the current one.
     [switch] $NoBump,
     # Release notes (a Markdown file) for gh release create.
-    [string] $Notes
+    [string] $Notes,
+    # Don't run the pre-release check (tools/qa/precheck.ps1) first.
+    [switch] $SkipPrecheck,
+    # For the pre-release check: its devices (default onn, pixel, zen10) and its targeted steps file.
+    [string[]] $PrecheckDevices,
+    [string] $Targeted
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-# The release certificate's SHA-256 (docs/development.md, Signing). Every release is signed with it.
-$ReleaseCert = '8bf1b4095e4fa98f1930c6786a1559b192737b8784a5576d8bd0f084929ea9a3'
-$Package = 'com.commercialbreakbreak.app'
-
 $repo = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'apk-check.ps1') # $ReleaseCert, $Package, Sdk, BuildTool, Assert-ReleaseApk
 $gradleFile = Join-Path $repo 'app\build.gradle.kts'
 $gradlew = Join-Path $repo $(if ($IsWindows -or $env:OS -eq 'Windows_NT') { 'gradlew.bat' } else { 'gradlew' })
 
@@ -61,30 +68,6 @@ function Fail([string] $text) { throw "release: $text" }
 function Run([string] $exe, [string[]] $arguments) {
     & $exe @arguments
     if ($LASTEXITCODE -ne 0) { Fail "$(Split-Path -Leaf $exe) $($arguments -join ' ') failed (exit $LASTEXITCODE)" }
-}
-
-# The Android SDK: local.properties' sdk.dir, else ANDROID_HOME / ANDROID_SDK_ROOT, else the default.
-function Sdk {
-    $props = Join-Path $repo 'local.properties'
-    if (Test-Path $props) {
-        $line = Get-Content $props | Where-Object { $_ -match '^\s*sdk\.dir\s*=' } | Select-Object -First 1
-        if ($line) { return ($line -replace '^\s*sdk\.dir\s*=\s*', '' -replace '\\:', ':' -replace '\\\\', '\').Trim() }
-    }
-    foreach ($candidate in @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, (Join-Path $env:LOCALAPPDATA 'Android\Sdk'))) {
-        if ($candidate -and (Test-Path $candidate)) { return $candidate }
-    }
-    Fail 'no Android SDK found (sdk.dir in local.properties, or ANDROID_HOME)'
-}
-
-function BuildTool([string] $name) {
-    $dir = Get-ChildItem (Join-Path (Sdk) 'build-tools') -Directory |
-        Sort-Object { [version]($_.Name -replace '[^0-9.].*$', '') } | Select-Object -Last 1
-    if (-not $dir) { Fail 'no build-tools in the Android SDK' }
-    foreach ($candidate in @("$name.bat", "$name.exe", $name)) {
-        $path = Join-Path $dir.FullName $candidate
-        if (Test-Path $path) { return $path }
-    }
-    Fail "no $name in $($dir.FullName)"
 }
 
 # A release signing setting as the build reads it (app/build.gradle.kts, releaseSigning):
@@ -179,6 +162,18 @@ try {
         Write-Warning "$tag is already released: this only rebuilds and checks it"
     }
 
+    # The pre-release check: tests, the release build at the current version, and the devices.
+    $prechecked = $false
+    if (-not $SkipPrecheck) {
+        Step 'Pre-release check (tools/qa/precheck.ps1; -SkipPrecheck leaves it out)'
+        $precheckArgs = @{}
+        if ($PrecheckDevices) { $precheckArgs.Devices = $PrecheckDevices }
+        if ($Targeted) { $precheckArgs.Targeted = (Resolve-Path $Targeted).Path }
+        & (Join-Path $PSScriptRoot 'qa\precheck.ps1') @precheckArgs
+        if ($LASTEXITCODE -ne 0) { Fail "the pre-release check failed (exit $LASTEXITCODE): see its results.md above" }
+        $prechecked = $true
+    }
+
     # ---- 2. Version --------------------------------------------------------------------------
 
     if (-not $NoBump) {
@@ -191,14 +186,18 @@ try {
 
     # ---- 3. Tests ----------------------------------------------------------------------------
 
-    Step 'Unit tests'
-    Run $gradlew @('-q', 'testDebugUnitTest')
-    Write-Host 'unit tests passed'
-    if (Get-Command node -ErrorAction SilentlyContinue) {
-        Step 'Page-script tests'
-        Run 'node' @((Join-Path $repo 'tools\test-pages.mjs'))
+    if ($prechecked) {
+        Write-Host 'unit and page-script tests: passed in the pre-release check'
     } else {
-        Write-Warning 'Node not installed: page-script tests (tools/test-pages.mjs) skipped'
+        Step 'Unit tests'
+        Run $gradlew @('-q', 'testDebugUnitTest')
+        Write-Host 'unit tests passed'
+        if (Get-Command node -ErrorAction SilentlyContinue) {
+            Step 'Page-script tests'
+            Run 'node' @((Join-Path $repo 'tools\test-pages.mjs'))
+        } else {
+            Write-Warning 'Node not installed: page-script tests (tools/test-pages.mjs) skipped'
+        }
     }
 
     # ---- 4. Build and check ------------------------------------------------------------------
@@ -211,19 +210,7 @@ try {
     if (-not (Test-Path $mapping)) { Fail "no R8 mapping at $mapping" }
 
     Step 'Checking the APK'
-    $badging = & (BuildTool 'aapt2') dump badging $apk | Select-Object -First 1
-    $expected = "package: name='$Package' versionCode='$code' versionName='$Version'"
-    if (-not $badging.StartsWith($expected)) { Fail "the APK says`n  $badging`nnot`n  $expected" }
-    Write-Host $expected
-
-    $certs = & (BuildTool 'apksigner') verify --print-certs $apk
-    if ($LASTEXITCODE -ne 0) { Fail "apksigner couldn't verify the APK:`n$($certs -join "`n")" }
-    $digests = @($certs | Select-String 'certificate SHA-256 digest: ([0-9a-f]+)' | ForEach-Object { $_.Matches[0].Groups[1].Value })
-    if ($digests.Count -ne 1 -or $digests[0] -ne $ReleaseCert) {
-        Fail ("the APK isn't signed with the release key alone. Its certificates: $($digests -join ', '). " +
-            'Set cb2.storeFile and the passwords in local.properties (docs/development.md, Signing).')
-    }
-    Write-Host "signed with the release key ($($ReleaseCert.Substring(0, 8))...$($ReleaseCert.Substring(56)))"
+    try { Assert-ReleaseApk $apk $code $Version } catch { Fail $_.Exception.Message }
 
     # ---- 5. Files ----------------------------------------------------------------------------
 

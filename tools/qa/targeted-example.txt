@@ -1,0 +1,12 @@
+# Targeted steps for tools/qa/precheck.ps1 -Targeted <file> (Stage 3): one per line,
+#   kind | timeout s | device script and its arguments | what it checks
+# kind: tv, phone or any. TV steps run on the onn first, then the other TVs; phone steps on the
+# phones at once. Scripts are in tools/qa/device; each gets SHOT=<file> for its screenshot and ends
+# with result=pass or result=fail <reason>. Write one of these per release, from its commits.
+tv    | 60  | settings.sh tv 0 | the picker's tile sheet opens Settings (the service opened last)
+phone | 60  | settings.sh phone "Pluto TV" | Settings opens from the hub
+# Playing a title in the app's own player (Pluto TV's HD player, Paramount+ on TVs): play.sh opens
+# the service, presses the keys, and checks the player opens and plays (the CB2player resolution and
+# fallback lines). The keys depend on where the service opens (Pluto TV opens on the channel or page
+# it showed last), so find them on the device first (tools/qa/dev.sh shot / key) and put them here:
+# tv  | 150 | play.sh PlutoCB2 "<keys to an on-demand title, then OK on Play>" 30 | Pluto plays in the HD player, 1080p on the onn
