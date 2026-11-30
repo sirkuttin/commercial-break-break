@@ -98,6 +98,13 @@ object PlutoSession {
         return null
     }
 
+    /**
+     * A movie's or episode's picture on Pluto's image server (its 16:9 still, scaled to 640 wide), for
+     * the media notification; null for an id that isn't Pluto's (24 hex digits).
+     */
+    fun artwork(contentId: String): String? =
+        if (Regex("[0-9a-f]{24}").matches(contentId)) "https://images.pluto.tv/episodes/$contentId/screenshot16_9.jpg?w=640" else null
+
     /** The next-episode request (Pluto's own "up next"), for an episode of show [showId]. */
     fun nextItemUrl(contentId: String, showId: String, appToken: String): String =
         "$ORIGIN/apps-api/v3.0/lg/video/autoplay/next-item.json?contentId=${enc(contentId)}" +

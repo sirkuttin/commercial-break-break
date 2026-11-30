@@ -42,6 +42,8 @@ class PhoneHomeActivity : Activity() {
 
     private lateinit var services: LinearLayout
     private lateinit var updateSlot: LinearLayout
+    /** "Allow notifications", while the app may not show them (see [fillNotifications]). */
+    private lateinit var notifySlot: LinearLayout
     private lateinit var pins: PinQueue
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,6 +71,7 @@ class PhoneHomeActivity : Activity() {
         if (!::pins.isInitialized) return
         // The choice may have changed meanwhile (Choose services, or a service icon's menu).
         fillServices()
+        fillNotifications()
         pins.onResume()
         // As the TV picker: the "Update available" bar above the list (once; Updates.prompt skips a second).
         Updates.onOpen(this) { bar -> updateSlot.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48))) }
@@ -88,6 +91,7 @@ class PhoneHomeActivity : Activity() {
 
     private fun layout(): View {
         updateSlot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        notifySlot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         services = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -97,6 +101,7 @@ class PhoneHomeActivity : Activity() {
             addView(Look.text(context, "Your services", 24f, bold = true), params(top = 18))
             addView(Look.text(context, "Tap one to open it. Settings changes what Commercial Break² does in it.", 14f, Look.DIM), params(top = 4))
             addView(services, params(top = 12))
+            addView(notifySlot, params(top = 0))
             addView(action("Choose services", "Which services you use, and their icons") { startActivity(PhoneSetupActivity.choose(this@PhoneHomeActivity)) }, params(top = 16))
             addView(action("Add icons to home screen", "A home-screen icon for each service that has none") { addIcons() }, params(top = 8))
             addView(action("Check for updates", null) { Updates.checkNow(this@PhoneHomeActivity) }, params(top = 8))
@@ -196,6 +201,26 @@ class PhoneHomeActivity : Activity() {
         setOnClickListener { onClick() }
         addView(Look.text(context, title, 16f, bold = true))
         if (line != null) addView(Look.text(context, line, 13f, Look.DIM))
+    }
+
+    /**
+     * Background play's controls are a notification (the websites' and the app's own player's):
+     * while the app may not show notifications (refused when Android asked, or turned off since),
+     * a card here opens the app's notification settings. Gone once they are allowed.
+     */
+    private fun fillNotifications() {
+        notifySlot.removeAllViews()
+        if (BackgroundPlay.notificationsAllowed(this)) return
+        notifySlot.addView(action("Allow notifications",
+            "Background play's controls (play, pause, the title) show as a notification. Notifications are off for the app.") {
+            val settings = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+            try {
+                startActivity(settings)
+            } catch (_: ActivityNotFoundException) {
+                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+        }, params(top = 16))
     }
 
     private fun open(s: ServiceChoice.PhoneService) {

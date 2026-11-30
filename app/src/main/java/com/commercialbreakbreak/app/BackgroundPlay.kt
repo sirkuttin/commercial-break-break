@@ -93,7 +93,7 @@ class BackgroundPlay(private val activity: Activity, private val view: PageView,
         }
         if (state.playing) {
             view.keepShown = true
-            askForNotifications()
+            askForNotifications(activity)
         }
         PlaybackService.update(activity, this, state)
     }
@@ -117,21 +117,29 @@ class BackgroundPlay(private val activity: Activity, private val view: PageView,
     /** The activity is closing: its video stops with it, and so does the notification. */
     fun close() = PlaybackService.closed(this)
 
-    /**
-     * Android 13 and later ask before an app shows notifications: asked once, the first time a video
-     * plays (with the app in front). Without it background play still works, but Android may leave
-     * the media notification out of the notification shade.
-     */
-    private fun askForNotifications() {
-        if (Build.VERSION.SDK_INT < 33) return
-        if (activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
-        val prefs = activity.getSharedPreferences("background-play", Activity.MODE_PRIVATE)
-        if (prefs.getBoolean("asked", false) || !activity.hasWindowFocus()) return
-        prefs.edit().putBoolean("asked", true).apply()
-        activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-    }
+    companion object {
+        private const val TAG = "CB2"
 
-    private companion object {
-        const val TAG = "CB2"
+        /**
+         * Android 13 and later ask before an app shows notifications: asked once for the whole app,
+         * the first time something plays with background play (a website's video, or the app's own
+         * player), with the app in front. Without it background play still works, but Android may
+         * leave the media notification out of the notification shade (the phone hub then offers
+         * "Allow notifications", see [PhoneHomeActivity]).
+         */
+        fun askForNotifications(activity: Activity) {
+            if (Build.VERSION.SDK_INT < 33) return
+            if (activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+            val prefs = activity.getSharedPreferences("background-play", Activity.MODE_PRIVATE)
+            // Not while a dialog or the system's bars have the focus: the next time asks.
+            if (prefs.getBoolean("asked", false) || !activity.hasWindowFocus()) return
+            Log.i(TAG, "asking to show notifications (background play)")
+            prefs.edit().putBoolean("asked", true).apply()
+            activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+
+        /** True if the app may show notifications (on Android 13 and later, only once allowed). */
+        fun notificationsAllowed(context: Context): Boolean =
+            context.getSystemService(android.app.NotificationManager::class.java)?.areNotificationsEnabled() != false
     }
 }

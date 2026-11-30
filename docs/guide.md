@@ -268,7 +268,8 @@ Paramount+'s website can't play movies and episodes on Android: its license serv
 
 - **Where it starts:** where you left it in the app, or where Paramount+'s "Continue watching" says if you watched it elsewhere since.
 - **Next episode:** at the end of an episode, a card offers the next one and starts it after 10 seconds.
-- **Picture-in-picture:** go Home while it plays and it shrinks into a corner and plays on. Open **Paramount+ CB²** again and it comes back full screen.
+- **Picture-in-picture:** go Home while it plays and it shrinks into a corner and plays on. Open **Paramount+ CB²** again (or tap its notification) and it comes back full screen. Closing the small window stops it.
+- **Background play:** a media notification shows what plays, also on the lock screen, and the sound goes on with the screen off (see [Background play](#background-play)).
 - **Subtitles & audio:** Paramount+'s subtitles (most titles have English) and its audio languages; your choice is kept.
 - **If it doesn't play,** the player says so instead of an error code, and **Close** takes you back to the website.
 
@@ -278,18 +279,32 @@ Not in the app's player: your watch progress isn't sent to Paramount+ ("Continue
 
 ### Background play
 
-For YouTube, Pluto TV and the music services: go Home, switch apps or turn the screen off while a video plays, and its sound goes on.
+For YouTube, Pluto TV and the music services, and for the app's own player (below): go Home, switch apps or turn the screen off while a video plays, and its sound goes on.
 
 - A media notification (also on the lock screen) shows the video's title, channel and picture, with previous, play/pause, next (where YouTube has a next video), a seek bar and close.
 - Headset and Bluetooth buttons work too, and the video pauses when headphones are unplugged.
 - Tap the notification to return to the video where it is.
 - The notification goes when the video has been paused for 10 minutes, when it's closed, or when you leave the service with Back or swipe it away in the recent apps.
-- Android 13 and later ask once whether the app may show notifications; background play also works without.
+- Android 13 and later ask once whether the app may show notifications, the first time something plays with background play; background play also works without (see [If the notification doesn't show](#if-the-notification-doesnt-show)).
 - A muted video doesn't play on in the background. Pluto TV starts its live channels muted: tap the speaker on the player to hear it, and it plays on. A movie or episode started after that muted preview plays with sound (the app lifts the preview's mute), unless you muted it yourself with Pluto's speaker button.
 - **Pluto TV's player** on a phone shows no controls over a playing movie: a tap pauses or plays it, and **Back** returns to the title's page, where the small player has Pluto's speaker and other buttons.
 - **Pluto TV:** movies and episodes show their title (an episode with its show, season and episode) and picture, with previous (back to the start) and a seek bar. A live channel shows the programme and channel, with play/pause and close only: live TV can't seek or go back. The programme name is the one on when you tuned in; once that programme has ended, the notification shows just the channel. Live channels keep their ads, in the background too.
 
 ![The media notification of a YouTube video playing in the background](screenshots/phone-background-play.png)
+
+**In the app's own player** (Paramount+'s movies and episodes on a phone):
+
+- While a title plays, a media notification (also on the lock screen) shows the show, the episode line ("S1 E1 · Pilot"; a film shows its name and Paramount+) and the title's picture, with 10 seconds back, play/pause, 10 seconds forward, a seek bar and close (✕). Headset and Bluetooth buttons play and pause, and unplugging headphones pauses.
+- **Home** still shrinks the player into a corner (picture-in-picture), playing on. Turn the screen off, in the small window or full screen, and the sound goes on; turn it back on and the picture is there again.
+- **Closing the small window** (its ✕, or dragging it away) stops the title, as before, and the notification goes. For sound only, without the small window, turn picture-in-picture off for the app (Android's **Settings › Apps › Special app access › Picture-in-picture › Commercial Break²**): Home then leaves the title playing as sound, with the notification.
+- Tap the notification to return to the player, full screen, where it is. Its ✕ closes the player.
+- Paused, the notification stays (Android lets it be swiped away after 10 minutes), so play from the lock screen or a headset goes on from there.
+- With **Play in the background** off for Paramount+, there is no notification, and leaving the player or turning the screen off pauses it (headset buttons still work while it's on screen).
+
+#### If the notification doesn't show
+
+- **Allow notifications:** if you refused when Android asked (or turned them off later), the Commercial Break² icon's hub shows **Allow notifications**; tap it, and turn on notifications for the app. Or: **Settings › Apps › Commercial Break² › Notifications**.
+- **Battery settings** (vivo, Xiaomi, OPPO, Huawei and other makers stop apps in the background more than Android does): if the sound stops a while after the screen goes off, allow the app to run in the background. On a vivo: **Settings › Battery › Background power consumption management › Commercial Break² › Allow background activity** (some versions: **Settings › Apps › Commercial Break² › Battery › Allow background activity**). Elsewhere, set the app's battery use to **Unrestricted** (or "No restrictions").
 
 ### Music and social
 
@@ -353,8 +368,8 @@ On a TV the controller guidance has one Settings screen for every service, [Cont
 | Keep playing | YouTube; Tubi and Paramount+ (TV) | On on TV, off on phones | No "Are you still watching?" stop: YouTube's timer for it is removed from its data; on Tubi and Paramount+ the question is answered with Continue when it shows (only if the remote's focus is on a continue button). |
 | Chapters in one press | YouTube (TV) | On | Hold OK in a video (Y on a controller) for its chapters. |
 | Chapters button | YouTube (phone) | On | A Chapters button under the video. |
-| Play in the background | YouTube, Pluto TV, SoundCloud, Spotify, YouTube Music (phones) | On | Plays on with the app in the background or the screen off. |
-| Sleep timer | Every service | Off | A tool, always last: its page offers Off or 15 minutes to 2 hours (choosing one starts it), and **When time is up**: Pause or Close the app (a TV then shows its home screen). It acts in every open service, also one playing in the background, then turns itself off. The row says when it goes off. |
+| Play in the background | YouTube, Pluto TV, Paramount+, SoundCloud, Spotify, YouTube Music (phones) | On | Plays on with the app in the background or the screen off, with a media notification. For Paramount+ it is the app's own player's (the website's live TV doesn't play on in the background); off, the player pauses when you leave it and shows no notification. |
+| Sleep timer | Every service | Off | A tool, always last: its page offers Off or 15 minutes to 2 hours (choosing one starts it), and **When time is up**: Pause or Close the app (a TV then shows its home screen). It acts in every open service, also one playing in the background, and in the app's own player, then turns itself off. The row says when it goes off. |
 | Button hints | Controller settings (TV) | On | The controller's corner prompt (see [With a game controller](#with-a-game-controller)), in every service. |
 | Controller card | Controller settings (TV) | | Not a switch: **Show again** brings back the one-time controller card. |
 | Button style | Controller settings (TV) | Automatic | How controller buttons are drawn: Automatic, Xbox / Shield, PlayStation or Nintendo. |

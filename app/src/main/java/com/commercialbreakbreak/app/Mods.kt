@@ -331,8 +331,10 @@ object Mods {
             phoneAssets = listOf("youtube-chapters.js"),
         ),
         Mod(
-            // Set per service, like every mod (see key()).
-            id = "phone.backgroundPlay", services = setOf("youtube", "pluto", "soundcloud", "spotify", "ytmusic"), tv = false,
+            // Set per service, like every mod (see key()). Read by ServiceActivity (the websites with
+            // Service.Phone.backgroundPlay) and NativePlayerSession (the app's own player, for every
+            // service in NativePlayer.MODS that plays there on phones: Paramount+'s titles).
+            id = NativePlayerSession.BACKGROUND_PLAY, services = setOf("youtube", "pluto", "paramount", "soundcloud", "spotify", "ytmusic"), tv = false,
             group = Group.PLAYBACK,
             title = "Play in the background",
             summary = "Keeps playing when you leave the app or lock the screen.",

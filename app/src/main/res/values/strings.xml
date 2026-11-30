@@ -8,4 +8,7 @@
          label (the long one is cut to "Commercial Brea…" there); its search shows the long one. -->
     <string name="hub_settings">Commercial Break² settings</string>
     <string name="hub_settings_short">CB² settings</string>
+    <!-- The app's own player's media notification channel (NativePlaybackService), as Android's
+         notification settings list it. -->
+    <string name="player_notification_channel">Playing in the app\'s player</string>
 </resources>

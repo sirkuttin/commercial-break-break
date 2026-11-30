@@ -339,6 +339,15 @@
             android:foregroundServiceType="mediaPlayback"
             android:exported="false" />
 
+        <!-- Phones: the app's own player (NativePlayerActivity) playing on as sound with the screen off
+             or the player out of sight, and its media notification (Media3's session service, see
+             NativePlaybackService). Not exported, and without the session service's intent filter:
+             no other app binds to it, and nothing resumes playback after the app has gone. -->
+        <service
+            android:name=".NativePlaybackService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="false" />
+
         <!-- Social networks (Social.kt): phones and tablets only, so a launcher icon and no TV tile. -->
         <activity
             android:name=".XCB2"

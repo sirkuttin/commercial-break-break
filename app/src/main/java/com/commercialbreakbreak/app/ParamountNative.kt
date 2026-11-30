@@ -271,6 +271,9 @@ class ParamountSource private constructor(
         )
     }
 
+    /** The picture the title's page names (read before it plays: see [stream]). */
+    override fun artwork(title: PlayerTitle): String? = details[title.id]?.artwork
+
     override fun next(title: PlayerTitle): PlayerTitle? {
         val showId = title.showId ?: return null
         return ParamountSession.next(title.id, showId)?.let { if (it.series == null) it.copy(series = title.series) else it }

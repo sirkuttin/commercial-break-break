@@ -20,6 +20,14 @@ import java.util.UUID
 object NativePlayer {
 
     private const val TAG = "CB2player"
+
+    /**
+     * The mods that send a service's titles to this player. Those that do on phones ([Mods.Mod.phone])
+     * name the services whose "Play in the background" covers the player (see NativePlayerSession;
+     * ModsTest checks that setting's list).
+     */
+    val MODS = listOf(PlutoNative.MOD, ParamountNative.MOD)
+
     private val WIDEVINE = UUID(-0x121074568629b532L, -0x5c37d8232ae2de13L)
 
     private var level: String? = null
@@ -212,6 +220,9 @@ interface PlayerSource {
     /** The episode after [title], or null (none, or a film). */
     @Throws(IOException::class)
     fun next(title: PlayerTitle): PlayerTitle?
+
+    /** The address (https) of [title]'s picture, for the media notification and lock screen; null for none. */
+    fun artwork(title: PlayerTitle): String? = null
 
     /** What the player says, by service. */
     class Words(

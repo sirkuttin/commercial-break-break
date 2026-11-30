@@ -83,11 +83,17 @@ class ModsTest {
     @Test
     fun backgroundPlaySettingMatchesServices() {
         // The setting is what turns background play on: a service with backgroundPlay but without
-        // the setting never gets it (Pluto TV once had no notification for that reason).
-        val mod = Mods.byId("phone.backgroundPlay")!!
-        for (id in listOf("youtube", "tubi", "pluto", "paramount", "soundcloud", "spotify", "ytmusic")) {
+        // the setting never gets it (Pluto TV once had no notification for that reason). It covers
+        // the app's own player too, for the services whose titles play there on phones
+        // (NativePlayerSession): Paramount+'s. Offered nowhere else.
+        val mod = Mods.byId(NativePlayerSession.BACKGROUND_PLAY)!!
+        assertFalse(mod.tv)
+        assertTrue(mod.default(tv = false))
+        val player = NativePlayer.MODS.map { Mods.byId(it)!! }.filter { it.phone }.flatMap { it.services.orEmpty() }.toSet()
+        assertTrue("paramount" in player)
+        for (id in Mods.all.flatMap { it.services.orEmpty() }.toSet() - Mods.SCREENS) {
             val service = Service.byId(id)!!
-            assertEquals(id, service.phone?.backgroundPlay == true, mod.appliesTo(id, tv = false))
+            assertEquals(id, service.phone?.backgroundPlay == true || id in player, mod.appliesTo(id, tv = false))
         }
         assertTrue(Service.byId("pluto")!!.forPhone().backgroundPlay)
     }

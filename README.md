@@ -22,7 +22,7 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 - **Only the services you use.** Pick them on first run; add a home-screen tile for each.
 - **Phones too.** The same services plus SoundCloud, Spotify, YouTube Music, X and Bluesky, with background play for video and music.
 - **You're in charge.** Every change is a [setting](docs/guide.md#settings) you can switch off.
-- **Small and self-updating.** About 1 MB, one APK for every device. New versions install from inside the app.
+- **Small and self-updating.** About 1.5 MB, one APK for every device. New versions install from inside the app.
 
 ## Services
 
@@ -31,7 +31,7 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 | **YouTube** | ✓ | ✓ | No video ads or "Sponsored" items, SponsorBlock, chapters in one press, background play on phones |
 | **Tubi** | ✓ | ✓ | No ad breaks; starts as a guest on TV; intros and recaps skipped |
 | **Pluto TV** | ✓ | ✓ | No ad breaks in movies and episodes (live channels keep theirs); on TVs with hardware copy protection, movies and episodes in up to 1080p in the app's own player, with picture-in-picture; background play on phones |
-| **Paramount+** | ✓ | ✓ | No ad breaks in movies and episodes on ad-supported plans; intros and recaps skipped on TV; on TVs with hardware copy protection, movies and episodes in the app's own player, with picture-in-picture and HDR and 4K where the TV and your plan allow; on phones, movies and episodes play in the app's own player (the website can't play them there), linked to your account once like a TV |
+| **Paramount+** | ✓ | ✓ | No ad breaks in movies and episodes on ad-supported plans; intros and recaps skipped on TV; on TVs with hardware copy protection, movies and episodes in the app's own player, with picture-in-picture and HDR and 4K where the TV and your plan allow; on phones, movies and episodes play in the app's own player (the website can't play them there), linked to your account once like a TV, with picture-in-picture, background play and a media notification |
 | **SoundCloud** | | ✓ | No audio ads, background play |
 | **Spotify** | | ✓ | Background play; ad blocking is an opt-in mod (Spotify may close accounts that block ads) |
 | **YouTube Music** | | ✓ | No ads, background play |

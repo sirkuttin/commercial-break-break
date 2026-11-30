@@ -185,6 +185,8 @@ object ParamountSession {
         val streamingUrl: String?,
         /** Where the website would start it (s; its "continue watching" time), or null. */
         val resume: Long?,
+        /** The title's picture (https), for the media notification, or null. */
+        val artwork: String? = null,
     )
 
     /** The video page of [contentId] ([path], e.g. /shows/video/<id>/), read with the website's sign-in. */
@@ -212,7 +214,18 @@ object ParamountSession {
             showId = if (episode) meta.optLong("cbsShowId").takeIf { it > 0 }?.toString() else null,
         )
         val resume = Regex("\"medTime\":(\\d+)").find(html)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { it > 0 }
-        return PageTitle(title, text("streamingUrl"), resume)
+        return PageTitle(title, text("streamingUrl"), resume, artwork(meta, html))
+    }
+
+    /**
+     * The title's picture: the player data's own thumbnail where it names one, else the page's
+     * schema.org VideoObject (`"thumbnailUrl":"https://thumbnails.cbsig.net/…_1920x1080.jpg"`).
+     */
+    private fun artwork(meta: JSONObject, html: String): String? {
+        for (key in listOf("thumbnail", "thumbnailUrl", "image")) {
+            meta.optString(key).takeIf { it.startsWith("https://") }?.let { return it }
+        }
+        return Regex("\"thumbnailUrl\"\\s*:\\s*\"(https:[^\"]+)\"").find(html)?.groupValues?.get(1)?.replace("\\/", "/")
     }
 
     /** The JSON object that follows [marker] in [text] (balanced braces, strings respected). */

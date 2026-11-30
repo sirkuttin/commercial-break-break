@@ -75,6 +75,9 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
+    // The app's player's media session (NativePlayerSession): the media notification, lock screen,
+    // headset and Bluetooth controls, and background play on phones (NativePlaybackService).
+    implementation("androidx.media3:media3-session:1.11.1")
     testImplementation("junit:junit:4.13.2")
     // The real org.json for unit tests (Android's is a stub off a device).
     testImplementation("org.json:json:20250517")

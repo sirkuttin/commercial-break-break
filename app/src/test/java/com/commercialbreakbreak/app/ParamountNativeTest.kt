@@ -64,6 +64,26 @@ class ParamountNativeTest {
     }
 
     @Test
+    fun thePictureComesFromThePage() {
+        // None named: no picture.
+        assertNull(ParamountSession.parsePage(episodePage, "wZuH7xuUxwXSUaJigTg_Scug04ALAVHU")!!.artwork)
+        // The page's schema.org VideoObject (as the live page has it, slashes escaped or not).
+        val still = "https://thumbnails.cbsig.net/CBS_Production_Entertainment_VMS/2014/06/25/288730179812/RAYMOND_9601_1920X1080_1764369_1920x1080.jpg"
+        val withObject = episodePage + """<script type="application/ld+json">{"@type":"VideoObject","thumbnailUrl":"${still.replace("/", "\\/")}"}</script>"""
+        assertEquals(still, ParamountSession.parsePage(withObject, "wZuH7xuUxwXSUaJigTg_Scug04ALAVHU")!!.artwork)
+        // The player data's own, where it has one.
+        val own = episodePage.replace("\"label\":\"Pilot\",", "\"label\":\"Pilot\",\"thumbnail\":\"https://example.com/own.jpg\",")
+        assertEquals("https://example.com/own.jpg", ParamountSession.parsePage(own + withObject, "wZuH7xuUxwXSUaJigTg_Scug04ALAVHU")!!.artwork)
+    }
+
+    @Test
+    fun plutoPicturesByContentId() {
+        assertEquals("https://images.pluto.tv/episodes/6924978753126d02e28ccec5/screenshot16_9.jpg?w=640",
+            PlutoSession.artwork("6924978753126d02e28ccec5"))
+        assertNull(PlutoSession.artwork("../etc"))
+    }
+
+    @Test
     fun theTokenNamesWidevinesServer() {
         val token = ParamountSession.parseToken(JSONObject(
             """{"ls_session":"jwt","url":"https://cbsi.live.ott.irdeto.com/playready/rightsmanager.asmx?CrmId=cbsi&ContentId=x","streamingUrl":"https://x/stream.mpd"}""",

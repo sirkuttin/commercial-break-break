@@ -112,6 +112,10 @@ class NativePlayerActivity : Activity() {
     private var outputRecoveries = 0
     /** A touch screen (a phone or tablet): touch controls, in landscape. */
     private var touch = false
+    /** The media session, notification and background play (see [NativePlayerSession]). */
+    private lateinit var media: NativePlayerSession
+    /** Out of sight (between onStop and onStart). */
+    private var stopped = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val background = Executors.newSingleThreadExecutor()
@@ -143,7 +147,9 @@ class NativePlayerActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val handover = NativePlayer.current
-        if (handover == null || !handover.open || savedInstanceState != null) {
+        // The notification's tap brings an open player's task to the front without creating one (see
+        // resumeIntent): an instance created by it found the player gone (a notification left over).
+        if (handover == null || !handover.open || savedInstanceState != null || intent.getBooleanExtra(NativePlayerSession.EXTRA_RESUME, false)) {
             // Nothing to play (an old instance brought back after the app was stopped): back to the page.
             finish()
             return
@@ -155,6 +161,8 @@ class NativePlayerActivity : Activity() {
         @Suppress("DEPRECATION") // the String constructor: the Builder is API 33
         setTaskDescription(android.app.ActivityManager.TaskDescription("${source.serviceName} CB²"))
         NativePlayer.closeOpen = { close(NativePlayer.Ending.Done, showPage = false) }
+        // The notification's close and the sleep timer: back to the page only if the player is in sight.
+        media = NativePlayerSession(this, source) { close(NativePlayer.Ending.Done, showPage = !stopped && !inPip) }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         requestedOrientation = if (touch) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         buildViews()
@@ -359,8 +367,11 @@ class NativePlayerActivity : Activity() {
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             // Phones: unplugging headphones pauses, as in other players.
             .setHandleAudioBecomingNoisy(touch)
+            // Background play: the processor and Wi-Fi stay awake while it plays with the screen off.
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player = p
+        media.attach(p)
         applyTrackChoices(p)
         PlayerDiagnostics.logDevice(this)
         limitToScreen(p)
@@ -369,6 +380,7 @@ class NativePlayerActivity : Activity() {
         p.addListener(PlayerEvents())
         p.addAnalyticsListener(Analytics())
         p.setMediaItem(MediaItem.Builder().setUri(stream.manifest).setMimeType(MimeTypes.APPLICATION_MPD)
+            .setMediaMetadata(NativePlayerSession.metadata(source, title))
             .setDrmConfiguration(MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID).setLicenseUri(stream.license).build())
             .build())
         if (startPosition > 0) p.seekTo(startPosition)
@@ -600,6 +612,7 @@ class NativePlayerActivity : Activity() {
         logFrames()
         savePosition()
         handover?.let { NativePlayer.end(it, ending) }
+        media.release()
         player?.release()
         player = null
         // The player is a task of its own (see NativePlayer.begin): back to the service's page
@@ -628,19 +641,36 @@ class NativePlayerActivity : Activity() {
         if (touch && ::playerView.isInitialized) fullScreen()
     }
 
+    override fun onStart() {
+        super.onStart()
+        stopped = false
+    }
+
+    /**
+     * Out of sight. Home while a title plays goes into picture-in-picture first (see
+     * [onUserLeaveHint]), so this is: the small window closed (the player closes, as before), the
+     * screen turned off, or the player left without picture-in-picture (Android's picture-in-picture
+     * turned off for the app, or not paused into it). With background play ([NativePlayerSession.background])
+     * the last two play on as sound, with the media notification; without it they pause.
+     */
     override fun onStop() {
         super.onStop()
+        stopped = true
         if (closing || handover == null) return
-        if (inPip) {
+        val screenOff = !getSystemService(android.os.PowerManager::class.java).isInteractive
+        if (inPip && !screenOff) {
             // The small window was closed (the user is elsewhere: the page stays where it is).
             close(NativePlayer.Ending.Done, showPage = false)
-        } else {
-            // Left without picture-in-picture: paused, to go on from here on return (opening the
-            // service again brings it back too).
-            NativePlayer.bringBack = { bringBack() }
-            player?.pause()
-            savePosition()
+            return
         }
+        // Opening the service again (or the notification) brings it back from here.
+        if (!inPip) NativePlayer.bringBack = { bringBack() }
+        if (media.background && player?.playWhenReady == true) {
+            Log.i(TAG, "plays on in the background" + if (screenOff) " (screen off)" else "")
+        } else {
+            player?.pause()
+        }
+        savePosition()
     }
 
     override fun onDestroy() {
@@ -648,6 +678,7 @@ class NativePlayerActivity : Activity() {
         background.shutdownNow()
         runCatching { unregisterReceiver(pipActions) }
         handover?.let { if (!closing) NativePlayer.end(it, NativePlayer.Ending.Done) }
+        if (::media.isInitialized) media.release()
         if (NativePlayer.closeOpen != null && handover != null) NativePlayer.closeOpen = null
         if (inPip) NativePlayer.bringBack = null
         player?.release()

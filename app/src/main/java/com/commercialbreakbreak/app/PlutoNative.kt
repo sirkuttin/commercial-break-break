@@ -126,6 +126,8 @@ class PlutoSource(
         return found?.let { if (it.series == null) it.copy(series = title.series) else it }
     }
 
+    override fun artwork(title: PlayerTitle): String? = PlutoSession.artwork(title.id)
+
     private companion object {
         const val ADS = "pluto.ads"
     }
