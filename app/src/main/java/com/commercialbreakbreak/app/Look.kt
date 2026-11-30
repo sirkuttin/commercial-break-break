@@ -107,6 +107,28 @@ object Look {
             setOnClickListener { onClick() }
         }
 
+    /** The TV Settings lists' rows ([ModsActivity], [SettingsActivity]): a card, and focused a lighter one. */
+    val ROW = Color.rgb(0x17, 0x19, 0x1E)
+    val ROW_FOCUSED = Color.rgb(0x23, 0x27, 0x36)
+
+    /**
+     * A TV Settings list's row: [card] a card (a lighter, indented row has none); focused, a white
+     * border, a lighter card and 2% larger (in 150 ms, or at once without [animate]).
+     */
+    fun styleRow(v: View, card: Boolean, focused: Boolean, animate: Boolean = true) {
+        val context = v.context
+        v.background = rounded(if (focused) ROW_FOCUSED else if (card) ROW else Color.TRANSPARENT, dpf(context, 12f), dp(context, 3),
+            if (focused) Color.WHITE else Color.TRANSPARENT)
+        val scale = if (focused) 1.02f else 1f
+        v.animate().cancel()
+        if (!animate || !focused) {
+            v.scaleX = scale
+            v.scaleY = scale
+        } else {
+            v.animate().scaleX(scale).scaleY(scale).setDuration(150).start()
+        }
+    }
+
     /** The white "CB²" badge of the tiles. */
     fun badge(context: Context, size: Float = 14f) = text(context, "CB²", size, BACKGROUND, bold = true).apply {
         background = rounded(Color.WHITE, dpf(context, 6f))

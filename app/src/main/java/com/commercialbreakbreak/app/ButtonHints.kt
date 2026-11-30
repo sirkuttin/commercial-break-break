@@ -837,6 +837,13 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
             listOf(OFF_PLAY, Action(listOf(PadKey.Y), "Menu"), OFF_SEEK), emptyList(), where = "mods",
         )
 
+        /** The app's settings (see SettingsActivity), titled [title]: A opens a row, B goes back. */
+        fun settingsScreen(title: String) = Screen(
+            "settings", title,
+            listOf(Action(listOf(PadKey.A), "Open"), BACK_ONLY, MOVE),
+            listOf(OFF_PLAY, Action(listOf(PadKey.Y), "Menu"), OFF_SEEK), emptyList(), where = "settings",
+        )
+
         /** The update window (see UpdateActivity): A presses the button chosen, B closes it. */
         fun updateScreen() = Screen(
             "update", "Updates",

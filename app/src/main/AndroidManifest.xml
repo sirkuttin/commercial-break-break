@@ -176,7 +176,8 @@
 
         <!-- Exported components: only what a launcher opens. The launcher entries (PickerActivity, the
              *Phone aliases) and the service activities they and a launcher's pinned shortcuts open (a
-             page address they are given must be the service's own, see ServiceActivity). The screens
+             page address they are given must be the service's own, see ServiceActivity), and
+             SettingsEntry, a launcher's way into the app's settings (below). The screens
              below are opened by the app itself and by the icons' shortcuts (res/xml/shortcuts_*.xml),
              which Android starts as this app, so they need not be exported and no other app can
              open them. -->
@@ -223,6 +224,41 @@
             android:excludeFromRecents="true"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="false" />
+
+        <!-- "Commercial Break² settings" (SettingsActivity): on a TV one list (each chosen service's
+             Settings, Controller settings, Choose services, Check for updates, Report a problem); on a
+             phone it opens the hub. Not exported itself: other apps open it only through the
+             SettingsEntry alias below. A task of its own (singleTask, its own affinity), so a
+             launcher's settings button never brings up the picker's task, and Back from it returns
+             to the launcher. -->
+        <activity
+            android:name=".SettingsActivity"
+            android:label="Commercial Break² settings"
+            android:taskAffinity="${applicationId}.appsettings"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="false" />
+
+        <!-- The one deliberate public entry for other apps: launchers (a settings gear) and the
+             system's app info ("App settings", APPLICATION_PREFERENCES) open Commercial Break²'s
+             settings with it. It only shows settings: it reads one optional extra, "service", taken
+             only if it is a known service id (SettingsActivity.serviceOf), and ignores any data and
+             every other extra. Documented in docs/development.md (For launchers); keep it stable. -->
+        <activity-alias
+            android:name=".SettingsEntry"
+            android:targetActivity=".SettingsActivity"
+            android:label="Commercial Break² settings"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.commercialbreakbreak.app.action.SETTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Phones: "Which services do you use?" (PhoneSetupActivity), once as a fresh install opens its
              first service, and from the icons' "Choose services" shortcut. Its own task, so it never

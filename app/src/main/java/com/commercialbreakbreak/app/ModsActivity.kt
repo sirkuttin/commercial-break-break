@@ -544,15 +544,7 @@ class ModsActivity : Activity() {
 
     /** Focused: a white border, a lighter card and a little larger (150 ms). */
     private fun styleRow(v: View, main: Boolean, focused: Boolean) {
-        v.background = rounded(if (focused) ROW_FOCUSED else if (main) ROW else Color.TRANSPARENT, 12, 3, if (focused) Color.WHITE else Color.TRANSPARENT)
-        val scale = if (focused) 1.02f else 1f
-        v.animate().cancel()
-        if (restoring || !focused) {
-            v.scaleX = scale
-            v.scaleY = scale
-        } else {
-            v.animate().scaleX(scale).scaleY(scale).setDuration(150).start()
-        }
+        Look.styleRow(v, main, focused, animate = !restoring)
         if (focused) reveal(v)
     }
 
@@ -816,8 +808,6 @@ class ModsActivity : Activity() {
         private val DIM = Look.DIM
         private val CHILD = Color.rgb(0xCF, 0xD3, 0xDA)
         private val CREDIT = Color.rgb(0x7D, 0x82, 0x8B)
-        private val ROW = Color.rgb(0x17, 0x19, 0x1E)
-        private val ROW_FOCUSED = Color.rgb(0x23, 0x27, 0x36)
         private val ON = Color.rgb(0x35, 0xC4, 0x6A)
         private val ON_TEXT = Color.rgb(0x08, 0x22, 0x0F)
         private val OFF = Color.rgb(0x4A, 0x4C, 0x55)

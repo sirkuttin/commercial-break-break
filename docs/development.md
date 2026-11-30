@@ -14,6 +14,7 @@ How the app works, how to add a mod or a service, and how to build, sign and rel
   - [Reporting a problem](#reporting-a-problem)
   - [Adding a mod](#adding-a-mod)
   - [Adding a service](#adding-a-service)
+  - [For launchers](#for-launchers)
 - [Build](#build)
   - [Testing on a device](#testing-on-a-device)
   - [Tests](#tests)
@@ -39,7 +40,7 @@ Testing the controller guidance without the controllers: a virtual controller ma
 - **[`PickerActivity.kt`](../app/src/main/java/com/commercialbreakbreak/app/PickerActivity.kt)** is the TV service picker (its line under the tiles for the remote is [`PickerHintLine.kt`](../app/src/main/java/com/commercialbreakbreak/app/PickerHintLine.kt)). Back from a screen or dialog it opened (Check for updates, Controller, a service's Settings), the control that had the focus keeps it (remembered in `onPause`); the tile chosen last takes it only when nothing usable has it: the first opening, a control that has gone (the update bar), or the window getting its focus with none (the controller freeze fix). Up to 0.8 `onResume` always focused a tile, so the next A or OK after closing the update dialog opened a service. Down from a tile goes to the bottom button whose middle is nearest the tile's (`nextFocusDownId`, set on each layout of the screen; up to 0.8.1 always "Choose services"), Up from a button to the tile focused last; **[`TvSetup.kt`](../app/src/main/java/com/commercialbreakbreak/app/TvSetup.kt)** its first-run steps and "Which services do you use?" checklist, and **[`PhoneSetupActivity.kt`](../app/src/main/java/com/commercialbreakbreak/app/PhoneSetupActivity.kt)** the phone's. **[`PhoneHomeActivity.kt`](../app/src/main/java/com/commercialbreakbreak/app/PhoneHomeActivity.kt)** is the phone hub behind the Commercial Break² launcher icon (the `HubPhone` alias, hidden on TVs with the service icons): the chosen services with their Settings, Choose services, Add icons to home screen, Check for updates, the update bar, and a link to the guide (opened in the default browser, the app's one link out). It exists because launchers like Nova show no menu on a pinned shortcut, so the service icons' long-press menus (`shortcuts_<id>.xml`) aren't reachable from the home screen; its own long-press menu (`shortcuts_hub.xml`) has "Commercial Break² settings". **[`PinQueue.kt`](../app/src/main/java/com/commercialbreakbreak/app/PinQueue.kt)** asks the launcher for the services' home-screen shortcuts one at a time, for both screens. **[`ServiceChoice.kt`](../app/src/main/java/com/commercialbreakbreak/app/ServiceChoice.kt)** keeps the choice (the picker's services on a TV; which phone icons are shown) and asks launchers for shortcuts; **[`Look.kt`](../app/src/main/java/com/commercialbreakbreak/app/Look.kt)** has these screens' colours and shared pieces.
 - **[`Updates.kt`](../app/src/main/java/com/commercialbreakbreak/app/Updates.kt)** asks GitHub for the latest release once a day (and the remote config, **[`RemoteConfig.kt`](../app/src/main/java/com/commercialbreakbreak/app/RemoteConfig.kt)**, see [Remote config](#remote-config)) and shows the "Update available" bar; **[`UpdateActivity.kt`](../app/src/main/java/com/commercialbreakbreak/app/UpdateActivity.kt)** checks on request, downloads the APK, checks it and installs it with Android's PackageInstaller.
 - **[`BackgroundPlay.kt`](../app/src/main/java/com/commercialbreakbreak/app/BackgroundPlay.kt)** and **[`PlaybackService.kt`](../app/src/main/java/com/commercialbreakbreak/app/PlaybackService.kt)** are phone background play, for services with `backgroundPlay` set (YouTube, Pluto TV and the music services; each also needs to be in the `phone.backgroundPlay` setting's services in `Mods.kt`, which is what turns it on): the WebView is kept shown to the page while a video plays (WebView itself pauses media in a hidden page), `assets/page/background-play.js` also tells the page it is visible, gives it a Media Session (WebView has none) and reports what plays; the foreground service holds the media session and notification and passes its buttons back to the page. The sleep timer's Pause (`ServiceActivity.sleepNow`) goes the same way: background-play.js calls the page's Media Session pause, then pauses every media element it knows of, in the document or not (SoundCloud plays a `new Audio()` it never adds to the page), holding a live stream paused as the notification's pause does, and refuses anything the page starts by itself afterwards (YouTube Music went on to the next song) until a tap or key in the page or the notification's play; without background play only the document's media elements are paused.
-- **[`Mods.kt`](../app/src/main/java/com/commercialbreakbreak/app/Mods.kt)** is the list of mods and their settings, and **[`ModsActivity.kt`](../app/src/main/java/com/commercialbreakbreak/app/ModsActivity.kt)** the Settings screen (users never see the word "mods"; D-pad on a TV, touch on a phone). [`SettingsApplied.kt`](../app/src/main/java/com/commercialbreakbreak/app/SettingsApplied.kt) is the "Settings applied" note a service shows after reloading for a change.
+- **[`Mods.kt`](../app/src/main/java/com/commercialbreakbreak/app/Mods.kt)** is the list of mods and their settings, and **[`ModsActivity.kt`](../app/src/main/java/com/commercialbreakbreak/app/ModsActivity.kt)** the Settings screen (users never see the word "mods"; D-pad on a TV, touch on a phone). **[`SettingsActivity.kt`](../app/src/main/java/com/commercialbreakbreak/app/SettingsActivity.kt)** is "Commercial Break² settings", the one exported way into them (see [For launchers](#for-launchers)): a TV list of the other settings screens, the hub on a phone. [`SettingsApplied.kt`](../app/src/main/java/com/commercialbreakbreak/app/SettingsApplied.kt) is the "Settings applied" note a service shows after reloading for a change.
 
 ### The app's own player
 
@@ -171,6 +172,46 @@ Say whether a change takes a page reload (the default) or a rebuilt screen (`app
 Find the service's hosted TV web app (often an `ott-…`, `tv.…` or `<platform>.…` address that serves a TV interface to a TV user agent), add it to `Service.kt`, add a tile activity in `Tiles.kt` and `AndroidManifest.xml`, and draw its tile with `tools/banner.ps1`. Then work out how its ads are delivered: separate ad requests can be blocked, while ads stitched into the video stream need playlist rewriting (like Pluto's) or can't be removed. Make the ad removal (and any other change a user might not want) a mod, as above: a service's ad rules in `Requests.kt` apply while its `<id>.ads` mod is on.
 
 A service with only a website (like the music services) is added with `phoneOnly` in `Service.kt`: an activity in `Tiles.kt` and the manifest, a phone icon alias with the service in its meta-data (and a "Settings" shortcut in its `shortcuts_<id>.xml`), and an icon drawn with `tools/icon.ps1`, but no TV tile. Every phone service also needs its entry in `ServiceChoice.phone` (the choice list and the hub's list) and its alias in `Device.PHONE_ICONS` (hidden on TVs).
+
+### For launchers
+
+A launcher (a settings gear, a long-press menu) or any other app can open **Commercial Break² settings** with one public component, the only exported way into the app's settings: every other settings screen (`ModsActivity`, the Controller settings, `UpdateActivity`, the phone hub) is not exported, and `am start` on one is refused.
+
+| | |
+|---|---|
+| Package | `com.commercialbreakbreak.app` |
+| Component | `com.commercialbreakbreak.app/.SettingsEntry` (class `com.commercialbreakbreak.app.SettingsEntry`, an activity-alias of `SettingsActivity`) |
+| Actions | `com.commercialbreakbreak.app.action.SETTINGS`, and the standard `android.intent.action.APPLICATION_PREFERENCES` (category `DEFAULT` for both) |
+| Extra (optional) | `service` (a string): `tubi`, `youtube`, `pluto`, `paramount` or `controller` on a TV; `youtube`, `tubi`, `pluto`, `paramount`, `x`, `bluesky`, `soundcloud`, `spotify`, `ytmusic` on a phone |
+
+What it opens:
+
+- **On a TV,** one list in the Settings screens' look ([`SettingsActivity.kt`](../app/src/main/java/com/commercialbreakbreak/app/SettingsActivity.kt)): each chosen service's Settings (*Service* settings ›, the service's own Settings screen), Controller settings ›, Choose services (the picker's checklist, shown in place), Check for updates (its window has Get beta versions), Report a problem, and the version. Remote and controller as in the other Settings screens: Up and Down move, OK (A) opens, Back (B) leaves. It never shows the picker first, also on a fresh install.
+- **On a phone,** the Commercial Break² hub ([The settings hub](guide.md#the-settings-hub)), which is this screen there: the services with their Settings, Choose services, Add icons to home screen, Check for updates, Report a problem, the version and the guide link.
+- **With `service`,** that service's Settings screen straight away (`controller`: the Controller settings); Back from it returns to the caller. An id that isn't one of the device's services is ignored and the list opens.
+
+Back returns to the caller: the screen has a task of its own (and is left out of recents), so the picker's task never comes up. It works with the app not running. It only ever shows settings: it reads nothing but `service`, and only as one of the ids above (exactly as written); the intent's data, any other extra and extras it can't read are ignored. Nothing is installed, opened in a browser or changed by the launch itself.
+
+```
+adb shell am start -a com.commercialbreakbreak.app.action.SETTINGS
+adb shell am start -a android.intent.action.APPLICATION_PREFERENCES -p com.commercialbreakbreak.app
+adb shell am start -n com.commercialbreakbreak.app/.SettingsEntry
+adb shell am start -n com.commercialbreakbreak.app/.SettingsEntry --es service youtube
+```
+
+```kotlin
+// From a launcher (an Activity; add FLAG_ACTIVITY_NEW_TASK from any other Context).
+val settings = Intent("com.commercialbreakbreak.app.action.SETTINGS")
+    .setPackage("com.commercialbreakbreak.app")
+    // .putExtra("service", "youtube") // optional: one service's Settings
+try {
+    startActivity(settings)
+} catch (e: ActivityNotFoundException) {
+    // Commercial Break² isn't installed, or is a version before this entry.
+}
+```
+
+Or by component: `Intent().setComponent(ComponentName("com.commercialbreakbreak.app", "com.commercialbreakbreak.app.SettingsEntry"))`. A launcher that looks for any app's settings generically finds it with `Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(pkg)` (`packageManager.resolveActivity(...)`); on a phone, Android's App info page can offer it as the app's settings too (Android 13 and later show an "App settings" entry where an app has one). The launcher needs no permission, and on Android 11 and later no `<queries>` entry just to start it (only to look it up first: then `<package android:name="com.commercialbreakbreak.app" />`). The `newUser` test build ([Testing on a device](#testing-on-a-device)) answers the same action as package `com.commercialbreakbreak.app.test` (same class name), so with both installed, use `setPackage`.
 
 ## Build
 

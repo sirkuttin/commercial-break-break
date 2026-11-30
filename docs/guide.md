@@ -339,6 +339,7 @@ What the app changes in a service (removing ads, skipping sponsors, background p
 
 - **On a TV:** hold **OK** on a service in the picker and choose **Settings**. While watching, hold **Menu** on a remote that has one, or open the controller guide (hold **Start** or press **Select**) and press **A** for its **CB² settings** button. It is one list: **Up** and **Down** move, **OK** turns the highlighted setting on or off, **Back** leaves.
 - **On a phone:** open the **Commercial Break²** icon and tap **Settings** beside the service (or long-press the service's icon in the app list and choose **Settings**): the same list; tap a row to turn it on or off. Leave with **Back** or the **←** arrow.
+- **From a launcher or another app:** a home screen with a settings button for apps can open **Commercial Break² settings** directly. On a TV that is one list: each of your services' Settings, Controller settings, Choose services, Check for updates, Report a problem and the version (**Up** and **Down** move, **OK** opens, **Back** returns to the launcher); on a phone it is the Commercial Break² icon's hub. (For launcher makers: [For launchers](development.md#for-launchers).)
 
 An on/off extra sits as a small switch under its setting while that is on (Tubi's "Also go to the next episode"). A row with **›** opens a page of its own ("Choose what to skip", "Sleep timer"); **Back** returns from it.
 
