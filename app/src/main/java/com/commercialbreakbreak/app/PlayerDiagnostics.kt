@@ -85,7 +85,7 @@ object PlayerDiagnostics {
             for (info in MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos) {
                 if (info.isEncoder) continue
                 for (type in info.supportedTypes) {
-                    if (type != "video/avc" && type != "video/hevc") continue
+                    if (type != "video/avc" && type != "video/hevc" && type != "video/dolby-vision") continue
                     val caps = info.getCapabilitiesForType(type)
                     val video = caps.videoCapabilities ?: continue
                     val secure = caps.isFeatureSupported(android.media.MediaCodecInfo.CodecCapabilities.FEATURE_SecurePlayback)

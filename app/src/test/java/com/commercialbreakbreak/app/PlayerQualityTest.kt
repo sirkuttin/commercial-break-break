@@ -25,6 +25,16 @@ class PlayerQualityTest {
     }
 
     @Test
+    fun whereThePagesHeightIsEnoughEqualPlays() {
+        // Paramount+ on TVs: 1080p like the page, but without ads stitched in and with HDR.
+        assertEquals(Quality.BETTER, NativePlayer.quality(listed = 1080, playable = 1080, page = 1080, equalIsEnough = true))
+        assertEquals(Quality.BETTER, NativePlayer.quality(listed = 2160, playable = 1080, page = 1080, equalIsEnough = true))
+        // Below the page is still worse.
+        assertEquals(Quality.NOT_PLAYABLE, NativePlayer.quality(listed = 1080, playable = 720, page = 1080, equalIsEnough = true))
+        assertEquals(Quality.NOT_LISTED, NativePlayer.quality(listed = 720, playable = 720, page = 1080, equalIsEnough = true))
+    }
+
+    @Test
     fun anUnknownPageQualityIsNeverCompared() {
         assertEquals(Quality.BETTER, NativePlayer.quality(listed = 480, playable = 240, page = 0))
     }

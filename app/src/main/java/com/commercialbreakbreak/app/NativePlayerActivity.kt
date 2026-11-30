@@ -108,6 +108,8 @@ class NativePlayerActivity : Activity() {
     private var videoLine = ""
     /** The current title's quality was compared with the page's (see [checkTracks]). */
     private var qualityChecked = false
+    /** Times the current title played on after its output protection dropped (see onPlayerError). */
+    private var outputRecoveries = 0
     /** A touch screen (a phone or tablet): touch controls, in landscape. */
     private var touch = false
 
@@ -202,6 +204,7 @@ class NativePlayerActivity : Activity() {
         attempt = 0
         started = false
         qualityChecked = false
+        outputRecoveries = 0
         next = null
         nextLookedUp = false
         showTitle()
@@ -261,7 +264,7 @@ class NativePlayerActivity : Activity() {
         Log.i(TAG, "manifest video: ${renditions.distinctBy { it.height }.joinToString(", ")} (${renditions.size} in all)")
         handler.post {
             if (closing || started || wanted.id != title.id || way != this.way || !pageComparable()) return@post
-            if (NativePlayer.quality(listed, listed, source.pageHeight) != NativePlayer.Quality.NOT_LISTED) return@post
+            if (NativePlayer.quality(listed, listed, source.pageHeight, source.pageHeightIsEnough) != NativePlayer.Quality.NOT_LISTED) return@post
             Log.w(TAG, "way ${way + 1} lists ${listed}p at best, no better than the page's ${source.pageHeight}p")
             player?.release()
             player = null
@@ -283,10 +286,10 @@ class NativePlayerActivity : Activity() {
         val listed = video.maxOf { group -> best(group) { true } }
         val playable = video.maxOf { group -> best(group) { group.isTrackSupported(it) && group.isTrackSelected(it) } }
         // A period with nothing better (a clip, or a stream without HD, which manifestRead handles): wait.
-        if (listed <= source.pageHeight) return
+        if (NativePlayer.quality(listed, listed, source.pageHeight, source.pageHeightIsEnough) == NativePlayer.Quality.NOT_LISTED) return
         qualityChecked = true
         Log.i(TAG, "best version ${playable}p playable of ${listed}p listed; the page plays ${source.pageHeight}p")
-        if (NativePlayer.quality(listed, playable, source.pageHeight) != NativePlayer.Quality.NOT_PLAYABLE) return
+        if (NativePlayer.quality(listed, playable, source.pageHeight, source.pageHeightIsEnough) != NativePlayer.Quality.NOT_PLAYABLE) return
         val position = if (started) player?.currentPosition ?: startPosition else startPosition
         Log.w(TAG, "can't play better than the page here: the page plays ${title.id} from ${position / 1000} s")
         savePosition()
@@ -309,7 +312,8 @@ class NativePlayerActivity : Activity() {
         val bigger = mode != null && mode.x.toLong() * mode.y > media3.x.toLong() * media3.y
         Log.i(TAG, "screen: Media3 ${media3.x}x${media3.y}, display mode ${mode?.let { "${it.x}x${it.y}" } ?: "?"}" +
             if (bigger) ": the display mode is used" else "")
-        if (bigger) p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setViewportSize(mode!!.x, mode.y, true).build()    }
+        if (bigger) p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setViewportSize(mode!!.x, mode.y, true).build()
+    }
 
     private fun play(stream: PlayerStream, way: Int) {
         this.way = way
@@ -385,6 +389,16 @@ class NativePlayerActivity : Activity() {
         override fun onPlayerError(error: PlaybackException) {
             Log.w(TAG, "player error ${error.errorCodeName}: ${error.cause}")
             val p = player ?: return
+            if (started && error.errorCode == PlaybackException.ERROR_CODE_DRM_DISALLOWED_OPERATION && outputRecoveries < MAX_OUTPUT_RECOVERIES) {
+                // The licence's output protection (HDCP) dropped ("Required output protections are
+                // not active"; Paramount+'s HD keys need HDCP, Pluto's don't): seen on the Shield
+                // during picture-in-picture as its TV's HDCP link went down. It plays on from the
+                // same place once the link is back; a link that stays down ends as any other error.
+                outputRecoveries++
+                Log.w(TAG, "output protection dropped; playing on from ${p.currentPosition / 1000} s (${outputRecoveries} of $MAX_OUTPUT_RECOVERIES)")
+                handler.postDelayed({ if (!closing && player === p) p.prepare() }, OUTPUT_RECOVERY_MS)
+                return
+            }
             if (!started) {
                 // The license or the stream didn't work this way: the next one.
                 p.release()
@@ -1377,6 +1391,9 @@ class NativePlayerActivity : Activity() {
         const val STEP_MS = 10_000L
         const val HIDE_MS = 4000L
         const val NEXT_SECONDS = 10
+        /** How often a title plays on after its output protection dropped, and how soon. */
+        const val MAX_OUTPUT_RECOVERIES = 5
+        const val OUTPUT_RECOVERY_MS = 1000L
         const val NEXT_LOOKUP_MS = 120_000L
         const val COUNTDOWN = "countdown"
         const val TEXT = "text"

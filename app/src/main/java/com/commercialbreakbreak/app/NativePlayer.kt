@@ -11,7 +11,7 @@ import java.util.UUID
 /**
  * The app's own player ([NativePlayerActivity]) and the hand-over between a service's page and it.
  * One title at a time, from one service at a time: the page hands a title over (Pluto's on TVs,
- * Paramount+'s on phones), the player plays it from the service's [PlayerSource], and the page is
+ * Paramount+'s on TVs and phones), the player plays it from the service's [PlayerSource], and the page is
  * told how it ended (see [Ending]) as it shows again.
  *
  * Adding a service: a [PlayerSource] (its session, stream, licence and next episode), a page script
@@ -107,12 +107,16 @@ object NativePlayer {
 
     /**
      * Compares the tallest video version [listed] and the tallest the player can play here
-     * ([playable], px) with the page's own [page] height (0: unknown, nothing to compare).
+     * ([playable], px) with the page's own [page] height (0: unknown, nothing to compare). With
+     * [equalIsEnough] (see [PlayerSource.pageHeightIsEnough]) the page's own height counts as better.
      */
-    fun quality(listed: Int, playable: Int, page: Int): Quality = when {
-        page <= 0 || playable > page -> Quality.BETTER
-        listed <= page -> Quality.NOT_LISTED
-        else -> Quality.NOT_PLAYABLE
+    fun quality(listed: Int, playable: Int, page: Int, equalIsEnough: Boolean = false): Quality {
+        val enough = if (equalIsEnough) page else page + 1
+        return when {
+            page <= 0 || playable >= enough -> Quality.BETTER
+            listed < enough -> Quality.NOT_LISTED
+            else -> Quality.NOT_PLAYABLE
+        }
     }
 
     /** The player is done with its title; the page hears of it when it shows (see [ServiceActivity]). */
@@ -184,6 +188,11 @@ interface PlayerSource {
      * [NativePlayerActivity]): never worse than the page.
      */
     val pageHeight: Int get() = 0
+    /**
+     * True if playing at [pageHeight] is worth it already (Paramount+ on TVs: no ads stitched in,
+     * HDR, picture-in-picture); false if the player must play taller than the page (Pluto: HD).
+     */
+    val pageHeightIsEnough: Boolean get() = false
     /** The player's words, which differ by service. */
     val words: Words
 
