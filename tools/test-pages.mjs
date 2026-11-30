@@ -413,6 +413,82 @@ test("now-playing: a YouTube TV video reports its title, channel, thumbnail and 
   assert.equal(last().state, "paused");
 });
 
+test("now-playing: a YouTube TV Short reports its own player's title, channel and thumbnail", async () => {
+  // As seen on the Shield: the Short plays in a player of its own, #movie_player (the watch player)
+  // knows nothing, and the page's title is "YouTube on TV".
+  const { p, video, last } = await nowPlayingPage("https://www.youtube.com/tv#/browse?c=FEshorts", "YouTube",
+    '<div id="movie_player" class="html5-video-player"></div>' +
+    '<div class="ytlr-shorts-player"><div class="html5-video-player"><video src="https://example.com/v.mp4"></video></div></div>');
+  p.document.title = "YouTube on TV";
+  p.document.querySelector("#movie_player").getVideoData = () => ({ video_id: "", title: "", author: "" });
+  const shorts = video.parentNode;
+  shorts.getVideoData = () => ({ video_id: "nprShort01", title: "Earthquakes, aftershocks rattle Southern California", author: "NPR" });
+  const calls = [];
+  shorts.pauseVideo = () => calls.push("pause");
+  await video.play();
+  assert.equal(last().title, "Earthquakes, aftershocks rattle Southern California");
+  assert.equal(last().artist, "NPR");
+  assert.equal(last().artwork, "https://i.ytimg.com/vi/nprShort01/hqdefault.jpg");
+  // The session's buttons go to the Short's player.
+  p.window.cb2NowPlaying.send(JSON.stringify({ action: "pause" }));
+  same(calls, ["pause"]);
+});
+
+test("now-playing: YouTube's player response, the address and the screen's text when the player says less", async () => {
+  const { p, video, last } = await nowPlayingPage("https://www.youtube.com/tv#/shorts/abcDEF12345", "YouTube",
+    '<ytlr-tile-renderer class="video-title">A tile</ytlr-tile-renderer>' +
+    '<div class="ytlr-shorts-title">On screen</div><div class="ytlr-channel-name">@NPR</div>' +
+    '<div class="html5-video-player"><video src="https://example.com/v.mp4"></video></div>');
+  p.document.title = "YouTube on TV";
+  const player = video.parentNode;
+  await video.play();
+  // Nothing from the player: the address's id, the screen's title and channel.
+  assert.equal(last().title, "On screen");
+  assert.equal(last().artist, "@NPR");
+  assert.equal(last().artwork, "https://i.ytimg.com/vi/abcDEF12345/hqdefault.jpg");
+  // The player response's video details.
+  player.getPlayerResponse = () => ({ videoDetails: { videoId: "xyz98765432", title: "From the response", author: "A channel" } });
+  await p.clock.advance(2000);
+  assert.equal(last().title, "From the response");
+  assert.equal(last().artist, "A channel");
+  assert.equal(last().artwork, "https://i.ytimg.com/vi/xyz98765432/hqdefault.jpg");
+});
+
+test("now-playing: YouTube with nothing known is \"YouTube\", never \"YouTube on TV\"", async () => {
+  const { p, video, last } = await nowPlayingPage("https://www.youtube.com/tv#/", "YouTube",
+    '<div class="html5-video-player"><video src="https://example.com/v.mp4"></video></div>');
+  p.document.title = "YouTube on TV";
+  await video.play();
+  assert.equal(last().title, "YouTube");
+  assert.equal(last().artist, "YouTube");
+  assert.equal(last().artwork, null);
+});
+
+test("now-playing: a hidden page pauses what played, and leaves it only once shown", async () => {
+  const { p, video, last } = await nowPlayingPage("https://www.youtube.com/tv#/watch?v=aqz-KE-bpKQ", "YouTube",
+    '<div class="html5-video-player"><video src="https://example.com/v.mp4"></video></div>');
+  video.parentNode.getVideoData = () => ({ video_id: "aqz-KE-bpKQ", title: "Big Buck Bunny", author: "Blender" });
+  await video.play();
+  video.currentTime = 12;
+  video.dispatchEvent(new p.window.Event("timeupdate"));
+  // Home: the page is hidden, and its player unloads the video.
+  p.setVisibility("hidden");
+  video.removeAttribute("src");
+  video.readyState = 0;
+  video.paused = true;
+  video.dispatchEvent(new p.window.Event("emptied"));
+  let now = last();
+  assert.equal(now.state, "paused", "hidden: paused, not none");
+  assert.equal(now.title, "Big Buck Bunny");
+  assert.equal(now.position, 12);
+  assert.equal(now.duration, 600);
+  await p.clock.advance(10000);
+  assert.equal(last().state, "paused");
+  // Shown again with nothing to play: it has left playback.
+  p.setVisibility("visible");
+  assert.equal(last().state, "none");
+});
+
 test("now-playing: a muted preview isn't playing, and a closed player ends it", async () => {
   const { p, video, last } = await nowPlayingPage("https://ott-firetv-hyb.tubitv.com/", "Tubi");
   video.muted = true;
