@@ -4,7 +4,7 @@
 //   The media "play" event fires for a start or a resume, not for seeking or buffering; it doesn't
 //   bubble, so it is caught on the way down.
 // - "playing", "paused", "live" or "browse" as that changes, so the hints show the media buttons only
-//   where they work. The player is open when a video with sound covers at least half the screen: the
+//   where they work. The player is open when a video with sound fills the screen (see inPlayer): the
 //   TV apps' browse screens have no video, a small preview, or a muted one, and a player hidden behind
 //   a menu is display:none. "live" is a live stream (no end): Pluto's live channels can't be paused or
 //   wound, and its channel guide and menus are drawn over the live picture. The first "browse" waits
@@ -17,8 +17,15 @@ function channel() {
   return typeof cb2Playback !== 'undefined' ? cb2Playback : null;
 }
 
+// The main, full-screen playback only, not a preview or trailer on a title page (Tubi plays one
+// behind a title's details, quiet or not, about three quarters of the screen's height, from below
+// its logo): the player's video fills the screen across or down (a film's black bars are drawn by
+// the video element itself, or around a box that is still the whole width or height) and is centred.
+const FILLS = 0.9;
+const CENTRED = 0.06; // of the screen's size, the video's middle from the screen's
+
 function inPlayer(video) {
-  if (!(video.currentSrc || video.srcObject) || video.readyState === 0 || video.muted) return false;
+  if (!(video.currentSrc || video.srcObject) || video.readyState === 0 || video.muted || video.volume === 0) return false;
   // Not played yet and not playing: a player still starting, or a splash's video waiting (Tubi's
   // intro, full screen and paused at its start for a moment), not a video the user paused.
   if (video.paused && video.played.length === 0) return false;
@@ -26,6 +33,16 @@ function inPlayer(video) {
   const width = Math.min(rect.right, innerWidth) - Math.max(rect.left, 0);
   const height = Math.min(rect.bottom, innerHeight) - Math.max(rect.top, 0);
   if (width <= 0 || height <= 0 || width * height < innerWidth * innerHeight / 2) return false;
+  if (width < innerWidth * FILLS || height < innerHeight * FILLS) {
+    // Not the whole screen: a player's box fitted to its film (the whole width, bars above and
+    // below), so the box has the picture's shape; a preview's box is cut to the page's layout.
+    if (width < innerWidth * FILLS && height < innerHeight * FILLS) return false;
+    if (!video.videoWidth || !video.videoHeight) return false;
+    const shape = (rect.width / rect.height) / (video.videoWidth / video.videoHeight);
+    if (Math.abs(shape - 1) > 0.03) return false;
+  }
+  if (Math.abs((rect.left + rect.right) / 2 - innerWidth / 2) > innerWidth * CENTRED ||
+    Math.abs((rect.top + rect.bottom) / 2 - innerHeight / 2) > innerHeight * CENTRED) return false;
   return getComputedStyle(video).visibility !== 'hidden';
 }
 
@@ -128,3 +145,37 @@ for (const type of ['play', 'pause', 'ended', 'emptied', 'loadeddata', 'volumech
   }, true);
 }
 setInterval(update, REPORT_MS);
+
+// Where the corner prompt has room (ButtonHints asks before it shows, see ServiceActivity's
+// placePrompt): given boxes in the app's screen pixels ([left, top, right, bottom]) and the screen's
+// width in them, the index of the first box with none of the page's controls, words or small
+// pictures under it (a tab row, a network's logo, chips, a panel's first lines), or -1 if every box
+// has some. Big pieces (a backdrop, the video, a row's frame) and things not drawn don't count.
+function busy(el) {
+  if (el === document.body || el === document.documentElement || el instanceof HTMLVideoElement) return false;
+  const rect = el.getBoundingClientRect();
+  if (rect.width * rect.height > innerWidth * innerHeight / 4) return false;
+  if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+  if (el.matches('a, button, input, select, textarea, img, svg, picture, canvas, [role], [tabindex]')) return true;
+  for (const node of el.childNodes) {
+    if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) return true;
+  }
+  return false;
+}
+
+function promptRoom(boxes, screenWidth) {
+  const scale = innerWidth / screenWidth;
+  return boxes.findIndex(([left, top, right, bottom]) => {
+    for (let i = 0; i <= 4; i++) {
+      for (let j = 0; j <= 2; j++) {
+        const x = (left + (right - left) * i / 4) * scale;
+        const y = (top + (bottom - top) * j / 2) * scale;
+        if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+        if (document.elementsFromPoint(x, y).some(busy)) return false;
+      }
+    }
+    return true;
+  });
+}
+
+if (window === window.top) Object.defineProperty(window, '__cb2PromptRoom', { value: promptRoom });

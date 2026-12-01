@@ -249,6 +249,7 @@ abstract class ServiceActivity : Activity() {
                 mods = { openMods() }
                 controllerSettings = { startActivity(ControllerSettings.intent(this@ServiceActivity)) }
                 report = { ReportActivity.open(this@ServiceActivity, service = service.id) }
+                place = { boxes, done -> placePrompt(boxes, done) }
                 setScreen(controllerScreen())
             }
             this.hints = hints
@@ -561,6 +562,21 @@ abstract class ServiceActivity : Activity() {
         // 104 dp down).
         service.id == "tubi" -> ButtonHints.Corner(60, 48)
         else -> ButtonHints.Corner.DEFAULT
+    }
+
+    /**
+     * Where the corner prompt has room on the page (playback.js's __cb2PromptRoom): the first of
+     * [boxes] (screen pixels, the hints overlay's, which covers the page) with none of the page's
+     * controls, words or small pictures under it. A page that doesn't answer (the script isn't
+     * there, a page of another site) gets the first.
+     */
+    private fun placePrompt(boxes: List<android.graphics.Rect>, done: (Int) -> Unit) {
+        val width = view.width
+        if (width == 0) return done(0)
+        val list = boxes.joinToString(",", "[", "]") { "[${it.left},${it.top},${it.right},${it.bottom}]" }
+        view.evaluateJavascript("window.__cb2PromptRoom ? window.__cb2PromptRoom($list, $width) : 0") { result ->
+            done(result?.toIntOrNull() ?: 0)
+        }
     }
 
     /**

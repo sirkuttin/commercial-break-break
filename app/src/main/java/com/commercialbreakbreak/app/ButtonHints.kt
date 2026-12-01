@@ -2,6 +2,7 @@ package com.commercialbreakbreak.app
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
@@ -164,7 +165,9 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         if (guide != null) fillGuide()
         if (new.kind == old.kind) return
         Log.i(TAG, "screen: ${new.title} (${new.kind})")
-        if (prompt.visibility == VISIBLE) fadePrompt("screen changed")
+        // Out of a player its buttons go at once: they don't work on the screen it went back to.
+        if (old.group == "player" && new.group != "player") hidePromptNow("player closed")
+        else if (prompt.visibility == VISIBLE) fadePrompt("screen changed")
         when {
             !entered && new.kind != UNKNOWN -> {
                 entered = true
@@ -243,7 +246,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
             }
             return false
         }
-        if (press && controllerInput()) {
+        if (press && controllerInput(leaving = key in backKeys)) {
             swallowed = key
             return true
         }
@@ -365,7 +368,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
      * shows the one-time card (true: the input is consumed); the first one in a player after
      * [IDLE_MS] without any may show the prompt.
      */
-    private fun controllerInput(): Boolean {
+    private fun controllerInput(leaving: Boolean = false): Boolean {
         val now = SystemClock.uptimeMillis()
         val idle = now - lastControllerAt > IDLE_MS
         lastControllerAt = now
@@ -374,7 +377,9 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
             // The prompt entering would have shown, had the controller been known then.
             enteredWithout = false
             trigger()
-        } else if (idle && screen.group == "player") {
+        } else if (idle && screen.group == "player" && !leaving) {
+            // Not on B (or Back): it leaves the player, and the player's buttons would show over the
+            // screen it goes back to (a title page) until the page says the player closed.
             trigger()
         }
         return false
@@ -413,13 +418,41 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
             return
         }
         lastShown[shownAt] = now
-        Log.i(TAG, "prompt: ${screen.title}: ${screen.prompt.joinToString(" | ") { it.short }}")
-
         fillPrompt()
+        val place = place
+        if (place == null || width == 0) {
+            showPrompt(screen.corner)
+            return
+        }
+        // Clear of what the page draws there (its tabs, a logo, chips): the first of a few places
+        // with nothing under it, else none.
+        prompt.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(dp(36), MeasureSpec.EXACTLY))
+        val wide = prompt.measuredWidth
+        val corners = listOf(0, 44, 88, 132).map { Corner(screen.corner.top + it, screen.corner.end) }
+        val boxes = corners.map { c ->
+            Rect(width - dp(c.end) - wide, dp(c.top), width - dp(c.end), dp(c.top) + dp(36))
+        }
+        val asked = screen
+        place(boxes) { index ->
+            if (screen.kind != asked.kind || screen.where != asked.where || card != null || guide != null || windowVisibility != VISIBLE) return@place
+            if (index < 0) Log.i(TAG, "no prompt: the page has something under each place for it")
+            else showPrompt(corners[index])
+        }
+    }
+
+    /**
+     * Asks where the corner prompt has room, for a page that can tell ([ServiceActivity]): given
+     * boxes in this view's pixels, in order of preference, it calls back with the first free one's
+     * index (-1: none). Null: the screen's own corner.
+     */
+    var place: ((List<Rect>, (Int) -> Unit) -> Unit)? = null
+
+    private fun showPrompt(corner: Corner) {
+        Log.i(TAG, "prompt: ${screen.title}: ${screen.prompt.joinToString(" | ") { it.short }}")
         // Set anew, so the end margin is resolved again (a changed marginEnd alone isn't).
         prompt.layoutParams = LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36), Gravity.TOP or Gravity.END).apply {
-            topMargin = dp(screen.corner.top)
-            marginEnd = dp(screen.corner.end)
+            topMargin = dp(corner.top)
+            marginEnd = dp(corner.end)
         }
         handler.removeCallbacks(hidePrompt)
         prompt.animate().cancel()
