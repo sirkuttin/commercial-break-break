@@ -280,6 +280,14 @@ object Mods {
             summary = "Opens Tubi as a guest. Sign in any time from its menu.",
             tvAssets = listOf("tubi.js"),
         ),
+        // YouTube's TV app shows a signed-out device its account screen at the first launch and after
+        // Back from Home, with "Watch as guest" four presses down. Never on the signed-in profile picker.
+        Mod(
+            id = "youtube.guestSkip", services = setOf("youtube"), phone = false, group = Group.SKIPS,
+            title = "Skip the account screen when not signed in",
+            summary = "Picks Watch as guest for you. Sign in any time from its menu; a signed-in profile list is left to you.",
+            tvAssets = listOf("youtube-guest.js"),
+        ),
         // Pluto's TV app opens on its sign-up slides at each launch; the website (phones) doesn't.
         Mod(
             id = "pluto.skipWelcome", services = setOf("pluto"), phone = false, group = Group.SKIPS,
