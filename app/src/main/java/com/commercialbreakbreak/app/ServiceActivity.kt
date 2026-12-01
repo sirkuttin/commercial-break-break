@@ -423,7 +423,8 @@ abstract class ServiceActivity : Activity() {
     /**
      * Keeps up with what the mods' page scripts report over cb2Mod (the service's own pages only):
      * that a mod acted (`{"acted": id}`, for its health), and on TVs whether the video has a
-     * SponsorBlock highlight (`{"highlight": true|false}`).
+     * SponsorBlock highlight (`{"highlight": true|false}`) and Back at the TV app's top level
+     * (`{"leave": true}`: back to the picker).
      */
     private fun watchMods() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
@@ -431,6 +432,12 @@ abstract class ServiceActivity : Activity() {
             val report = message.data?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@addWebMessageListener
             report.optString("acted").takeIf { it.isNotEmpty() }?.let { Mods.acted(this, service.id, it) }
             if (isMainFrame) modPage = reply
+            // Back on a TV app's top level, where the app itself has nowhere to go (youtube-keys.js,
+            // paramount.js): leave to the picker, as holding Back does.
+            if (isMainFrame && tv && report.optBoolean("leave") && !isFinishing) {
+                Cb2Log.i(TAG, "the page asked to leave (Back at its top level)")
+                leave()
+            }
             // Whether R3 has a SponsorBlock highlight to jump to (youtube.js), for the controller guide.
             if (isMainFrame && report.has("highlight") && report.optBoolean("highlight") != highlight) {
                 highlight = report.optBoolean("highlight")

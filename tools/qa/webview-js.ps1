@@ -23,7 +23,7 @@ if ($Expression.StartsWith('@')) { $Expression = Get-Content -Raw $Expression.Su
 
 $ws = [System.Net.WebSockets.ClientWebSocket]::new()
 $ws.ConnectAsync([Uri]"ws://127.0.0.1:$Port/devtools/page/$($page.id)", [Threading.CancellationToken]::None).Wait()
-$msg = @{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $Expression; returnByValue = $true } } | ConvertTo-Json -Compress -Depth 4
+$msg = @{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $Expression; returnByValue = $true; awaitPromise = $true } } | ConvertTo-Json -Compress -Depth 4
 $bytes = [Text.Encoding]::UTF8.GetBytes($msg)
 $ws.SendAsync([ArraySegment[byte]]::new($bytes), 'Text', $true, [Threading.CancellationToken]::None).Wait()
 $buf = New-Object byte[] 1048576
