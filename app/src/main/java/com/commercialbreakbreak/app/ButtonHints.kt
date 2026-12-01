@@ -10,7 +10,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.text.SpannableStringBuilder
 import android.text.Spanned
-import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -164,7 +163,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         screen = new
         if (guide != null) fillGuide()
         if (new.kind == old.kind) return
-        Log.i(TAG, "screen: ${new.title} (${new.kind})")
+        Cb2Log.i(TAG, "screen: ${new.title} (${new.kind})")
         // Out of a player its buttons go at once: they don't work on the screen it went back to.
         if (old.group == "player" && new.group != "player") hidePromptNow("player closed")
         else if (prompt.visibility == VISIBLE) fadePrompt("screen changed")
@@ -414,7 +413,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
             else -> null
         }
         if (not != null) {
-            Log.i(TAG, "no prompt: $not")
+            Cb2Log.i(TAG, "no prompt: $not")
             return
         }
         lastShown[shownAt] = now
@@ -435,7 +434,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
         val asked = screen
         place(boxes) { index ->
             if (screen.kind != asked.kind || screen.where != asked.where || card != null || guide != null || windowVisibility != VISIBLE) return@place
-            if (index < 0) Log.i(TAG, "no prompt: the page has something under each place for it")
+            if (index < 0) Cb2Log.i(TAG, "no prompt: the page has something under each place for it")
             else showPrompt(corners[index])
         }
     }
@@ -448,7 +447,7 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
     var place: ((List<Rect>, (Int) -> Unit) -> Unit)? = null
 
     private fun showPrompt(corner: Corner) {
-        Log.i(TAG, "prompt: ${screen.title}: ${screen.prompt.joinToString(" | ") { it.short }}")
+        Cb2Log.i(TAG, "prompt: ${screen.title}: ${screen.prompt.joinToString(" | ") { it.short }}")
         // Set anew, so the end margin is resolved again (a changed marginEnd alone isn't).
         prompt.layoutParams = LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36), Gravity.TOP or Gravity.END).apply {
             topMargin = dp(corner.top)
@@ -478,14 +477,14 @@ class ButtonHints(context: Context, private val send: (KeyEvent) -> Unit) : Fram
     private fun fadePrompt(why: String) {
         handler.removeCallbacks(hidePrompt)
         if (prompt.visibility != VISIBLE) return
-        Log.i(TAG, "prompt goes: $why")
+        Cb2Log.i(TAG, "prompt goes: $why")
         prompt.animate().cancel()
         prompt.animate().alpha(0f).setDuration(PROMPT_OUT_MS).withEndAction { prompt.visibility = GONE }.start()
     }
 
     private fun hidePromptNow(why: String) {
         handler.removeCallbacks(hidePrompt)
-        if (prompt.visibility == VISIBLE) Log.i(TAG, "prompt hidden: $why")
+        if (prompt.visibility == VISIBLE) Cb2Log.i(TAG, "prompt hidden: $why")
         prompt.animate().cancel()
         prompt.visibility = GONE
     }

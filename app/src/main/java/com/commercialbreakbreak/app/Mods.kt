@@ -451,7 +451,7 @@ object Mods {
     fun set(context: Context, service: String, mod: Mod, on: Boolean) {
         if (mod.id == SleepTimer.ID) return if (on) startSleepTimer(context, service, mod) else SleepTimer.cancel(context)
         prefs(context).edit().putBoolean(key(service, mod), on).apply()
-        android.util.Log.i("CB2mods", "$service: ${mod.id} ${if (on) "on" else "off"}")
+        Cb2Log.i("CB2mods", "$service: ${mod.id} ${if (on) "on" else "off"}")
         // Turning the app's player off or on tries it afresh (see PlayerFailures).
         if (mod.id in PlayerFailures.MODS) PlayerFailures.reset(context, service)
     }

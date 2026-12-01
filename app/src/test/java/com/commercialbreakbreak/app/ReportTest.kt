@@ -74,16 +74,29 @@ class ReportTest {
 
     @Test
     fun onlyTheAppsOwnLinesAreKept() {
-        val raw = ReportLog.parseLogcat("  1796012583.524 10854 11127 I CB2sync : Paramount+: reported 277s (HTTP 200)")!!
-        assertEquals(1796012583524L, raw.at)
-        assertEquals('I', raw.level)
-        assertEquals("CB2sync", raw.tag)
-        assertEquals("Paramount+: reported 277s (HTTP 200)", raw.message)
         assertTrue(ReportLog.keep("CB2player", "x"))
         assertFalse(ReportLog.keep("chromium", "x"))
         assertTrue(ReportLog.keep("CB2Console", "CB2 youtube: removed 2 ad item(s)"))
         assertFalse("the services' own console lines", ReportLog.keep("CB2Console", "Welcome back, Jane"))
-        assertNull(ReportLog.parseLogcat("--------- beginning of main"))
+    }
+
+    @Test
+    fun theAppsLoggingCallsFillTheLogWithoutLogcat() {
+        // No logcat in a unit test (and none reliably in some release builds): the lines must come
+        // from the logging calls themselves, redacted, with the services' console lines left out.
+        Cb2Log.i("CB2player", "hand-over from pluto: 60f5f9fe0bb675001324c3ee, page start 0")
+        Cb2Log.w("CB2report", "relay failed", RuntimeException("HTTP 502"))
+        Cb2Log.i("CB2Console", "Welcome back, Jane")
+        Cb2Log.i("CB2Console", "CB2 pluto-native: app says done")
+        Cb2Log.i("chromium", "not ours")
+        val log = ReportLog.text()
+        assertTrue(log, log.contains(" I CB2player: hand-over from pluto: <id>, page start 0"))
+        assertTrue(log, log.contains(" W CB2report: relay failed: java.lang.RuntimeException: HTTP 502"))
+        assertTrue(log, log.contains(" I CB2Console: CB2 pluto-native: app says done"))
+        assertFalse(log.contains("60f5f9fe0bb675001324c3ee"))
+        assertFalse(log.contains("Jane"))
+        assertFalse(log.contains("not ours"))
+        assertTrue("text, not a line count", log.lines().size >= 3)
     }
 
     // ---- The prefilled GitHub issue ----

@@ -1,6 +1,5 @@
 package com.commercialbreakbreak.app
 
-import android.util.Log
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -112,14 +111,14 @@ object WatchProgress {
             val who = found ?: run {
                 if (System.currentTimeMillis() - triedAt < RETRY_MS) return
                 triedAt = System.currentTimeMillis()
-                runCatching { account() }.onFailure { Log.w(TAG, "$name: no account for progress: $it") }.getOrNull()
+                runCatching { account() }.onFailure { Cb2Log.w(TAG, "$name: no account for progress: $it") }.getOrNull()
                     ?.also { found = it } ?: return
             }
             try {
                 val status = get(beaconUrl(service, contentId, who, sessionId, seconds, now))
-                Log.i(TAG, "$name: reported ${seconds}s (HTTP $status)")
+                Cb2Log.i(TAG, "$name: reported ${seconds}s (HTTP $status)")
             } catch (e: IOException) {
-                Log.w(TAG, "$name: progress not reported: $e")
+                Cb2Log.w(TAG, "$name: progress not reported: $e")
             }
         }
 

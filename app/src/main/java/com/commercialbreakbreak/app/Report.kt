@@ -2,7 +2,6 @@ package com.commercialbreakbreak.app
 
 import android.content.Context
 import android.os.Build
-import android.util.Log
 import android.webkit.WebView
 import org.json.JSONArray
 import org.json.JSONObject
@@ -221,7 +220,7 @@ class RelaySender(private val url: String) : ReportSender {
                 else -> ReportSender.Result.Failed("The report service answered ${json?.optString("error")?.ifEmpty { null } ?: "HTTP $status"}.")
             }
         } catch (e: IOException) {
-            Log.w("CB2report", "relay: $e")
+            Cb2Log.w("CB2report", "relay: $e")
             ReportSender.Result.Failed("The report service couldn't be reached. Check the connection, or send it another way.")
         } finally {
             connection.disconnect()

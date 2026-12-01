@@ -42,6 +42,64 @@ const REPLAY_MS = 1500;
 const ERROR_TEXT = /Something went wrong/i;
 const ERROR_WATCH_MS = 15000;
 
+// The page's start timeout: Pluto's TV app is Paramount+'s platform (see paramount-tv-native.js),
+// whose player sets a 60 s timer as it starts loading a title, just before asking for its stream
+// (its code logs "WithLoading timeout expired. Canceling last action..."), and shows "Something went
+// wrong. Please try again later." when it fires. Left running while the app's player has the
+// title, it fired as the page showed again (its timers barely run while it is hidden): after a
+// movie of some minutes, Back from the app's player landed on that error (issue #5). The page's
+// long timers are noted as they are set (this script runs before the page's own), so the one for
+// the held title can be paused while the app plays it.
+const LOADING_TIMEOUT = /WithLoading timeout/;
+const pageSetTimeout = window.setTimeout;
+const pageClearTimeout = window.clearTimeout;
+// The last one set: { pageId (the id the page has), id (the timer running now), run, delay, at, done }.
+let loadingTimer = null;
+window.setTimeout = function (fn, delay) {
+  if (typeof fn !== 'function' || !(delay >= 10000)) return pageSetTimeout.apply(this, arguments);
+  let source = '';
+  try { source = Function.prototype.toString.call(fn); } catch (e) {}
+  if (!LOADING_TIMEOUT.test(source)) return pageSetTimeout.apply(this, arguments);
+  const args = [].slice.call(arguments, 2);
+  const timer = { delay, at: Date.now(), done: false };
+  timer.run = () => {
+    if (timer.done) return;
+    timer.done = true;
+    pageClearTimeout(timer.id);
+    fn.apply(window, args);
+  };
+  timer.id = timer.pageId = pageSetTimeout(timer.run, delay);
+  loadingTimer = timer;
+  // Set again (the page's loading screen re-renders) while the app's player has the title: paused too.
+  if (held && held.timer) {
+    pageClearTimeout(timer.id);
+    held.timer = timer;
+  }
+  return timer.pageId;
+};
+// The page clears it once its player has started (or closed): then it is done, wherever it runs now.
+window.clearTimeout = function (id) {
+  const timer = loadingTimer;
+  if (timer && id !== undefined && id === timer.pageId) {
+    timer.done = true;
+    pageClearTimeout(timer.id);
+  }
+  return pageClearTimeout.apply(this, arguments);
+};
+
+/** Pauses the start timeout set for the title being asked for now, and returns it (or null). */
+function pauseLoadingTimer() {
+  const timer = loadingTimer;
+  if (!timer || timer.done || Date.now() - timer.at > 10000) return null;
+  pageClearTimeout(timer.id);
+  return timer;
+}
+
+/** The page plays the title after all: its start timeout runs again, from the start. */
+function resumeLoadingTimer(timer) {
+  if (timer && !timer.done) timer.id = pageSetTimeout(timer.run, timer.delay);
+}
+
 function channel() {
   return typeof cb2Pluto !== 'undefined' ? cb2Pluto : null;
 }
@@ -123,7 +181,7 @@ function observe(url, body, answer) {
       const id = param(url, 'contentId');
       if (id) playable.set(id, { at: Date.now(), start: typeof json.mediaTime === 'number' ? json.mediaTime : null });
       if (id && parked && parked.id === id) {
-        if (Date.now() - parked.at < PARKED_QUIET_MS) console.log('CB2 pluto-native: Pluto\'s player asks again by itself; ignored');
+        if (Date.now() - parked.at < PARKED_QUIET_MS && !userAgain()) console.log('CB2 pluto-native: Pluto\'s player asks again by itself; ignored');
         else setTimeout(() => replay(id), REPLAY_MS);
       }
       return;
@@ -137,15 +195,62 @@ function observe(url, body, answer) {
         titles.set(id, known);
       }
     }
-    if (answer.length < 3000000 && (answer[0] === '{' || answer[0] === '[')) learn(JSON.parse(answer), 0);
+    if (answer.length < 3000000 && (answer[0] === '{' || answer[0] === '[')) learnLater(answer);
   } catch (e) {
     console.log(`CB2 pluto-native: ${e}`);
   }
 }
 
+// Catalogue answers are read for names when the page is idle, one at a time, not as they arrive:
+// parsing and walking every apps API answer at once (the page's own handlers wait behind it) can
+// hold the main thread while the user moves through Pluto's screens. A title's name is only needed
+// when it is handed over, which first reads whatever is still waiting.
+const unread = [];
+let readScheduled = false;
+function learnLater(answer) {
+  unread.push(answer);
+  if (unread.length > 50) unread.shift();
+  scheduleRead();
+}
+
+function scheduleRead() {
+  if (readScheduled || unread.length === 0) return;
+  readScheduled = true;
+  const run = () => {
+    readScheduled = false;
+    learnOne();
+    scheduleRead();
+  };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 3000 });
+  else setTimeout(run, 1000);
+}
+
+function learnOne() {
+  const answer = unread.shift();
+  if (answer === undefined) return;
+  try {
+    learn(JSON.parse(answer), 0);
+  } catch (e) {
+    console.log(`CB2 pluto-native: ${e}`);
+  }
+}
+
+function learnUnread() {
+  while (unread.length) learnOne();
+}
+
 /** True if this is Pluto's player asking again by itself for the title just parked (see answer). */
 function retry(url) {
-  return !!parked && STREAM.test(url) && param(url, 'contentId') === parked.id && Date.now() - parked.at < PARKED_QUIET_MS;
+  return !!parked && STREAM.test(url) && param(url, 'contentId') === parked.id && Date.now() - parked.at < PARKED_QUIET_MS && !userAgain();
+}
+
+/**
+ * True if the user pressed OK since the parked title was handed back: Play pressed again within
+ * seconds of backing out of the app's player (still "Starting in HD…") was taken for Pluto's own
+ * retry, ignored, and left a black loading page for 20 s and more (QA, the onn, 2026-12-01).
+ */
+function userAgain() {
+  return !!parked && okAt > parked.at;
 }
 
 /** True if this stream request is a movie or episode the page is about to play. */
@@ -164,7 +269,7 @@ function hold(url, request) {
     console.log('CB2 pluto-native: holding a repeat request');
     return;
   }
-  held = { id, requests: [request] };
+  held = { id, requests: [request], timer: pauseLoadingTimer() };
   // A new request for the parked title: the page didn't wait on the old one, which stays unanswered.
   if (parked && parked.id === id) parked = null;
   offer(id);
@@ -178,7 +283,7 @@ function hold(url, request) {
 function replay(id) {
   if (!parked || parked.id !== id || held || !channel() || !pageStart) return;
   if (!playable.has(id) || Date.now() - playable.get(id).at > PLAY_WINDOW_MS) return;
-  held = { id, requests: parked.requests };
+  held = { id, requests: parked.requests, timer: pauseLoadingTimer() };
   parked = null;
   console.log('CB2 pluto-native: the page waits on the request it made last time');
   offer(id);
@@ -186,11 +291,13 @@ function replay(id) {
 
 /** Tells the app to play [id] (the held request's title). */
 function offer(id) {
+  learnUnread();
   const title = titles.get(id) || {};
   // "Start over" chosen: from the beginning, whatever Pluto or the app remembered.
   const restart = Date.now() - restartAt < PLAY_WINDOW_MS;
   const start = playable.get(id).start; // Pluto's own place, kept for later visits
-  console.log(`CB2 pluto-native: handing ${id} to the app (start ${start}${restart ? ', start over' : ''})`);
+  const timeout = held && held.timer ? '' : ', start timeout not found';
+  console.log(`CB2 pluto-native: handing ${id} to the app (start ${start}${restart ? ', start over' : ''}${timeout})`);
   channel().postMessage(JSON.stringify({
     type: 'play', contentId: id, start, restart, title, startUrl: pageStart.url, startBody: pageStart.body,
   }));
@@ -199,8 +306,12 @@ function offer(id) {
 // When OK is pressed on a title page's "Start over" button (the page draws its own focus: the
 // focused button has a Button_hasFocus class), the title starts from the beginning.
 let restartAt = 0;
+// The user's last OK (a real key, not one sent from here): a parked title asked for again after it
+// is the user playing it again, however soon after the last hand-over (see userAgain).
+let okAt = 0;
 window.addEventListener('keydown', (event) => {
   if (event.keyCode !== 13) return;
+  if (event.isTrusted) okAt = Date.now();
   const focused = document.querySelector('[class*="Button_hasFocus"]');
   const testId = focused && focused.getAttribute('data-testid');
   if (testId === 'restart-button' || (focused && /restart/i.test(focused.className))) restartAt = Date.now();
@@ -231,6 +342,7 @@ function answer(message) {
   }
   if (parked && parked.id === current.id) parked = null;
   playable.delete(current.id); // its next request isn't handed over again
+  resumeLoadingTimer(current.timer);
   if (reply.position > 0) seekWhenPlaying(reply.position);
   for (const request of current.requests) request.go();
 }
@@ -262,10 +374,12 @@ function pressBack() {
 }
 
 /**
- * After a long session (minutes), Pluto's player gives up on the stream request it waited for as
- * the page shows again, and shows its error page ("Something went wrong. Please try again later."),
+ * The fallback should the start timeout not have been paused (not found in a new version of the
+ * page): after a long session Pluto's player gives up on the stream request it waited for as the
+ * page shows again, and shows its error page ("Something went wrong. Please try again later."),
  * whose OK starts the title again; Back does nothing there. Pluto's TV app has no address for a
- * title's page, so the page is loaded afresh instead: Pluto opens on its start screen.
+ * title's page, so the page is hidden at once (the error isn't left on screen) and loaded afresh:
+ * Pluto opens on its start screen.
  */
 function watchForError() {
   const until = Date.now() + ERROR_WATCH_MS;
@@ -273,12 +387,13 @@ function watchForError() {
     const text = document.body ? document.body.innerText || '' : '';
     if (ERROR_TEXT.test(text)) {
       console.log('CB2 pluto-native: Pluto gave up waiting for the stream; loading it afresh');
+      document.documentElement.style.visibility = 'hidden';
       location.reload();
       return;
     }
-    if (Date.now() < until) setTimeout(look, 500);
+    if (Date.now() < until) setTimeout(look, 200);
   };
-  setTimeout(look, 500);
+  setTimeout(look, 200);
 }
 
 /** Once the page's player starts, moves it to [seconds] (where the native player stopped). */

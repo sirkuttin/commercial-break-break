@@ -17,7 +17,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
-import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -96,7 +95,7 @@ abstract class ServiceActivity : Activity() {
     /** The small window with nothing playing in it for [ServicePip.NOTHING_PLAYS_MS] closes. */
     private val nothingPlays = Runnable {
         if (inPip && nowPlaying?.latest?.active != true) {
-            Log.i(TAG, "${service.id}: nothing has played in the small window for a while, closing it")
+            Cb2Log.i(TAG, "${service.id}: nothing has played in the small window for a while, closing it")
             closeSmallWindow()
         }
     }
@@ -118,7 +117,7 @@ abstract class ServiceActivity : Activity() {
         val base = Service.byId(id)
         if (base == null) {
             // Not worth a crash (an old launcher shortcut, say): say so and close.
-            Log.w(TAG, "no service for $componentName")
+            Cb2Log.w(TAG, "no service for $componentName")
             Toast.makeText(this, "Commercial Break²: unknown service, please reinstall", Toast.LENGTH_LONG).show()
             finish()
             return
@@ -204,7 +203,7 @@ abstract class ServiceActivity : Activity() {
 
             // Without this a crashed or killed page renderer takes the whole app down.
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                Log.w(TAG, "page renderer gone (crashed: ${detail.didCrash()}), reloading")
+                Cb2Log.w(TAG, "page renderer gone (crashed: ${detail.didCrash()}), reloading")
                 recreate()
                 return true
             }
@@ -236,7 +235,7 @@ abstract class ServiceActivity : Activity() {
 
             // Page console messages go to logcat for diagnosis.
             override fun onConsoleMessage(message: ConsoleMessage): Boolean {
-                Log.i(CONSOLE_TAG, message.message())
+                Cb2Log.i(CONSOLE_TAG, message.message())
                 return true
             }
         }
@@ -394,7 +393,7 @@ abstract class ServiceActivity : Activity() {
                 recreate()
             }
             Mods.Apply.RELOAD -> {
-                Log.i(TAG, "mods changed, reloading ${view.url}")
+                Cb2Log.i(TAG, "mods changed, reloading ${view.url}")
                 scripts?.remove()
                 scripts = null
                 addPageAssets()
@@ -518,7 +517,7 @@ abstract class ServiceActivity : Activity() {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             scripts = WebViewCompat.addDocumentStartJavaScript(view, sources.joinToString("\n"), pageOrigins())
         } else {
-            Log.w(TAG, "this WebView can't add page scripts; ad filters and fixes are off")
+            Cb2Log.w(TAG, "this WebView can't add page scripts; ad filters and fixes are off")
         }
     }
 
@@ -596,7 +595,7 @@ abstract class ServiceActivity : Activity() {
                     hints?.setScreen(controllerScreen())
                 }
                 // What the page's videos were like at a change of state ("log paused; 1 video(s); ...").
-                else -> if (state?.startsWith("log ") == true) Log.i(TAG, "playback ${if (isMainFrame) "" else "(frame) "}${state.removePrefix("log ")}")
+                else -> if (state?.startsWith("log ") == true) Cb2Log.i(TAG, "playback ${if (isMainFrame) "" else "(frame) "}${state.removePrefix("log ")}")
             }
         }
     }
@@ -813,10 +812,10 @@ abstract class ServiceActivity : Activity() {
             @Suppress("DEPRECATION") // RecentTaskInfo.id: taskId is API 29
             val task = tasks.firstOrNull { val info = it.taskInfo ?: return@firstOrNull false; (if (Build.VERSION.SDK_INT >= 29) info.taskId else info.id) == taskId }
             if (task != null) {
-                Log.i(TAG, "${service.id}: back to full screen from the small window")
+                Cb2Log.i(TAG, "${service.id}: back to full screen from the small window")
                 task.moveToFront()
             }
-        }.onFailure { Log.w(TAG, "${service.id}: can't bring the small window back to full screen: $it") }
+        }.onFailure { Cb2Log.w(TAG, "${service.id}: can't bring the small window back to full screen: $it") }
     }
 
     // ---- Picture-in-picture (see ServicePip) ----
@@ -838,7 +837,7 @@ abstract class ServiceActivity : Activity() {
     /** Tells the page to show the video alone ([on]) or to be itself again. */
     private fun pictureOnly(on: Boolean) {
         runCatching { pipPage?.postMessage(JSONObject().put("pip", on).toString()) }
-            .onFailure { Log.w(TAG, "picture only: page gone: $it") }
+            .onFailure { Cb2Log.w(TAG, "picture only: page gone: $it") }
     }
 
     /** True while the app's own player has this service's title: its own window is the one. */
@@ -877,7 +876,7 @@ abstract class ServiceActivity : Activity() {
         if ((Build.VERSION.SDK_INT >= 31 || inPip) && wanted != pipParamsSet) {
             runCatching { setPictureInPictureParams(pipParams(auto)) }
                 .onSuccess { pipParamsSet = wanted }
-                .onFailure { Log.w(TAG, "picture-in-picture parameters refused: $it") }
+                .onFailure { Cb2Log.w(TAG, "picture-in-picture parameters refused: $it") }
         }
         if (inPip) {
             if (report?.active == true) {
@@ -901,7 +900,7 @@ abstract class ServiceActivity : Activity() {
         if (!::view.isInitialized || !tv || !pipSupported || inPip) return
         if (!pipWanted()) {
             val report = nowPlaying?.latest
-            Log.i(TAG, "${service.id}: left without picture-in-picture (" + when {
+            Cb2Log.i(TAG, "${service.id}: left without picture-in-picture (" + when {
                 !mods.on(ServicePip.MOD) -> "turned off in Settings"
                 playerHasIt() -> "the app's player has the title"
                 report?.video != true -> "no video"
@@ -912,10 +911,10 @@ abstract class ServiceActivity : Activity() {
         // Before the window shrinks: the page lays the video out alone once, at full size.
         pictureOnly(true)
         val entered = runCatching { enterPictureInPictureMode(pipParams(auto = true)) }
-            .onFailure { Log.w(TAG, "picture-in-picture refused: $it") }.getOrDefault(false)
+            .onFailure { Cb2Log.w(TAG, "picture-in-picture refused: $it") }.getOrDefault(false)
         if (entered) {
             enteringPip = true
-            Log.i(TAG, "${service.id}: into picture-in-picture")
+            Cb2Log.i(TAG, "${service.id}: into picture-in-picture")
         } else if (!isInPictureInPictureMode) {
             pictureOnly(false)
         }
@@ -928,13 +927,13 @@ abstract class ServiceActivity : Activity() {
         enteringPip = false
         val state = nowPlaying?.latest?.state ?: "nothing reported"
         if (inPip) {
-            Log.i(TAG, "${service.id} in picture-in-picture, $state")
+            Cb2Log.i(TAG, "${service.id} in picture-in-picture, $state")
             ServicePip.opened(service.id, closeSmall)
             hints?.visibility = View.GONE
             pictureOnly(true)
             nowPlaying?.screenSmall()
         } else {
-            Log.i(TAG, "${service.id} out of picture-in-picture, $state")
+            Cb2Log.i(TAG, "${service.id} out of picture-in-picture, $state")
             ServicePip.closed(closeSmall)
             handler.removeCallbacks(nothingPlays)
             nothingPlaysPending = false
@@ -1007,7 +1006,7 @@ abstract class ServiceActivity : Activity() {
         SleepTimer.fired(this, end)
         val mod = Mods.byId(SleepTimer.ID) ?: return
         val action = Mods.choice(this, service.id, mod, mod.choices.first { it.key == SleepTimer.ACTION })
-        Log.i(TAG, "sleep timer: $action")
+        Cb2Log.i(TAG, "sleep timer: $action")
         if (action == SleepTimer.CLOSE) {
             if (tv) startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             finish()

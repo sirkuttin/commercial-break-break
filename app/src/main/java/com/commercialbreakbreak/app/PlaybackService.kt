@@ -23,7 +23,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
-import android.util.Log
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
@@ -265,7 +264,7 @@ class PlaybackService : Service() {
                         disconnect()
                     }
                 }
-            }.onFailure { Log.w(TAG, "no artwork: $it") }.getOrNull()
+            }.onFailure { Cb2Log.w(TAG, "no artwork: $it") }.getOrNull()
             handler.post {
                 if (artworkUrl == url && bitmap != null && instance === this) {
                     artwork = scaled(bitmap)
@@ -314,7 +313,7 @@ class PlaybackService : Service() {
                 running.show()
             } else if (now.playing) {
                 runCatching { context.startForegroundService(Intent(context, PlaybackService::class.java)) }
-                    .onFailure { Log.w(TAG, "can't play in the background: $it") }
+                    .onFailure { Cb2Log.w(TAG, "can't play in the background: $it") }
             }
         }
 

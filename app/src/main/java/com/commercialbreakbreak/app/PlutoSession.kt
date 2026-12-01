@@ -1,7 +1,6 @@
 package com.commercialbreakbreak.app
 
 
-import android.util.Log
 import android.webkit.CookieManager
 import org.json.JSONObject
 import java.io.IOException
@@ -139,7 +138,7 @@ object PlutoSession {
         synchronized(sessions) { sessions[identity]?.takeIf { it.expiresAt > now }?.let { return it } }
         val answer = request(page.url, userAgent, null, body = startBody(page.body, identity))
         val session = parseSession(answer, identity, now) ?: throw IOException("no session in start.json")
-        Log.i(TAG, "session started: ${describe(session.jwt)}")
+        Cb2Log.i(TAG, "session started: ${describe(session.jwt)}")
         synchronized(sessions) { sessions[identity] = session }
         return session
     }

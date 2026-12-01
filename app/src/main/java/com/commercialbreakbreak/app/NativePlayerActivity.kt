@@ -20,7 +20,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.util.Rational
 import android.view.Gravity
 import android.view.KeyEvent
@@ -187,7 +186,7 @@ class NativePlayerActivity : Activity() {
         showStatus(source.words.starting)
         // The source may first read the title's details (Paramount+: its page), then it starts.
         background.execute {
-            runCatching { source.prepare() }.onFailure { Log.w(TAG, "prepare: $it") }
+            runCatching { source.prepare() }.onFailure { Cb2Log.w(TAG, "prepare: $it") }
             handler.post {
                 if (closing) return@post
                 title = source.first
@@ -247,7 +246,7 @@ class NativePlayerActivity : Activity() {
                 result.fold(
                     onSuccess = { stream -> if (stream == null) cannotPlay(null) else play(stream, current) },
                     onFailure = { e ->
-                        Log.w(TAG, "couldn't start ${wanted.id} (way ${current + 1}): $e")
+                        Cb2Log.w(TAG, "couldn't start ${wanted.id} (way ${current + 1}): $e")
                         if (e is PlayerRefusal) cannotPlay(e.message) else tryNext()
                     },
                 )
@@ -258,7 +257,7 @@ class NativePlayerActivity : Activity() {
     /** No way of starting the title worked: the page plays it where it can, else the player says why ([reason]). */
     private fun cannotPlay(reason: String?) {
         val handover = handover ?: return
-        Log.w(TAG, "${title.id} didn't start natively${reason?.let { ": $it" } ?: ""}")
+        Cb2Log.w(TAG, "${title.id} didn't start natively${reason?.let { ": $it" } ?: ""}")
         if (title.id != handover.source.first.id) {
             Toast.makeText(this, "The next episode didn't start", Toast.LENGTH_LONG).show()
             close(NativePlayer.Ending.Done)
@@ -284,11 +283,11 @@ class NativePlayerActivity : Activity() {
     private fun manifestRead(manifest: ByteArray, wanted: PlayerTitle, way: Int) {
         val renditions = runCatching { PlayerDiagnostics.videoRenditions(manifest) }.getOrNull() ?: return
         val listed = renditions.maxOfOrNull { it.height } ?: return
-        Log.i(TAG, "manifest video: ${renditions.distinctBy { it.height }.joinToString(", ")} (${renditions.size} in all)")
+        Cb2Log.i(TAG, "manifest video: ${renditions.distinctBy { it.height }.joinToString(", ")} (${renditions.size} in all)")
         handler.post {
             if (closing || started || wanted.id != title.id || way != this.way || !pageComparable()) return@post
             if (NativePlayer.quality(listed, listed, source.pageHeight, source.pageHeightIsEnough) != NativePlayer.Quality.NOT_LISTED) return@post
-            Log.w(TAG, "way ${way + 1} lists ${listed}p at best, no better than the page's ${source.pageHeight}p")
+            Cb2Log.w(TAG, "way ${way + 1} lists ${listed}p at best, no better than the page's ${source.pageHeight}p")
             player?.release()
             player = null
             source.failed(way)
@@ -311,10 +310,10 @@ class NativePlayerActivity : Activity() {
         // A period with nothing better (a clip, or a stream without HD, which manifestRead handles): wait.
         if (NativePlayer.quality(listed, listed, source.pageHeight, source.pageHeightIsEnough) == NativePlayer.Quality.NOT_LISTED) return
         qualityChecked = true
-        Log.i(TAG, "best version ${playable}p playable of ${listed}p listed; the page plays ${source.pageHeight}p")
+        Cb2Log.i(TAG, "best version ${playable}p playable of ${listed}p listed; the page plays ${source.pageHeight}p")
         if (NativePlayer.quality(listed, playable, source.pageHeight, source.pageHeightIsEnough) != NativePlayer.Quality.NOT_PLAYABLE) return
         val position = if (started) player?.currentPosition ?: startPosition else startPosition
-        Log.w(TAG, "can't play better than the page here: the page plays ${title.id} from ${position / 1000} s")
+        Cb2Log.w(TAG, "can't play better than the page here: the page plays ${title.id} from ${position / 1000} s")
         savePosition()
         source.words.pageAsGood?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
         close(NativePlayer.Ending.Page(position))
@@ -333,7 +332,7 @@ class NativePlayerActivity : Activity() {
                 .getDisplay(android.view.Display.DEFAULT_DISPLAY).mode.let { android.graphics.Point(it.physicalWidth, it.physicalHeight) }
         }.getOrNull()
         val bigger = mode != null && mode.x.toLong() * mode.y > media3.x.toLong() * media3.y
-        Log.i(TAG, "screen: Media3 ${media3.x}x${media3.y}, display mode ${mode?.let { "${it.x}x${it.y}" } ?: "?"}" +
+        Cb2Log.i(TAG, "screen: Media3 ${media3.x}x${media3.y}, display mode ${mode?.let { "${it.x}x${it.y}" } ?: "?"}" +
             if (bigger) ": the display mode is used" else "")
         if (bigger) p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setViewportSize(mode!!.x, mode.y, true).build()
     }
@@ -352,7 +351,7 @@ class NativePlayerActivity : Activity() {
                     // of HDCP shows as "output not allowed").
                     runCatching {
                         drm.setOnKeyStatusChangeListener { _, _, keys, _ ->
-                            Log.i(TAG, "licence keys: " + keys.joinToString(", ") { k ->
+                            Cb2Log.i(TAG, "licence keys: " + keys.joinToString(", ") { k ->
                                 k.keyId.takeLast(4).joinToString("") { "%02x".format(it) } + " " + keyStatus(k.statusCode)
                             })
                         }
@@ -401,7 +400,7 @@ class NativePlayerActivity : Activity() {
         if (startPosition > 0) p.seekTo(startPosition)
         p.prepare()
         p.playWhenReady = true
-        Log.i(TAG, "playing ${title.id} as ${stream.describe} from ${startPosition / 1000} s")
+        Cb2Log.i(TAG, "playing ${title.id} as ${stream.describe} from ${startPosition / 1000} s")
     }
 
     private inner class PlayerEvents : Player.Listener {
@@ -414,7 +413,7 @@ class NativePlayerActivity : Activity() {
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            Log.w(TAG, "player error ${error.errorCodeName}: ${error.cause}")
+            Cb2Log.w(TAG, "player error ${error.errorCodeName}: ${error.cause}")
             val p = player ?: return
             if (started && error.errorCode == PlaybackException.ERROR_CODE_DRM_DISALLOWED_OPERATION && outputRecoveries < MAX_OUTPUT_RECOVERIES) {
                 // The licence's output protection (HDCP) dropped ("Required output protections are
@@ -422,7 +421,7 @@ class NativePlayerActivity : Activity() {
                 // during picture-in-picture as its TV's HDCP link went down. It plays on from the
                 // same place once the link is back; a link that stays down ends as any other error.
                 outputRecoveries++
-                Log.w(TAG, "output protection dropped; playing on from ${p.currentPosition / 1000} s (${outputRecoveries} of $MAX_OUTPUT_RECOVERIES)")
+                Cb2Log.w(TAG, "output protection dropped; playing on from ${p.currentPosition / 1000} s (${outputRecoveries} of $MAX_OUTPUT_RECOVERIES)")
                 handler.postDelayed({ if (!closing && player === p) p.prepare() }, OUTPUT_RECOVERY_MS)
                 return
             }
@@ -430,7 +429,7 @@ class NativePlayerActivity : Activity() {
                 // No HDCP to the TV ("Required output protections are not active": the TV is off, or
                 // the link doesn't do it). Every way of starting asks for the same keys, so trying
                 // again only delays it: the page plays it, saying why once.
-                Log.w(TAG, "no output protection (HDCP): the page plays ${title.id}")
+                Cb2Log.w(TAG, "no output protection (HDCP): the page plays ${title.id}")
                 val position = if (started) p.currentPosition else startPosition
                 if (started) savePosition()
                 p.release()
@@ -476,7 +475,7 @@ class NativePlayerActivity : Activity() {
             // Another app's (or a service page's) sound took the audio focus: the player pauses, as
             // players do. In picture-in-picture that looks like a stopped window; the log says why.
             if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
-                Log.i(TAG, "paused: another app took the sound (audio focus)" + if (inPip) ", in picture-in-picture" else "")
+                Cb2Log.i(TAG, "paused: another app took the sound (audio focus)" + if (inPip) ", in picture-in-picture" else "")
             }
         }
 
@@ -494,7 +493,7 @@ class NativePlayerActivity : Activity() {
             // adaptive switch reaches the screen seconds after the new version starts loading).
             if (videoSize.height > 0) {
                 quality.text = qualityLabel(videoSize.height)
-                Log.i(TAG, "on screen ${videoSize.width}x${videoSize.height}")
+                Cb2Log.i(TAG, "on screen ${videoSize.width}x${videoSize.height}")
             }
         }
 
@@ -509,7 +508,7 @@ class NativePlayerActivity : Activity() {
             }
             if (line != tracksLine) {
                 tracksLine = line
-                Log.i(TAG, "video tracks: ${line.ifEmpty { "none" }}")
+                Cb2Log.i(TAG, "video tracks: ${line.ifEmpty { "none" }}")
             }
         }
     }
@@ -520,15 +519,15 @@ class NativePlayerActivity : Activity() {
     private inner class Analytics : AnalyticsListener {
         override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
             videoLine = "${format.width}x${format.height} ${format.bitrate / 1000} kbps ${format.codecs}"
-            Log.i(TAG, "video $videoLine")
+            Cb2Log.i(TAG, "video $videoLine")
         }
 
         override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
-            Log.i(TAG, "video decoder $decoderName")
+            Cb2Log.i(TAG, "video decoder $decoderName")
         }
 
         override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
-            Log.i(TAG, "dropped $droppedFrames frames in $elapsedMs ms")
+            Cb2Log.i(TAG, "dropped $droppedFrames frames in $elapsedMs ms")
         }
     }
 
@@ -541,7 +540,7 @@ class NativePlayerActivity : Activity() {
         if (title.showId == null) return
         val current = title
         background.execute {
-            val found = runCatching { source.next(current) }.onFailure { Log.w(TAG, "next episode lookup failed: $it") }.getOrNull()
+            val found = runCatching { source.next(current) }.onFailure { Cb2Log.w(TAG, "next episode lookup failed: $it") }.getOrNull()
             handler.post { if (current.id == title.id) next = found }
         }
     }
@@ -616,7 +615,7 @@ class NativePlayerActivity : Activity() {
         val upNext = next ?: return
         Redact.title(source.service, upNext)
         closeNextCard()
-        Log.i(TAG, "next episode ${upNext.id}")
+        Cb2Log.i(TAG, "next episode ${upNext.id}")
         player?.release()
         player = null
         title = upNext
@@ -692,7 +691,7 @@ class NativePlayerActivity : Activity() {
     private fun logFrames() {
         val counters = player?.videoDecoderCounters ?: return
         counters.ensureUpdated()
-        Log.i(TAG, "frames: ${counters.renderedOutputBufferCount} shown, ${counters.droppedBufferCount} dropped, $videoLine")
+        Cb2Log.i(TAG, "frames: ${counters.renderedOutputBufferCount} shown, ${counters.droppedBufferCount} dropped, $videoLine")
     }
 
     private fun savePosition() {
@@ -743,7 +742,7 @@ class NativePlayerActivity : Activity() {
             return
         }
         if (!touch && !inPip && userLeft && !screenOff) {
-            Log.i(TAG, "left without picture-in-picture: closing, its session ends")
+            Cb2Log.i(TAG, "left without picture-in-picture: closing, its session ends")
             savePosition()
             close(NativePlayer.Ending.Done, showPage = false)
             return
@@ -751,7 +750,7 @@ class NativePlayerActivity : Activity() {
         // Opening the service again (or the notification) brings it back from here.
         if (!inPip) NativePlayer.bringBack = bringMeBack
         if (media.background && player?.playWhenReady == true) {
-            Log.i(TAG, "plays on in the background" + if (screenOff) " (screen off)" else "")
+            Cb2Log.i(TAG, "plays on in the background" + if (screenOff) " (screen off)" else "")
         } else {
             player?.pause()
         }
@@ -788,7 +787,7 @@ class NativePlayerActivity : Activity() {
         if (!pipSupported || !started || closing) return false
         closeSheet()
         return runCatching { enterPictureInPictureMode(pipParams()) }
-            .onFailure { Log.w(TAG, "picture-in-picture refused: $it") }.getOrDefault(false)
+            .onFailure { Cb2Log.w(TAG, "picture-in-picture refused: $it") }.getOrDefault(false)
     }
 
     private fun pipParams(): PictureInPictureParams {
@@ -836,7 +835,7 @@ class NativePlayerActivity : Activity() {
         @Suppress("DEPRECATION") // RecentTaskInfo.id: taskId is API 29
         val task = tasks.firstOrNull { val info = it.taskInfo ?: return@firstOrNull false; (if (Build.VERSION.SDK_INT >= 29) info.taskId else info.id) == taskId }
             ?: return@runCatching false
-        Log.i(TAG, "back to full screen")
+        Cb2Log.i(TAG, "back to full screen")
         task.moveToFront()
         true
     }.getOrDefault(false)
@@ -844,7 +843,7 @@ class NativePlayerActivity : Activity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPip = isInPictureInPictureMode
-        Log.i(TAG, (if (inPip) "into" else "out of") + " picture-in-picture, " +
+        Cb2Log.i(TAG, (if (inPip) "into" else "out of") + " picture-in-picture, " +
             (if (player?.isPlaying == true) "playing" else "not playing (state ${player?.playbackState})"))
         if (inPip) {
             wasInPip = true
@@ -1468,9 +1467,9 @@ class NativePlayerActivity : Activity() {
             if (dataSpec.uri.path != manifestPath) return upstream.open(dataSpec)
             upstream.open(dataSpec)
             val body = try { readAll(upstream) } finally { upstream.close() }
-            val rewritten = rewrite?.let { runCatching { it(body) }.onFailure { Log.w(TAG, "manifest left unchanged: $it") }.getOrNull() }
+            val rewritten = rewrite?.let { runCatching { it(body) }.onFailure { Cb2Log.w(TAG, "manifest left unchanged: $it") }.getOrNull() }
             if (rewritten != null) acted()
-            runCatching { read(rewritten ?: body) }.onFailure { Log.w(TAG, "manifest not read: $it") }
+            runCatching { read(rewritten ?: body) }.onFailure { Cb2Log.w(TAG, "manifest not read: $it") }
             val source = ByteArrayDataSource(rewritten ?: body)
             buffered = source
             return source.open(DataSpec(dataSpec.uri))

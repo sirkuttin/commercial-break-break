@@ -10,7 +10,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Message
 import android.provider.Browser
-import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -114,12 +113,12 @@ class PhoneScreen(
                             else setPlatform("Linux")
                         }.build(),
                     )
-                }.onFailure { Log.w("CB2", "user agent client hints not set: $it") }
+                }.onFailure { Cb2Log.w("CB2", "user agent client hints not set: $it") }
             }
             // Nor does it tell sites which app is showing them (an X-Requested-With header).
             if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
                 runCatching { WebSettingsCompat.setRequestedWithHeaderOriginAllowList(web.settings, emptySet()) }
-                    .onFailure { Log.w("CB2", "X-Requested-With not turned off: $it") }
+                    .onFailure { Cb2Log.w("CB2", "X-Requested-With not turned off: $it") }
             }
         }
     }
@@ -144,7 +143,7 @@ class PhoneScreen(
         if (SignInPopup.googleRefused(url, "")) return popup.refused(leave)
         web.evaluateJavascript("document.body ? document.body.innerText.slice(0, 4000) : ''") { text ->
             if (SignInPopup.googleRefused(url, text.orEmpty())) {
-                Log.i("CB2", "Google refused to sign in: ${url.take(80)}")
+                Cb2Log.i("CB2", "Google refused to sign in: ${url.take(80)}")
                 popup.refused(leave)
             }
         }
@@ -181,7 +180,7 @@ class PhoneScreen(
         val decision = Links.decide(url, from, serviceDomains, redirectors, request.isForMainFrame, request.hasGesture(), request.isRedirect)
         when (decision.go) {
             Links.Go.STAY -> return false
-            Links.Go.IGNORE -> Log.i("CB2", "ignored link to ${url.take(80)}")
+            Links.Go.IGNORE -> Cb2Log.i("CB2", "ignored link to ${url.take(80)}")
             Links.Go.BROWSER -> {
                 openInBrowser(decision.url)
                 // A shortener's page (t.co) the link went through stays behind: back to the page the link was on.
@@ -196,7 +195,7 @@ class PhoneScreen(
     /** A sign-in window's navigation to [url]: everything stays in it but links into other apps and app stores. */
     fun ignoresApp(url: String): Boolean {
         if (classify(url).kind != Links.Kind.APP) return false
-        Log.i("CB2", "ignored link to ${url.take(80)}")
+        Cb2Log.i("CB2", "ignored link to ${url.take(80)}")
         return true
     }
 
@@ -211,7 +210,7 @@ class PhoneScreen(
      * YouTube video opens in the browser). With no default browser set, Android asks which.
      */
     fun openInBrowser(url: String) {
-        Log.i("CB2", "opened in the browser: ${url.take(80)}")
+        Cb2Log.i("CB2", "opened in the browser: ${url.take(80)}")
         val uri = Uri.parse(url)
         val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
             // Chrome reuses one tab for this app's links rather than opening a tab for each.

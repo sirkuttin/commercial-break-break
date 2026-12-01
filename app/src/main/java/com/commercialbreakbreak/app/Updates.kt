@@ -7,7 +7,6 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
-import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -192,7 +191,7 @@ object Updates {
         val min = RemoteConfig.get(activity).minVersion
         // A new minimum asks again at once.
         if (System.currentTimeMillis() - prefs.getLong(ASKED, 0) in 0 until HOUR && prefs.getString(ASKED_FOR, null) == min) return
-        Log.i("CB2Update", "below the remote config's minimum version $min: asking to update")
+        Cb2Log.i("CB2Update", "below the remote config's minimum version $min: asking to update")
         asked(activity)
         checkNow(activity)
     }

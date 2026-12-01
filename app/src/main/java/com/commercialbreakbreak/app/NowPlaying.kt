@@ -12,7 +12,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.util.Log
 import android.view.KeyEvent
 import android.webkit.WebView
 import androidx.webkit.JavaScriptReplyProxy
@@ -263,7 +262,7 @@ class NowPlaying(
                 changed?.invoke()
             }
         } else {
-            Log.w(TAG, "this WebView can't report playback; no media session")
+            Cb2Log.w(TAG, "this WebView can't report playback; no media session")
         }
     }
 
@@ -296,11 +295,11 @@ class NowPlaying(
         val wasShowing = session?.isActive == true
         hold.gone(SystemClock.elapsedRealtime())
         if (hold.latest?.state == Report.PLAYING || hold.latest?.state == Report.BUFFERING) {
-            Log.i(TAG, "now playing: $serviceId out of sight ($why), stopping its video")
+            Cb2Log.i(TAG, "now playing: $serviceId out of sight ($why), stopping its video")
         }
         command("pause")
         show()
-        if (wasShowing) Log.i(TAG, "now playing: $serviceId's session ends ($why)")
+        if (wasShowing) Cb2Log.i(TAG, "now playing: $serviceId's session ends ($why)")
     }
 
     /** The service's screen went into its picture-in-picture window: what plays counts as on screen. */
@@ -319,7 +318,7 @@ class NowPlaying(
         handler.removeCallbacks(graceOver)
         handler.postDelayed(graceOver, Hold.GRACE_MS)
         if (playAskedAt > 0 && SystemClock.elapsedRealtime() - playAskedAt < PLAY_ASKED_MS) {
-            Log.i(TAG, "now playing: $serviceId back in front, playing")
+            Cb2Log.i(TAG, "now playing: $serviceId back in front, playing")
             command("play")
             // Again once the page has seen it is shown (a player that resumes on its own ignores it).
             handler.postDelayed({ command("play") }, 1_000)
@@ -353,7 +352,7 @@ class NowPlaying(
         val showing = hold.showing(SystemClock.elapsedRealtime())
         if (showing == null || nativePlayerHasIt()) {
             session?.let {
-                if (it.isActive) Log.i(TAG, "media session inactive for $serviceId")
+                if (it.isActive) Cb2Log.i(TAG, "media session inactive for $serviceId")
                 it.setPlaybackState(PlaybackState.Builder().setState(PlaybackState.STATE_NONE, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 0f).build())
                 it.isActive = false
             }
@@ -387,7 +386,7 @@ class NowPlaying(
                 .build(),
         )
         if (!session.isActive) {
-            Log.i(TAG, "media session active for $serviceId")
+            Cb2Log.i(TAG, "media session active for $serviceId")
             session.isActive = true
         }
     }
@@ -403,7 +402,7 @@ class NowPlaying(
                 ),
             )
         }
-    }.onFailure { Log.w(TAG, "no media session: $it") }.getOrNull().also { session = it }
+    }.onFailure { Cb2Log.w(TAG, "no media session: $it") }.getOrNull().also { session = it }
 
     private inner class Callback : MediaSession.Callback() {
         override fun onPlay() {
@@ -438,7 +437,7 @@ class NowPlaying(
 
     private fun command(action: String, position: Double = 0.0) {
         runCatching { page?.postMessage(JSONObject().put("action", action).put("position", position).toString()) }
-            .onFailure { Log.w(TAG, "now playing: page gone: $it") }
+            .onFailure { Cb2Log.w(TAG, "now playing: page gone: $it") }
     }
 
     /**
@@ -452,11 +451,11 @@ class NowPlaying(
     private fun bringBack() {
         if (hold.front || released || activity.isFinishing || activity.isDestroyed) return
         playAskedAt = SystemClock.elapsedRealtime()
-        Log.i(TAG, "now playing: bringing $serviceId to the front to play")
+        Cb2Log.i(TAG, "now playing: bringing $serviceId to the front to play")
         runCatching { activity.startActivity(Intent(activity, activity.javaClass).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { Log.w(TAG, "now playing: can't bring $serviceId to the front: $it") }
+            .onFailure { Cb2Log.w(TAG, "now playing: can't bring $serviceId to the front: $it") }
         handler.postDelayed({
-            if (!released && !hold.front) Log.w(TAG, "now playing: $serviceId didn't come to the front (a start from the background refused?)")
+            if (!released && !hold.front) Cb2Log.w(TAG, "now playing: $serviceId didn't come to the front (a start from the background refused?)")
         }, BRING_BACK_CHECK_MS)
     }
 
@@ -477,7 +476,7 @@ class NowPlaying(
                         disconnect()
                     }
                 }
-            }.onFailure { Log.w(TAG, "now playing: no artwork: $it") }.getOrNull()
+            }.onFailure { Cb2Log.w(TAG, "now playing: no artwork: $it") }.getOrNull()
             handler.post {
                 if (!released && artworkUrl == url && bitmap != null) {
                     artwork = bitmap

@@ -1,6 +1,5 @@
 package com.commercialbreakbreak.app
 
-import android.util.Log
 import org.w3c.dom.Element
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -50,7 +49,7 @@ object PlutoAds {
             }
         }
         mpd.setAttribute("mediaPresentationDuration", seconds(start))
-        Log.i("CB2", "pluto: removed $removedCount ad periods (${removed.toInt()} s)")
+        Cb2Log.i("CB2", "pluto: removed $removedCount ad periods (${removed.toInt()} s)")
 
         val out = ByteArrayOutputStream()
         TransformerFactory.newInstance().newTransformer().transform(DOMSource(doc), StreamResult(out))

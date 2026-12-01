@@ -2,7 +2,6 @@ package com.commercialbreakbreak.app
 
 import android.content.Context
 
-import android.util.Log
 import android.webkit.CookieManager
 import org.json.JSONObject
 import java.io.IOException
@@ -65,7 +64,7 @@ object ParamountSession {
         context?.let { RemoteConfig.get(it) }
         val (salt, prefix, secret) = RemoteConfig.PARAMOUNT_KEYS.map { RemoteConfig.value(it) }
         if (salt != null && prefix != null && secret != null) return AppKeys(salt, prefix, secret)
-        Log.w(TAG, "no app keys in the remote config yet: the app's player can't ask Paramount+")
+        Cb2Log.w(TAG, "no app keys in the remote config yet: the app's player can't ask Paramount+")
         throw NoAppKeys()
     }
 
@@ -136,7 +135,7 @@ object ParamountSession {
             "&locale=en-US&at=${enc(appToken(appKeys(context)))}"
         val answer = request(url, null, post = true, errors = true)
         val json = runCatching { JSONObject(answer.body) }.getOrNull()
-        Log.i(TAG, "activation check: HTTP ${answer.status}, success ${json?.optBoolean("success")}, fields ${json?.keys()?.asSequence()?.toList()}, message ${json?.optString("message")?.take(160)}, cookies ${answer.cookies.keys}")
+        Cb2Log.i(TAG, "activation check: HTTP ${answer.status}, success ${json?.optBoolean("success")}, fields ${json?.keys()?.asSequence()?.toList()}, message ${json?.optString("message")?.take(160)}, cookies ${answer.cookies.keys}")
         if (json?.optBoolean("success") != true || answer.cookies.isEmpty()) return false
         val cookies = answer.cookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
         prefs(context).edit().putString(COOKIES, cookies).remove(PENDING).apply()
@@ -213,7 +212,7 @@ object ParamountSession {
      */
     fun picture(context: Context, contentId: String): String? = runCatching {
         parsePicture(request("$api/v2.0/$platform/video/cid/${enc(contentId)}.json?locale=en-US&at=${enc(appToken(appKeys(context)))}", null).body, contentId)
-    }.onFailure { Log.w(TAG, "no picture for the title: $it") }.getOrNull()
+    }.onFailure { Cb2Log.w(TAG, "no picture for the title: $it") }.getOrNull()
 
     /** The picture an apps API video answer names for [contentId] (its itemList), or null. */
     fun parsePicture(answer: String, contentId: String): String? {

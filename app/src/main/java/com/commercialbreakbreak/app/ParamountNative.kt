@@ -2,7 +2,6 @@ package com.commercialbreakbreak.app
 
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import org.json.JSONObject
 import java.io.IOException
 
@@ -89,7 +88,7 @@ object ParamountNative {
     /** Plays [request] in the app's player, after linking the app first if it isn't yet. */
     fun play(context: Context, request: Request, userAgent: String, answer: (NativePlayer.Ending?) -> Unit) {
         if (!ParamountSession.linked(context)) {
-            Log.i(TAG, "not linked yet: linking first")
+            Cb2Log.i(TAG, "not linked yet: linking first")
             waiting?.answer?.invoke(NativePlayer.Ending.Done)
             waiting = Waiting(request, userAgent, answer)
             context.startActivity(Intent(context, ParamountLinkActivity::class.java))
@@ -180,7 +179,7 @@ class ParamountSource private constructor(
     /** Phones: the first title's name and resume point, from its page (a TV's came with the hand-over). */
     override fun prepare() {
         val request = request ?: return
-        val read = runCatching { load(request.contentId, request.path) }.onFailure { Log.w(TAG, "title page: $it") }.getOrNull() ?: return
+        val read = runCatching { load(request.contentId, request.path) }.onFailure { Cb2Log.w(TAG, "title page: $it") }.getOrNull() ?: return
         first = read.title
         pageStart = read.resume
     }
@@ -205,7 +204,7 @@ class ParamountSource private constructor(
         val request = request!!
         // Episodes have /shows/video/<id>/ pages, films /movies/video/<id>/; the next episode is an episode.
         val path = if (title.id == request.contentId) request.path else "/shows/video/${title.id}/"
-        val streamingUrl = runCatching { load(title.id, path).streamingUrl }.onFailure { Log.w(TAG, "title page: $it") }.getOrNull()
+        val streamingUrl = runCatching { load(title.id, path).streamingUrl }.onFailure { Cb2Log.w(TAG, "title page: $it") }.getOrNull()
         val token = try {
             ParamountSession.token(context, title.id)
         } catch (e: ParamountSession.NotSignedIn) {
@@ -272,7 +271,7 @@ class ParamountSource private constructor(
             rewrite = { body ->
                 // What Paramount+ offers (and so what a 4K HDR screen would get), and what this screen gets.
                 runCatching { VideoRange.describe(VideoRange.versions(body)) }.onSuccess {
-                    Log.i(TAG, "manifest offers $it; the screen gets ${ranges.joinToString("+") { r -> r.label }}$upTo")
+                    Cb2Log.i(TAG, "manifest offers $it; the screen gets ${ranges.joinToString("+") { r -> r.label }}$upTo")
                 }
                 VideoRange.keep(body, ranges, maxHeight)
             },
