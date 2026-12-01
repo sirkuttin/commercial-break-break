@@ -728,11 +728,15 @@ abstract class ServiceActivity : Activity() {
         return true
     }
 
-    /** Closes the service (stopping playback; Home leaves it running instead) and shows the picker. */
+    /**
+     * Shows the picker. The service's screen stays as it is behind it, as after Home: its video
+     * stops as the screen goes out of sight (onStop), and opening the service again shows it where
+     * it was. Up to 0.9.2 the screen closed here, so the service started over on its next opening
+     * (Pluto TV, whose address never changes, at its live guide).
+     */
     private fun leave() {
         if (!tv) return finish() // phones have no picker
         startActivity(Intent(this, PickerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        finish()
     }
 
     private fun withKeyCode(event: KeyEvent, keyCode: Int) = KeyEvent(

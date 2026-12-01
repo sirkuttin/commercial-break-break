@@ -208,7 +208,12 @@ export class Element extends Node {
   }
   get classList() {
     const el = this;
-    return { contains: (name) => el.className.split(/\s+/).includes(name) };
+    const names = () => el.className.split(/\s+/).filter(Boolean);
+    return {
+      contains: (name) => names().includes(name),
+      add: (...add) => el.setAttribute("class", [...new Set([...names(), ...add])].join(" ")),
+      remove: (...gone) => el.setAttribute("class", names().filter((n) => !gone.includes(n)).join(" ")),
+    };
   }
   get dataset() {
     const out = {};

@@ -221,6 +221,44 @@ test("pluto-welcome: after the user's first key press the slides are theirs", as
   same(p.acted(), []);
 });
 
+// ---- pluto-categories.js -----------------------------------------------------------------------
+
+/** Pluto's category list (its own focus ids and CSS module classes), the focus on the first. */
+const PLUTO_CATEGORIES = '<div id="root"><div data-testid="transition-body"><div data-fcsid="epg-category-list">' +
+  ["featured", "movies", "comedy", "westerns", "sci-fi"].map((slug, i) =>
+    `<div data-fcsid="epg-vertical-category-item-${slug}"><button class="CategoryNavItem_categoryNavItem__x ${i ? "CategoryNavItem_enabled__x" : "CategoryNavItem_focused__x"}" data-category-slug="${slug}">${slug}</button></div>`).join("") +
+  "</div></div></div>";
+
+test("pluto-categories: quick Downs reach Pluto as one click on the category they stop on", async () => {
+  const p = await newPage({ url: PLUTO_TV, html: PLUTO_CATEGORIES });
+  const plutoKeys = [];
+  const clicks = [];
+  p.document.addEventListener("keydown", (e) => plutoKeys.push(e.key));
+  for (const b of p.document.querySelectorAll("button")) b.addEventListener("click", () => clicks.push(b.getAttribute("data-category-slug")));
+  p.run(script("pluto-categories.js"), { "pluto.fastCategories": {} });
+  const { KeyboardEvent } = await import(new URL(`./page-tests/fake-dom.mjs?page=${fresh}`, import.meta.url));
+  for (let i = 0; i < 3; i++) {
+    p.document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true, isTrusted: true }));
+    await p.clock.advance(100);
+  }
+  same(plutoKeys, []);
+  same(clicks, []);
+  assert.ok(p.document.querySelector('[data-category-slug="westerns"]').classList.contains("cb2-category-ring"));
+  await p.clock.advance(400);
+  same(clicks, ["westerns"]);
+  assert.equal(p.document.querySelector(".cb2-category-ring"), null);
+});
+
+test("pluto-categories: keys outside the category list are Pluto's", async () => {
+  const p = await newPage({ url: PLUTO_TV, html: PLUTO_CATEGORIES.replace("CategoryNavItem_focused__x", "CategoryNavItem_enabled__x") });
+  const plutoKeys = [];
+  p.document.addEventListener("keydown", (e) => plutoKeys.push(e.key));
+  p.run(script("pluto-categories.js"), { "pluto.fastCategories": {} });
+  const { KeyboardEvent } = await import(new URL(`./page-tests/fake-dom.mjs?page=${fresh}`, import.meta.url));
+  p.document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true, isTrusted: true }));
+  same(plutoKeys, ["ArrowDown"]);
+});
+
 test("pluto-welcome: the watch ends after a minute", async () => {
   const p = await newPage({ url: PLUTO_TV, html: fixture("pluto-home.html") });
   p.run(script("pluto-welcome.js"), { "pluto.skipWelcome": {} });
