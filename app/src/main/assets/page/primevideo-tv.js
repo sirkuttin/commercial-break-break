@@ -121,9 +121,9 @@ const closeDialog = () => {
 // pressed. OK (or Space) on any of them only shows "Press OK again to buy"; a second OK on the same
 // button, unchanged, between 0.6 and 3 seconds later goes through. Known by the site's test ids and
 // addresses first, then by its English wording or a price.
-const PURCHASE_IDS = /checkout|purchase|acquisition|upsell|subscri|(buy|rent|tvod|svod)/i;
-const PURCHASE_PATH = /^\/(region\/[^/]+\/)?(offers|checkout|purchase|signup|subscribe|gp\/video\/(offers|checkout|signup))/i;
-const PURCHASE_WORDS = /(rent|buy|pre-?order|subscribe|upgrade|go ad[- ]free|ad[- ]free|free trial|start (your )?(free )?trial|join prime|try (it )?free)/i;
+const PURCHASE_IDS = /checkout|purchase|acquisition|upsell|subscri|\b(buy|rent|tvod|svod)[-_]?(button|btn|cta|link)\b/i;
+const PURCHASE_PATH = /^\/(region\/[^/]+\/)?(offers|checkout|purchase|signup|subscribe|gp\/video\/(offers|checkout|signup))\b/i;
+const PURCHASE_WORDS = /\b(rent|buy|pre-?order|subscribe|subscription|upgrade|go ad[- ]free|ad[- ]free|free trial|start (your )?(free )?trial|join prime|try (it )?free)\b/i;
 const PRICE = /[$£€¥]\s?\d|\d[.,]\d\d\s?(\$|€|£)/;
 const label = (el) => ((el.getAttribute("aria-label") || "") + " " + (el.textContent || "")).replace(/\s+/g, " ").trim();
 const isPurchase = (el) => {
@@ -142,9 +142,9 @@ const isPurchase = (el) => {
   return PURCHASE_WORDS.test(text) || PRICE.test(text);
 };
 const verb = (el) => {
-  const m = label(el).match(/(rent|subscribe|upgrade|trial|ad[- ]free|pre-?order)/i)?.[1]?.toLowerCase() || "";
+  const m = label(el).match(/\b(rent|subscri\w*|upgrade|trial|ad[- ]free|pre-?order)\b/i)?.[1]?.toLowerCase() || "";
   if (m === "rent") return "rent";
-  if (m === "subscribe" || m === "trial") return "subscribe";
+  if (m.startsWith("subscri") || m === "trial") return "subscribe";
   if (m === "upgrade" || m.startsWith("ad")) return "upgrade";
   if (m.startsWith("pre")) return "pre-order";
   return "buy";
