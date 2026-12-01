@@ -142,6 +142,8 @@
             android:icon="@drawable/tile_primevideo"
             android:taskAffinity="${applicationId}.primevideo"
             android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
             <meta-data android:name="service" android:value="primevideo" />

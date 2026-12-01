@@ -106,7 +106,7 @@ class ServicePipTest {
     @Test
     fun theSettingIsOnTvsForEveryServiceThatPlaysVideo() {
         val mod = Mods.byId(ServicePip.MOD)!!
-        for (service in listOf("tubi", "youtube", "pluto", "paramount")) {
+        for (service in listOf("tubi", "youtube", "pluto", "paramount", "primevideo")) {
             assertTrue(service, mod.appliesTo(service, tv = true))
             assertFalse(service, mod.appliesTo(service, tv = false))
         }

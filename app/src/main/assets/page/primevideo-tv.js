@@ -13,6 +13,14 @@ const FOCUSABLE = [
 ].join(",");
 const KEYS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 
+// Signed out, the site opens a "Sign In / Have an account?" pop-up (its sign-in coachmark) under the
+// header on arrival, over the home banner: it took the focus's place and kept the D-pad from the
+// page. The site leaves it closed for a day after it is dismissed, by the time it keeps under this
+// name; set afresh on each page, it stays closed. Signing in stays in the header (Up from the top).
+try {
+  if (location.hostname.endsWith("primevideo.com")) localStorage.setItem("signInCoachmarkDismissedAt", String(Date.now()));
+} catch (err) {}
+
 // A visible ring on whatever has the focus (the site draws none for keyboard focus on most things).
 const style = () => {
   const sheet = new CSSStyleSheet();
@@ -95,20 +103,26 @@ const focusOn = (el) => {
 
 // The candidate nearest [from] in [dir]: mostly in that direction, ranked by distance along it plus
 // twice the sideways offset, so the next item in a row beats one in the row below.
+const HERO = "[data-testid=top-hero], [data-testid=top-hero-wrapper]";
 const next = (from, dir) => {
   const fromHeader = inHeader(from);
   // Up from the top row: the header, if nothing of the page is above.
   if (!fromHeader && dir === "up") return nearest(from, dir, false) || nearest(from, dir, true);
+  // Down from the home page's banner: the first row, not the banner's own small controls (its
+  // page dots, its sound button) or the next banner title's buttons, which kept the focus in it.
+  const hero = !fromHeader && dir === "down" ? from.closest(HERO) : null;
+  if (hero) return nearest(from, dir, false, hero) || nearest(from, dir, false);
   return nearest(from, dir, fromHeader);
 };
 
-const nearest = (from, dir, header) => {
+const nearest = (from, dir, header, outside = null) => {
   const a = from.getBoundingClientRect();
   const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
   let best = null, bestScore = Infinity;
   for (const el of document.querySelectorAll(FOCUSABLE)) {
     if (el === from || from.contains(el) || el.contains(from)) continue;
     if (!header && inHeader(el)) continue;
+    if (outside && outside.contains(el)) continue;
     const r = visible(el);
     if (!r) continue;
     let along, side;
@@ -371,7 +385,17 @@ window.addEventListener("keydown", (e) => {
   // The player was open as Back was pressed: it has closed itself by now, and that was the step back.
   if (backInPlayer || player()) return;
   if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
-  if (typing(document.activeElement)) { document.activeElement.blur(); mark(null); return; }
+  // In a field (Amazon's sign-in page): an empty one goes back at once; one with text in it is
+  // left for the button below it (Continue), so the focus stays where it can be seen.
+  const field = document.activeElement;
+  if (typing(field)) {
+    field.blur();
+    mark(null);
+    if (!(field.value ?? field.textContent ?? "").trim()) { history.back(); return; }
+    const to = next(field, "down") || next(field, "up") || first();
+    if (to && !typing(to)) focusOn(to);
+    return;
+  }
   if (closeDialog()) return;
   history.back();
 });
@@ -388,6 +412,7 @@ document.addEventListener("focusin", (e) => {
 // leaves the focus nowhere). Once per page, and not if the user has already moved the focus.
 // Closing the player (Back) comes back to it too.
 let startedOn = null, autoFocused = null, watching = false;
+let lastPage = null, pageSince = Date.now();
 const focusPlay = () => {
   if (player()) {
     watching = true;
@@ -398,6 +423,10 @@ const focusPlay = () => {
     startedOn = null;
   }
   const page = location.pathname;
+  if (page !== lastPage) {
+    lastPage = page;
+    pageSince = Date.now();
+  }
   const active = document.activeElement;
   const nowhere = !active || active === document.body || active === document.documentElement;
   // The button it was put on was the stand-in, or was redrawn: put it on the real one.
@@ -410,7 +439,18 @@ const focusPlay = () => {
     }
     return;
   }
-  if (startedOn === page || !/^\/(region\/[^/]+\/)?detail\//.test(page)) return;
+  if (!/^\/(region\/[^/]+\/)?detail\//.test(page)) {
+    // Other pages (home, after Back from the sign-in page): a ring on their first item once they
+    // are drawn, so the focus is never nowhere to be seen. Not a field (it would open the keyboard).
+    if (startedOn === page || !nowhere || Date.now() - pageSince < 1500) return;
+    const el = first();
+    if (el && !typing(el)) {
+      startedOn = page;
+      focusOn(el);
+    }
+    return;
+  }
+  if (startedOn === page) return;
   if (!nowhere && document.contains(active) && visible(active)) {
     startedOn = page;
     return;
