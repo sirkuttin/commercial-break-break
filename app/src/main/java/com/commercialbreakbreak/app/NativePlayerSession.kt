@@ -25,8 +25,8 @@ import com.google.common.util.concurrent.ListenableFuture
  * The media session of the app's own player ([NativePlayerActivity]): what the system's media
  * controls, the lock screen, headsets, Bluetooth devices and a TV remote's media keys talk to.
  *
- * It shows the title (the show, or the film's name), the episode line ("S1 E1 · Pilot", or the
- * service's name for a film) and the title's picture ([PlayerSource.artwork]), with 10 s back,
+ * It shows the episode's or film's own title, the series (or the service's name for a film) as its
+ * artist, and the title's picture ([PlayerSource.artwork]; see [metadata]), with 10 s back,
  * play/pause, 10 s forward, a seek bar and close. Previous and next are left out: the player plays
  * one title at a time, and its next episode comes with its own card at the end.
  *
@@ -208,13 +208,22 @@ class NativePlayerSession(
                 .setSessionCommand(CLOSE).setSlots(CommandButton.SLOT_OVERFLOW).build(),
         )
 
-        /** What the session shows for [title]: the show (or film), the episode line (or the service), the picture. */
-        fun metadata(source: PlayerSource, title: PlayerTitle): MediaMetadata = MediaMetadata.Builder()
-            .setTitle(title.heading.ifEmpty { source.serviceName })
-            .setArtist(title.detail ?: source.serviceName)
-            .setAlbumTitle(source.serviceName)
-            .setArtworkUri(source.artwork(title)?.let { Uri.parse(it) })
-            .setMediaType(if (title.series != null) MediaMetadata.MEDIA_TYPE_VIDEO else MediaMetadata.MEDIA_TYPE_MOVIE)
-            .build()
+        /**
+         * What the session shows for [title] (see [SessionText]). Media3 hands the picture's address to the
+         * platform session (ART_URI, ALBUM_ART_URI, DISPLAY_ICON_URI) and fetches the picture itself, off
+         * the main thread and made small, for its bitmap (ALBUM_ART, DISPLAY_ICON): what a launcher's
+         * "Now playing" card and the media notification show.
+         */
+        fun metadata(source: PlayerSource, title: PlayerTitle): MediaMetadata {
+            val text = SessionText.of(source.serviceName, title, source.artwork(title))
+            return MediaMetadata.Builder()
+                .setTitle(text.title)
+                .setArtist(text.artist)
+                .setSubtitle(text.subtitle)
+                .setAlbumTitle(source.serviceName)
+                .setArtworkUri(text.artwork?.let { Uri.parse(it) })
+                .setMediaType(if (title.series != null) MediaMetadata.MEDIA_TYPE_VIDEO else MediaMetadata.MEDIA_TYPE_MOVIE)
+                .build()
+        }
     }
 }

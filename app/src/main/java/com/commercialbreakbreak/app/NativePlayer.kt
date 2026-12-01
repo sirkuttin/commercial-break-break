@@ -85,7 +85,8 @@ object NativePlayer {
 
     /**
      * Brings the player back from picture-in-picture (or from the background) to full screen (set by
-     * it while it is small or stopped); true if it did. Opening the service again does that.
+     * it while it is small or stopped, so also what tells that it is out of sight); true if it did.
+     * Opening the service again does that.
      */
     var bringBack: (() -> Boolean)? = null
 
@@ -107,6 +108,8 @@ object NativePlayer {
         // The page can only have asked for it after it was let go (see ServiceActivity), so the old
         // one has nothing more to tell it.
         if (current?.open == true) closeOpen?.invoke()
+        // And a service's page in picture-in-picture closes too: one CB² video at a time.
+        ServicePip.playerShown(source.service)
         current = Handover(source, answer)
         // A task of its own: picture-in-picture then leaves the service's task alone, and opening the
         // service again can bring the small window back to full screen (see bringBack).
@@ -153,16 +156,67 @@ object NativePlayer {
     }
 
     /**
-     * The service's page shows again ([service] is its id): tells it how the player ended. While the
-     * player goes on in picture-in-picture, opening the service brings the player back to full
-     * screen; should that fail, the page is let go instead (and can be used meanwhile).
+     * A service's screen comes to the front ([service] is its id; every [ServiceActivity] says so as
+     * it resumes). The page that handed the title over hears how the player ended; while the player
+     * goes on in picture-in-picture (or out of sight), opening that service brings the player back to
+     * full screen, and should that fail, the page is let go instead (and can be used meanwhile).
+     * Another service's screen closes a player that is out of sight (see [meet]).
      */
-    fun pageShown(service: String) {
+    fun pageShown(service: String) = meet(service, playback = false)
+
+    /**
+     * Something started playing in a service's page ([service] is its id): now-playing.js on TVs,
+     * background-play.js on phones. A player out of sight closes for it (see [meet]).
+     */
+    fun playbackStarted(service: String) = meet(service, playback = true)
+
+    private fun meet(service: String, playback: Boolean) {
         val handover = current ?: return
-        if (handover.source.service != service) return
-        when {
-            handover.ending != null -> handover.deliver()
-            handover.open && bringBack?.invoke() != true -> handover.release()
+        val outOfSight = bringBack != null
+        when (meeting(handover.source.service, service, playback, handover.ending != null, handover.open, handover.released, outOfSight)) {
+            Meeting.DELIVER -> handover.deliver()
+            Meeting.BRING_BACK -> if (bringBack?.invoke() != true) handover.release()
+            Meeting.CLOSE -> {
+                Log.i(TAG, "closing the player's ${handover.source.service} title out of sight: $service " +
+                    if (playback) "plays something" else "came to the front")
+                closeOpen?.invoke()
+            }
+            Meeting.NOTHING -> {}
+        }
+    }
+
+    /** What a service's screen coming to the front, or playback starting in it, does to the player. */
+    enum class Meeting {
+        NOTHING,
+        /** The page that handed the title over hears how the player ended. */
+        DELIVER,
+        /** The player comes back to full screen (or, failing that, lets the page go). */
+        BRING_BACK,
+        /** The player closes, its media session with it: one CB² stream at a time. */
+        CLOSE,
+    }
+
+    /**
+     * The rule for [pageShown] and [playbackStarted]: the player has [player]'s title, and [other]'s
+     * screen came to the front (or, with [playback], started playing). [ended]: the player is done
+     * and its page not told yet; [open]: it is open (in sight, small or stopped); [released]: its page
+     * was let go; [outOfSight]: it is in picture-in-picture or stopped (Home without picture-in-
+     * picture, background play), not on the screen.
+     *
+     * Another service (or the let-go page itself playing something) closes a player that is out of
+     * sight, as one CB² stream is all there should be: its picture-in-picture window doesn't stay
+     * over another CB² service. The launcher or another app in front closes nothing (that's what
+     * picture-in-picture is for); neither does the page that handed the title over and waits for it.
+     */
+    fun meeting(player: String, other: String, playback: Boolean, ended: Boolean, open: Boolean, released: Boolean, outOfSight: Boolean): Meeting {
+        val same = player == other
+        return when {
+            ended -> if (same && !playback) Meeting.DELIVER else Meeting.NOTHING
+            !open -> Meeting.NOTHING
+            same && !playback -> Meeting.BRING_BACK
+            !outOfSight -> Meeting.NOTHING
+            same && !released -> Meeting.NOTHING
+            else -> Meeting.CLOSE
         }
     }
 }
@@ -176,17 +230,70 @@ data class PlayerTitle(
     val episode: String? = null,
     /** The show an episode belongs to (for the next episode), or null for a film. */
     val showId: String? = null,
+    /**
+     * The title's picture (https), as the service's own answers name it (the page's catalogue, or
+     * the next-episode answer), or null: the source may know another ([PlayerSource.artwork]).
+     */
+    val artwork: String? = null,
 ) {
     /** The overlay's big line: the series for an episode, else the title (empty if unknown). */
     val heading: String get() = series ?: name
+
+    /** An episode's season and number, "S1 E2"; null for a film or if unknown. */
+    val number: String?
+        get() {
+            if (series == null) return null
+            return listOfNotNull(season?.let { "S$it" }, episode?.let { "E$it" }).joinToString(" ").ifEmpty { null }
+        }
 
     /** The overlay's second line for an episode: "S1 E2 · Manhunt". */
     val detail: String?
         get() {
             if (series == null) return null
-            val number = listOfNotNull(season?.let { "S$it" }, episode?.let { "E$it" }).joinToString(" ")
-            return listOf(number, name).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }
+            return listOfNotNull(number, name.ifEmpty { null }).joinToString(" · ").ifEmpty { null }
         }
+
+    companion object {
+        /** [url] if it is a picture's https address, else null (what a page or an answer named). */
+        fun picture(url: String?): String? = url?.trim()?.takeIf { it.startsWith("https://") && it.length < 2000 && it.none(Char::isWhitespace) }
+
+        /**
+         * The picture an item of Paramount+'s or Pluto's apps API names (both TV apps share the
+         * platform): its thumbnail (a 16:9 still), else another of the image fields they use, or null.
+         */
+        fun pictureOf(item: org.json.JSONObject?): String? {
+            item ?: return null
+            for (key in PICTURE_KEYS) {
+                val value = item.opt(key)
+                val url = when (value) {
+                    is String -> value
+                    is org.json.JSONObject -> value.optString("url").ifEmpty { value.optString("path") }
+                    else -> null
+                }
+                picture(url)?.let { return it }
+            }
+            return null
+        }
+
+        private val PICTURE_KEYS = listOf("thumbnail", "thumbnailUrl", "videoThumbnailUrl", "screenshot16_9", "featuredImage", "image")
+    }
+}
+
+/**
+ * What the app's player's media session names for a title ([NativePlayerSession.metadata]): [title]
+ * is the episode's own title or the film's (an episode without one: its number, "S1 E2", else its
+ * series), [artist] the series for an episode, else the service; [subtitle] the episode line
+ * ("S1 E2 · Pilot") or null; [artwork] the picture's https address or null.
+ */
+data class SessionText(val title: String, val artist: String, val subtitle: String?, val artwork: String?) {
+    companion object {
+        fun of(serviceName: String, title: PlayerTitle, artwork: String?) = SessionText(
+            title = title.name.ifEmpty { title.number ?: title.heading }.ifEmpty { serviceName },
+            artist = title.series ?: serviceName,
+            subtitle = title.detail,
+            artwork = PlayerTitle.picture(artwork),
+        )
+    }
 }
 
 /**
@@ -239,8 +346,12 @@ interface PlayerSource {
     @Throws(IOException::class)
     fun next(title: PlayerTitle): PlayerTitle?
 
-    /** The address (https) of [title]'s picture, for the media notification and lock screen; null for none. */
-    fun artwork(title: PlayerTitle): String? = null
+    /**
+     * The address (https) of [title]'s picture, for the media session (a launcher's "Now playing"
+     * card, the media notification and lock screen); null for none. Asked as the title starts, after
+     * [stream] (which may look it up).
+     */
+    fun artwork(title: PlayerTitle): String? = title.artwork
 
     /**
      * Reports the place reached to the service's own "Continue watching" (see [WatchProgress]), or

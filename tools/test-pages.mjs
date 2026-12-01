@@ -454,6 +454,63 @@ test("now-playing: YouTube's player response, the address and the screen's text 
   assert.equal(last().artwork, "https://i.ytimg.com/vi/xyz98765432/hqdefault.jpg");
 });
 
+test("now-playing: YouTube TV's title and channel come from the player response the page read", async () => {
+  // As on the Shield: the TV interface's player says nothing (no getVideoData), the screen's class
+  // names match nothing, and the page's title is "YouTube on TV"; the id is in the address.
+  const { p, video, last } = await nowPlayingPage("https://www.youtube.com/tv#/watch?v=aqz-KE-bpKQ", "YouTube",
+    '<div class="html5-video-player"><video src="https://example.com/v.mp4"></video></div>');
+  p.document.title = "YouTube on TV";
+  // The page reads the player response (JSON.parse), and one asked ahead for the next video.
+  const data = p.eval("JSON.parse")(fixture("youtube-tv-player-with-ads.json"));
+  assert.equal(data.videoDetails.videoId, "aqz-KE-bpKQ", "the answer reaches the page unchanged");
+  p.eval("JSON.parse")(JSON.stringify({ responseContext: {}, videoDetails: { videoId: "nextVideo01", title: "Asked ahead", author: "Someone" } }));
+  await video.play();
+  assert.equal(last().title, "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film");
+  assert.equal(last().artist, "Blender");
+  assert.equal(last().artwork, "https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg");
+});
+
+test("now-playing: YouTube TV's answers read with Response.json: a /next overlay, then a Short's player response", async () => {
+  const { p, video, last } = await nowPlayingPage("https://www.youtube.com/tv#/watch?v=cutCable123", "YouTube",
+    '<div class="html5-video-player"><video src="https://example.com/v.mp4"></video></div>');
+  p.document.title = "YouTube on TV";
+  const Response = p.eval("Response");
+  // A watch page's /next answer: the video it is for, and the overlay's title and channel.
+  await new Response({
+    responseContext: {},
+    currentVideoEndpoint: { watchEndpoint: { videoId: "cutCable123" } },
+    playerOverlays: { playerOverlayRenderer: { videoDetails: { playerOverlayVideoDetailsRenderer: {
+      title: { simpleText: "What If You Cut A Deep Sea Internet Cable?" },
+      subtitle: { runs: [{ text: "Cleo Abram" }, { text: " • " }, { text: "2.1M views" }] },
+    } } } },
+  }).json();
+  await video.play();
+  assert.equal(last().title, "What If You Cut A Deep Sea Internet Cable?");
+  assert.equal(last().artist, "Cleo Abram");
+  // A Short: its reel_item_watch answer carries the player response; the address names the Short.
+  await new Response({ responseContext: {}, playerResponse: { videoDetails: { videoId: "nprShort01", title: "Why the moon is drifting away", author: "NPR" } } }).json();
+  p.window.location.hash = "#/shorts/nprShort01";
+  await p.clock.advance(2000);
+  assert.equal(last().title, "Why the moon is drifting away");
+  assert.equal(last().artist, "NPR");
+  assert.equal(last().artwork, "https://i.ytimg.com/vi/nprShort01/hqdefault.jpg");
+});
+
+test("now-playing: YouTube's answers win over the screen's text once the page reads them, beside youtube-ads", async () => {
+  const { p, video, last } = await nowPlayingPage("https://www.youtube.com/tv#/watch?v=aqz-KE-bpKQ", "YouTube",
+    '<div class="ytlr-video-title">Something on screen</div>' +
+    '<div class="html5-video-player"><video src="https://example.com/v.mp4"></video></div>');
+  // The app adds youtube-ads.js too: both wrap JSON.parse, and each still does its part.
+  p.run(script("youtube-ads.js"), { "youtube.ads": {} });
+  await video.play();
+  assert.equal(last().title, "Something on screen");
+  const data = p.eval("JSON.parse")(fixture("youtube-tv-player-with-ads.json"));
+  assert.ok(!("adPlacements" in data), "the ads are still cut");
+  await p.clock.advance(2000);
+  assert.equal(last().title, "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film");
+  assert.equal(last().artist, "Blender");
+});
+
 test("now-playing: YouTube with nothing known is \"YouTube\", never \"YouTube on TV\"", async () => {
   const { p, video, last } = await nowPlayingPage("https://www.youtube.com/tv#/", "YouTube",
     '<div class="html5-video-player"><video src="https://example.com/v.mp4"></video></div>');
@@ -621,6 +678,180 @@ test("primevideo-ads: with the mod off nothing changes", async () => {
   await p.window.fetch("https://atv-ps.primevideo.com/cdp/getVideoAds?adMarkerId=0");
   assert.equal(requests.length, 2);
   same(p.acted(), []);
+});
+
+test("now-playing: a video says it is one, with its size, for picture-in-picture's window", async () => {
+  const { video, last } = await nowPlayingPage("https://ott-firetv-hyb.tubitv.com/", "Tubi");
+  video.videoWidth = 1920;
+  video.videoHeight = 800;
+  await video.play();
+  assert.equal(last().video, true);
+  assert.equal(last().width, 1920);
+  assert.equal(last().height, 800);
+});
+
+test("now-playing: sound alone isn't a video", async () => {
+  const { p, last } = await nowPlayingPage("https://ott-firetv-hyb.tubitv.com/", "Tubi", '<audio src="https://example.com/a.mp3"></audio>');
+  await p.document.querySelector("audio").play();
+  assert.equal(last().state, "playing");
+  assert.equal(last().video, false);
+  assert.equal(last().width, 0);
+});
+
+// ---- picture-only.js ---------------------------------------------------------------------------
+
+// A TV app's watch screen: the app scaled by a transform, the player with its video (sized by the
+// page), controls and captions beside it, rows of tiles, and an overlay at the end of the body.
+const WATCH_SCREEN =
+  '<div id="app" style="transform: scale(1.5); opacity: 0.9">' +
+    '<div id="player" class="player" style="position: relative">' +
+      '<video src="https://example.com/v.mp4" style="width: 960px; height: 540px; left: 10px" controls=""></video>' +
+      '<div id="controls">Play</div>' +
+      '<div id="captions">Hello</div>' +
+    "</div>" +
+    '<div id="rows"><div class="tile">A</div></div>' +
+  "</div>" +
+  '<div id="overlay" style="z-index: 10">Ad</div>' +
+  "<script></script>";
+
+async function pictureOnlyPage(html = WATCH_SCREEN) {
+  const p = await newPage({ url: "https://www.youtube.com/tv", html });
+  p.window.Date.now = () => p.clock.now;
+  p.run(script("picture-only.js"));
+  const $ = (selector) => p.document.querySelector(selector);
+  const pip = (on) => p.window.cb2Pip.send(JSON.stringify({ pip: on }));
+  return { p, $, pip, video: $("video") };
+}
+
+const styles = (p) => [...p.document.body._descendants()].map((el) => `${el.tagName}#${el.id}=${el.getAttribute("style")}`);
+
+test("picture-only: the page says it is there, so the app can tell it", async () => {
+  const { p } = await pictureOnlyPage();
+  same(p.posted.cb2Pip.map((m) => JSON.parse(m)), [{ ready: true }]);
+});
+
+test("picture-only: pip on shows the playing video alone, filling the window", async () => {
+  const { p, $, pip, video } = await pictureOnlyPage();
+  await video.play();
+  pip(true);
+  const style = video.style;
+  for (const [name, value] of [["position", "fixed"], ["top", "0px"], ["left", "0px"], ["right", "0px"], ["bottom", "0px"],
+    ["width", "100%"], ["height", "100%"], ["object-fit", "contain"], ["background-color", "black"], ["z-index", "2147483647"],
+    ["visibility", "visible"], ["opacity", "1"]]) {
+    assert.equal(style.getPropertyValue(name), value, name);
+    assert.equal(style.getPropertyPriority(name), "important", `${name} important`);
+  }
+  assert.ok(!video.hasAttribute("controls"), "no native controls");
+  // Everything beside it, at every level, is transparent: controls, captions, rows, the overlay.
+  for (const id of ["controls", "captions", "rows", "overlay"]) {
+    assert.equal($(`#${id}`).style.getPropertyValue("opacity"), "0", id);
+    assert.equal($(`#${id}`).style.getPropertyPriority("opacity"), "important", id);
+  }
+  // Its ancestors don't trap or fade it.
+  for (const id of ["player", "app"]) {
+    assert.equal($(`#${id}`).style.getPropertyValue("transform"), "none", id);
+    assert.equal($(`#${id}`).style.getPropertyValue("opacity"), "1", id);
+  }
+  assert.equal($("script").getAttribute("style"), null, "a script element is left alone");
+  assert.equal(p.document.documentElement.getAttribute("style"), null, "<html> is left alone");
+  assert.equal(video.paused, false, "still playing");
+});
+
+test("picture-only: pip off restores every element exactly", async () => {
+  const { p, pip, video } = await pictureOnlyPage();
+  const before = styles(p);
+  await video.play();
+  pip(true);
+  await p.clock.advance(5000);
+  pip(false);
+  same(styles(p), before);
+  assert.ok(video.hasAttribute("controls"), "native controls back");
+  // And again: on and off as often as the window comes and goes.
+  pip(true);
+  pip(false);
+  same(styles(p), before);
+});
+
+test("picture-only: what the page changes meanwhile stays the page's", async () => {
+  const { p, $, pip, video } = await pictureOnlyPage();
+  await video.play();
+  pip(true);
+  // The page's player sets the video's size for the small window, and hides its controls.
+  video.style.setProperty("width", "320px");
+  $("#controls").style.setProperty("display", "none");
+  await p.clock.advance(1000);
+  // Set back while it lasts.
+  assert.equal(video.style.getPropertyValue("width"), "100%");
+  assert.equal(video.style.getPropertyPriority("width"), "important");
+  pip(false);
+  // The video's own size from before; the controls as the page left them.
+  assert.equal(video.style.getPropertyValue("width"), "960px");
+  assert.equal(video.style.getPropertyValue("position"), "");
+  assert.equal($("#controls").style.getPropertyValue("display"), "none");
+  assert.equal($("#controls").style.getPropertyValue("opacity"), "");
+});
+
+test("picture-only: the page doesn't hear the window's blur or resize meanwhile", async () => {
+  const { p, pip, video } = await pictureOnlyPage();
+  const heard = [];
+  p.window.addEventListener("blur", () => heard.push("blur"));
+  p.window.addEventListener("resize", () => heard.push("resize"));
+  await video.play();
+  pip(true);
+  p.window.dispatchEvent(new p.window.Event("blur"));
+  p.window.dispatchEvent(new p.window.Event("resize"));
+  same(heard, []);
+  pip(false);
+  p.window.dispatchEvent(new p.window.Event("resize"));
+  same(heard, ["resize"]);
+});
+
+test("picture-only: a pause the page makes as the window shrinks is undone; a later one isn't", async () => {
+  const { p, pip, video } = await pictureOnlyPage();
+  await video.play();
+  pip(true);
+  await p.clock.advance(500);
+  video.pause();
+  await p.clock.advance(0);
+  assert.equal(video.paused, false, "plays on");
+  await p.clock.advance(5000);
+  video.pause(); // the user's pause, from the remote's media key
+  assert.equal(video.paused, true);
+});
+
+test("picture-only: another video that starts (an ad, the next episode) takes over", async () => {
+  const { p, $, pip, video } = await pictureOnlyPage(WATCH_SCREEN.replace('<div id="controls">', '<video id="next" src="https://example.com/n.mp4"></video><div id="controls">'));
+  const next = $("#next");
+  await video.play();
+  pip(true);
+  assert.equal(next.style.getPropertyValue("opacity"), "0");
+  video.pause();
+  video.ended = true;
+  await next.play();
+  await p.clock.advance(1000);
+  assert.equal(next.style.getPropertyValue("position"), "fixed");
+  assert.equal(video.style.getPropertyValue("position"), "", "the first one is as it was");
+  assert.equal(video.style.getPropertyValue("opacity"), "0", "and hidden beside the new one");
+  pip(false);
+  assert.equal(next.getAttribute("style"), null);
+});
+
+test("picture-only: with no video yet the page is left as it is, and the video found once it plays", async () => {
+  const { p, pip, video } = await pictureOnlyPage();
+  const before = styles(p);
+  pip(true);
+  same(styles(p), before);
+  await video.play();
+  await p.clock.advance(1000);
+  assert.equal(video.style.getPropertyValue("position"), "fixed");
+  pip(false);
+  same(styles(p), before);
+});
+
+test("picture-only: frames inside the page are left alone", async () => {
+  const p = await newPage({ url: "https://www.youtube.com/tv", html: WATCH_SCREEN, top: false });
+  p.run(script("picture-only.js"));
+  same(p.posted.cb2Pip, []);
 });
 
 // ---- Run ---------------------------------------------------------------------------------------

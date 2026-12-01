@@ -5,7 +5,7 @@
 // The TV app plays a title by asking for its licence token (irdeto-control/session-token.json, an
 // XMLHttpRequest that paramount.js points at the Android TV API). That request is held here, and the
 // app is told what to play over cb2Paramount: the title's id, its details (name, series, season,
-// episode, show: from the TV app's own catalogue answers, videos/item.json, the show's episode
+// episode, show, picture: from the TV app's own catalogue answers, videos/item.json, the show's episode
 // lists and its dynamicplay answer), where Paramount+ would start it (its "continue watching" time:
 // mediaTime in content/playability.json, medTime in dynamicplay; the page keeps these answers a
 // while and doesn't always ask again before playing) and whether "Start over" was chosen. The page
@@ -45,6 +45,34 @@ function param(url, name) {
 
 const text = (v) => (typeof v === 'string' || typeof v === 'number') && `${v}` !== '' && `${v}` !== 'null' ? `${v}` : undefined;
 
+// A catalogue item's picture (https), for the app's media session (a launcher's "Now playing" card):
+// its thumbnail (the apps API's 16:9 still), else another image field the TV apps' answers use (a
+// string, an object with a url or path, or a list of those, a 16:9 one first).
+const PICTURE_KEYS = ['thumbnail', 'thumbnailUrl', 'videoThumbnailUrl', 'screenshot16_9', 'featuredImage', 'covers', 'image', 'images'];
+
+function pictureUrl(v, depth) {
+  if (!v || depth > 3) return undefined;
+  if (typeof v === 'string') return /^https:\/\/\S+$/.test(v) && v.length < 2000 ? v : undefined;
+  if (Array.isArray(v)) {
+    const wide = v.filter((i) => i && /16:9|16x9|landscape/i.test(`${i.aspectRatio || i.type || i.name || ''}`));
+    for (const i of [...wide, ...v]) {
+      const url = pictureUrl(i, depth + 1);
+      if (url) return url;
+    }
+    return undefined;
+  }
+  if (typeof v === 'object') return pictureUrl(v.url || v.path || v.src, depth + 1) || picture(v, depth + 1);
+  return undefined;
+}
+
+function picture(value, depth = 0) {
+  for (const key of PICTURE_KEYS) {
+    const url = pictureUrl(value[key], depth);
+    if (url) return url;
+  }
+  return undefined;
+}
+
 /**
  * Notes the titles in a catalogue answer: any object with a contentId and what describes a video
  * (its type, or whether it is a full episode or live), and the "continue watching" times next to
@@ -68,6 +96,7 @@ function learn(value, depth) {
       fullEpisode: typeof value.fullEpisode === 'boolean' ? value.fullEpisode : undefined,
       mediaType: text(value.mediaType),
       live: typeof value.isLive === 'boolean' ? value.isLive : undefined,
+      artwork: picture(value),
     };
     for (const [key, v] of Object.entries(fresh)) if (v !== undefined) known[key] = v;
     titles.delete(id);

@@ -1,12 +1,17 @@
 package com.commercialbreakbreak.app
 
 import android.app.Activity
+import android.app.ActivityManager
+import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.os.PowerManager
+import android.util.Rational
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -76,6 +81,26 @@ abstract class ServiceActivity : Activity() {
     private var highlight = false
     /** TVs: what the page plays, announced in a media session for launchers (see [NowPlaying]). */
     private var nowPlaying: NowPlaying? = null
+    /** TVs that have picture-in-picture: Home takes a playing video into a small window (see [ServicePip]). */
+    private var pipSupported = false
+    /** In the small window (picture-in-picture). */
+    private var inPip = false
+    /** Picture-in-picture was just granted: onPause comes before the window says so. */
+    private var enteringPip = false
+    /** What Android was last told (Android 12+: whether Home takes the screen in by itself; the shape), or null. */
+    private var pipParamsSet: Triple<Boolean, Int, Int>? = null
+    /** The page's end of cb2Pip (picture-only.js): the video alone while the window is small. */
+    private var pipPage: JavaScriptReplyProxy? = null
+    /** This screen's way of closing its small window, for another CB² video (see [ServicePip.opened]). */
+    private val closeSmall: () -> Unit = { closeSmallWindow() }
+    /** The small window with nothing playing in it for [ServicePip.NOTHING_PLAYS_MS] closes. */
+    private val nothingPlays = Runnable {
+        if (inPip && nowPlaying?.latest?.active != true) {
+            Log.i(TAG, "${service.id}: nothing has played in the small window for a while, closing it")
+            closeSmallWindow()
+        }
+    }
+    private var nothingPlaysPending = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -217,7 +242,7 @@ abstract class ServiceActivity : Activity() {
         }
         addPageAssets()
         watchMods()
-        if (pageView != null) backgroundPlay = BackgroundPlay(this, pageView, pageOrigins())
+        if (pageView != null) backgroundPlay = BackgroundPlay(this, service.id, pageView, pageOrigins())
 
         if (tv) {
             val hints = ButtonHints(this) { dispatchKeyEvent(it) }.apply {
@@ -228,7 +253,11 @@ abstract class ServiceActivity : Activity() {
             }
             this.hints = hints
             watchPlayback()
-            nowPlaying = NowPlaying(this, service.id, view, pageOrigins()) { dispatchKeyEvent(it) }
+            nowPlaying = NowPlaying(this, service.id, view, pageOrigins()) { dispatchKeyEvent(it) }.apply {
+                changed = { pipFollow() }
+            }
+            pipSupported = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+            watchPip()
             // Listened for even with the mod off: the mod can be turned on while the service is open.
             if (service.chapters) watchChapters()
             if (service.id == "pluto") watchPluto()
@@ -268,12 +297,19 @@ abstract class ServiceActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::view.isInitialized) {
-            // The app's own player had a title from this page: the page hears how it ended (see NativePlayer).
+            // The app's own player had a title from this page: the page hears how it ended, or the
+            // player comes back to full screen. A player with another service's title, in
+            // picture-in-picture or out of sight, closes instead (see NativePlayer.meeting).
             NativePlayer.pageShown(service.id)
+            // So does another service's page in picture-in-picture (one CB² video at a time).
+            ServicePip.pageShown(service.id)
             applyMods()
             // In front again (and the app's player may be done with the title: the page's session
             // counts again); Play from a launcher's card may have brought it back, to play here.
             nowPlaying?.screenShown()
+            // The setting may have changed meanwhile.
+            pipParamsSet = null
+            pipFollow()
         }
         // After a crash: "Commercial Break² closed unexpectedly. Report it?" (once).
         ReportActivity.askAfterCrash(this, service.id)
@@ -456,7 +492,9 @@ abstract class ServiceActivity : Activity() {
             "(() => {\n${assets.open("page/playback.js").use { it.readBytes().decodeToString() }}\n})();\n" +
                 // Every TV service: what plays, for the media session launchers show (see NowPlaying).
                 "(() => {\nconst serviceName = ${JSONObject.quote(serviceName())};\n" +
-                "${assets.open("page/${NowPlaying.SCRIPT}").use { it.readBytes().decodeToString() }}\n})();"
+                "${assets.open("page/${NowPlaying.SCRIPT}").use { it.readBytes().decodeToString() }}\n})();\n" +
+                // Every TV service: the video alone in picture-in-picture's small window (see watchPip).
+                "(() => {\n${assets.open("page/$PICTURE_ONLY").use { it.readBytes().decodeToString() }}\n})();"
         } else {
             null
         }, if (PlutoNative.enabled(service, mods, tv)) {
@@ -704,8 +742,219 @@ abstract class ServiceActivity : Activity() {
         // The WebView itself isn't paused (WebView.onPause, pauseTimers): Home leaves the service
         // running, and background play (see BackgroundPlay) needs the page going.
         CookieManager.getInstance().flush()
-        // Out of sight, what plays is paused, not over: the launcher's Now playing card stays (see NowPlaying).
+        // Into picture-in-picture the video is still seen and plays on (see ServicePip): nothing
+        // changes. The WebView is never paused there either (no WebView.onPause or pauseTimers), so
+        // the page, its sound and its audio focus go on.
+        if (inPip || enteringPip || isInPictureInPictureMode) return
+        // Maybe on the way out of sight: what plays is held as paused until the screen is back, or
+        // gone (onStop), which ends the session (see NowPlaying).
         nowPlaying?.screenLeft()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Back in sight in the small window (the screen turned on again): the session counts again.
+        if (inPip) nowPlaying?.screenSmall()
+    }
+
+    /**
+     * Out of sight altogether: Home or another app without picture-in-picture (the setting off, or
+     * nothing playing), the small window closed (its ✕, swiped away, or closed by Android), the screen
+     * off. The page's video stops and its media session ends, so the launcher's Now playing card goes
+     * (a CB² video's session is only there while it can be seen). The page itself stays as it is:
+     * opening the service again shows it where it was.
+     */
+    override fun onStop() {
+        super.onStop()
+        if (!::view.isInitialized || !tv) return
+        enteringPip = false
+        val screenOff = getSystemService(PowerManager::class.java)?.isInteractive == false
+        val why = when {
+            screenOff -> "the screen went off"
+            inPip -> "its small window closed"
+            isFinishing -> "closing"
+            else -> "left without picture-in-picture"
+        }
+        nowPlaying?.screenGone(why)
+        handler.removeCallbacks(nothingPlays)
+        nothingPlaysPending = false
+    }
+
+    /**
+     * The service opened again while it is in the small window (its tile, or the launcher's Now
+     * playing card, whose session activity is this screen): Android brings a picture-in-picture
+     * screen opened again back full screen; should it not, the screen's own task is brought to the
+     * front, which does.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (inPip || isInPictureInPictureMode) backToFullScreen()
+    }
+
+    private fun backToFullScreen() {
+        runCatching {
+            val tasks = getSystemService(ActivityManager::class.java).appTasks
+            @Suppress("DEPRECATION") // RecentTaskInfo.id: taskId is API 29
+            val task = tasks.firstOrNull { val info = it.taskInfo ?: return@firstOrNull false; (if (Build.VERSION.SDK_INT >= 29) info.taskId else info.id) == taskId }
+            if (task != null) {
+                Log.i(TAG, "${service.id}: back to full screen from the small window")
+                task.moveToFront()
+            }
+        }.onFailure { Log.w(TAG, "${service.id}: can't bring the small window back to full screen: $it") }
+    }
+
+    // ---- Picture-in-picture (see ServicePip) ----
+
+    /**
+     * Keeps up with picture-only.js (the service's own page, main frame): it says it is there, which
+     * gives the channel to tell it when the window is small.
+     */
+    private fun watchPip() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        WebViewCompat.addWebMessageListener(view, PIP_CHANNEL, setOf(service.origin)) { _, message, _, isMainFrame, reply ->
+            if (!isMainFrame || message.data?.contains("\"ready\"") != true) return@addWebMessageListener
+            pipPage = reply
+            // A page loaded while the window is small shows the video alone too.
+            if (inPip) pictureOnly(true)
+        }
+    }
+
+    /** Tells the page to show the video alone ([on]) or to be itself again. */
+    private fun pictureOnly(on: Boolean) {
+        runCatching { pipPage?.postMessage(JSONObject().put("pip", on).toString()) }
+            .onFailure { Log.w(TAG, "picture only: page gone: $it") }
+    }
+
+    /** True while the app's own player has this service's title: its own window is the one. */
+    private fun playerHasIt(): Boolean {
+        val handover = NativePlayer.current ?: return false
+        return handover.open && !handover.released && handover.source.service == service.id
+    }
+
+    /** Whether leaving now would take the screen into picture-in-picture (see [ServicePip.shouldEnter]). */
+    private fun pipWanted() = ServicePip.shouldEnter(
+        tv, pipSupported, mods.on(ServicePip.MOD), nowPlaying?.latest, playerHasIt(), isFinishing,
+    )
+
+    private fun pipParams(auto: Boolean): PictureInPictureParams {
+        val report = nowPlaying?.latest
+        val (width, height) = ServicePip.ratio(report?.width ?: 0, report?.height ?: 0)
+        val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(width, height))
+        if (Build.VERSION.SDK_INT >= 31) {
+            // Android 12 and later take the screen in by themselves as the user leaves, while it plays.
+            builder.setAutoEnterEnabled(auto).setSeamlessResizeEnabled(false)
+        }
+        return builder.build()
+    }
+
+    /**
+     * After each report from the page (and as the screen comes back): Android 12 and later are told
+     * whether leaving should take the screen into picture-in-picture by itself, and the small window
+     * gets the video's shape. With nothing playing in the small window for a while, it closes.
+     */
+    private fun pipFollow() {
+        if (!pipSupported || !tv || isDestroyed) return
+        val report = nowPlaying?.latest
+        val (width, height) = ServicePip.ratio(report?.width ?: 0, report?.height ?: 0)
+        val auto = !inPip && pipWanted()
+        val wanted = Triple(auto, width, height)
+        if ((Build.VERSION.SDK_INT >= 31 || inPip) && wanted != pipParamsSet) {
+            runCatching { setPictureInPictureParams(pipParams(auto)) }
+                .onSuccess { pipParamsSet = wanted }
+                .onFailure { Log.w(TAG, "picture-in-picture parameters refused: $it") }
+        }
+        if (inPip) {
+            if (report?.active == true) {
+                handler.removeCallbacks(nothingPlays)
+                nothingPlaysPending = false
+            } else if (!nothingPlaysPending) {
+                nothingPlaysPending = true
+                handler.postDelayed(nothingPlays, ServicePip.NOTHING_PLAYS_MS)
+            }
+        }
+    }
+
+    /**
+     * Home or another app opened over the service (not the app's own screens, see
+     * [startActivityForResult]): a playing video goes into the small window, where supported and
+     * wanted. Android 12 and later have usually done so already ([pipFollow]); asking again then
+     * does nothing.
+     */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!::view.isInitialized || !tv || !pipSupported || inPip) return
+        if (!pipWanted()) {
+            val report = nowPlaying?.latest
+            Log.i(TAG, "${service.id}: left without picture-in-picture (" + when {
+                !mods.on(ServicePip.MOD) -> "turned off in Settings"
+                playerHasIt() -> "the app's player has the title"
+                report?.video != true -> "no video"
+                else -> "the video is ${report.state}"
+            } + ")")
+            return
+        }
+        // Before the window shrinks: the page lays the video out alone once, at full size.
+        pictureOnly(true)
+        val entered = runCatching { enterPictureInPictureMode(pipParams(auto = true)) }
+            .onFailure { Log.w(TAG, "picture-in-picture refused: $it") }.getOrDefault(false)
+        if (entered) {
+            enteringPip = true
+            Log.i(TAG, "${service.id}: into picture-in-picture")
+        } else if (!isInPictureInPictureMode) {
+            pictureOnly(false)
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        if (!::view.isInitialized) return
+        inPip = isInPictureInPictureMode
+        enteringPip = false
+        val state = nowPlaying?.latest?.state ?: "nothing reported"
+        if (inPip) {
+            Log.i(TAG, "${service.id} in picture-in-picture, $state")
+            ServicePip.opened(service.id, closeSmall)
+            hints?.visibility = View.GONE
+            pictureOnly(true)
+            nowPlaying?.screenSmall()
+        } else {
+            Log.i(TAG, "${service.id} out of picture-in-picture, $state")
+            ServicePip.closed(closeSmall)
+            handler.removeCallbacks(nothingPlays)
+            nothingPlaysPending = false
+            hints?.visibility = View.VISIBLE
+            pictureOnly(false)
+        }
+        pipParamsSet = null
+        pipFollow()
+    }
+
+    /**
+     * The small window closes for another CB² video (another service's screen or page, the app's
+     * player; see [ServicePip.meeting]) or after nothing has played in it for a while: its video
+     * stops, its session ends, and the screen closes, as the app's player's small window does.
+     */
+    private fun closeSmallWindow() {
+        if (!inPip || isFinishing || isDestroyed) return
+        nowPlaying?.screenGone("its small window closed for another video")
+        finish()
+    }
+
+    /**
+     * The app's own screens (Settings, Controller settings, a report, the player, the picker, the
+     * update screen) and the sleep timer's Home are the app's doing, not the user leaving: on a TV
+     * they never take the service into picture-in-picture. Android then skips onUserLeaveHint
+     * (FLAG_ACTIVITY_NO_USER_ACTION), and Android 12 and later's own entry is turned off first.
+     */
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        if (tv && ::view.isInitialized) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+            if (Build.VERSION.SDK_INT >= 31 && pipParamsSet?.first == true) {
+                runCatching { setPictureInPictureParams(pipParams(auto = false)) }
+                pipParamsSet = pipParamsSet?.copy(first = false)
+            }
+        }
+        super.startActivityForResult(intent, requestCode, options)
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -762,6 +1011,7 @@ abstract class ServiceActivity : Activity() {
         RemoteConfig.taken.remove(configTaken)
         if (::view.isInitialized) SleepTimer.prefs(this).unregisterOnSharedPreferenceChangeListener(sleepTimerChanged)
         backgroundPlay?.close()
+        ServicePip.closed(closeSmall)
         nowPlaying?.release()
         phoneRequests?.let { Requests.forget(it) }
         if (!tv && ::phone.isInitialized) phone.closeWindow()
@@ -785,6 +1035,9 @@ abstract class ServiceActivity : Activity() {
         // cb2Mod: jump to the video's highlight (youtube.js).
         const val HIGHLIGHT = "highlight"
         const val PAGE = "page"
+        /** picture-only.js, added to every TV service's pages, and its message channel. */
+        const val PICTURE_ONLY = "picture-only.js"
+        const val PIP_CHANNEL = "cb2Pip"
         /** Saved over a rebuild for a mod: the rebuilt screen says "Settings applied". */
         const val APPLIED = "settings-applied"
         // Mods the app itself carries out here (see Mods).

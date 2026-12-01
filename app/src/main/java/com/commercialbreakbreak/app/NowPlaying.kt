@@ -35,11 +35,13 @@ import java.util.concurrent.Executors
  * screen in front, when the app's own player has the service's title ([NativePlayerSession] then has
  * the session that counts), and released with the screen ([release]).
  *
- * The screen going out of sight (Home, another app in front) is a pause, never leaving playback
- * ([Hold]): the page's player may stop or unload its video as the page is hidden, and the session
- * then keeps what played last, paused where it was, with its actions, so the launcher's card stays.
- * Play (or Next) from the card meanwhile brings the screen back to the front and plays there
- * ([bringBack]): a hidden page doesn't play video on a TV.
+ * A CB² video's session is active only while the video can be seen ([Hold]): full screen, or in the
+ * screen's picture-in-picture window ([ServicePip]), where it plays on and the session's controls
+ * (the launcher's card, the remote's media keys) act on it. The screen out of sight altogether (Home
+ * or another app without the small window, the window closed) stops the video and ends the
+ * session, so the launcher's card goes ([screenGone]). While the screen is only paused (something
+ * over it, or Home on its way) a "none" from the page is held as a pause; Play (or Next) from the
+ * card meanwhile brings the screen back to the front and plays there ([bringBack]).
  *
  * It is the platform's MediaSession rather than Media3's: the page isn't a Media3 Player, and the
  * platform session takes the page's reports as they are, as [PlaybackService] (background play on
@@ -71,6 +73,11 @@ class NowPlaying(
         val artist: String = "",
         val artwork: String? = null,
         val next: Boolean = false,
+        /** A video, not sound alone: what Home can take into picture-in-picture (see [ServicePip]). */
+        val video: Boolean = false,
+        /** The video's size in px (0 if unknown): the small window's shape. */
+        val width: Int = 0,
+        val height: Int = 0,
     ) {
         val live: Boolean get() = duration < 0
         val active: Boolean get() = state != NONE
@@ -113,30 +120,47 @@ class NowPlaying(
                     artist = json.optString("artist").take(MAX_TEXT),
                     artwork = if (json.isNull("artwork")) null else json.optString("artwork").takeIf { it.startsWith("https://") },
                     next = json.optBoolean("next"),
+                    video = json.optBoolean("video"),
+                    width = json.optInt("width").coerceAtLeast(0),
+                    height = json.optInt("height").coerceAtLeast(0),
                 )
             }.getOrNull()
         }
     }
 
     /**
-     * The rule for the screen out of sight: what the session shows, from the page's reports and
-     * whether the screen is in front. The page's own report counts while it plays or is paused; a
-     * "none" (or no report) while the screen is out of sight, or within [GRACE_MS] of its return,
-     * is a pause: the last thing that played, paused where it stopped (its position counted on to
-     * when it stopped, if it was playing). Only a "none" with the screen in front, after the grace,
-     * leaves playback. Times are SystemClock.elapsedRealtime.
+     * The rule for the screen leaving: what the session shows, from the page's reports and where the
+     * screen is. A CB² video's session is active only while the video can be seen (the launcher's
+     * contract, section 6): full screen or in its picture-in-picture window.
+     *
+     * - In front, or in the small window ([shown]): the page's own report counts while it plays or is
+     *   paused. A "none" within [GRACE_MS] of the screen's return is still a pause; after that it
+     *   leaves playback.
+     * - Paused but maybe still seen ([left]: the activity paused, something over it such as the TV's
+     *   settings panel, or Home on its way): a "none" (or no report) is a pause: the last thing that
+     *   played, paused where it stopped (its position counted on to when it stopped, if it was
+     *   playing).
+     * - Out of sight altogether ([gone]: the activity stopped; Home or another app without the small
+     *   window, the small window closed, the screen off): nothing; the session ends, until the
+     *   screen is back.
+     *
+     * Times are SystemClock.elapsedRealtime.
      */
     class Hold {
         /** The page's latest report, and when it came. */
-        private var latest: Report? = null
+        var latest: Report? = null
+            private set
         private var latestAt = 0L
         /** The last report of something playing or paused, and when it came. */
         private var last: Report? = null
         private var lastAt = 0L
         /** When the page stopped reporting it (its first "none" since), or the screen left: -1 if neither. */
         private var stoppedAt = -1L
-        /** False while the screen is out of sight. */
+        /** False while the screen is out of sight (or may be). */
         var front = true
+            private set
+        /** True while the screen is out of sight altogether (see [gone]). */
+        var away = false
             private set
         private var shownAt = Long.MIN_VALUE / 2
 
@@ -152,15 +176,22 @@ class NowPlaying(
             }
         }
 
-        /** The screen went out of sight (the activity paused: Home, another app in front). */
+        /** The screen may be going out of sight (the activity paused, not into picture-in-picture). */
         fun left(at: Long) {
             front = false
             if (stoppedAt < 0) stoppedAt = at
         }
 
-        /** The screen is in front again. */
+        /** The screen is out of sight altogether (the activity stopped): the session ends. */
+        fun gone(at: Long) {
+            left(at)
+            away = true
+        }
+
+        /** The screen is in front again, or in the small window (picture-in-picture). */
         fun shown(at: Long) {
             front = true
+            away = false
             shownAt = at
             if (latest?.active == true) stoppedAt = -1
         }
@@ -170,6 +201,7 @@ class NowPlaying(
 
         /** What the session shows at [at], and the time its position is from; null: nothing (inactive). */
         fun showing(at: Long): Pair<Report, Long>? {
+            if (away) return null
             val now = latest
             if (now != null && now.active) return now to latestAt
             val kept = last ?: return null
@@ -221,22 +253,60 @@ class NowPlaying(
                 val now = message.data?.let { Report.parse(it) } ?: return@addWebMessageListener
                 page = reply
                 hold.report(now, SystemClock.elapsedRealtime())
+                // One CB² video at a time: the app's player, small or out of sight, closes for it, and
+                // so does another service's screen in picture-in-picture.
+                if (now.state == Report.PLAYING) {
+                    NativePlayer.playbackStarted(serviceId)
+                    ServicePip.playbackStarted(serviceId)
+                }
                 show()
+                changed?.invoke()
             }
         } else {
             Log.w(TAG, "this WebView can't report playback; no media session")
         }
     }
 
+    /** Told after each report from the page (the screen's picture-in-picture follows what plays). */
+    var changed: (() -> Unit)? = null
+
+    /** What the page reported last (null before it has): what plays, for picture-in-picture. */
+    val latest: Report? get() = hold.latest
+
     /** Shows the page's state again (the app's player may have the title now, or be done with it). */
     fun refresh() = show()
 
     /**
-     * The service's screen went out of sight (its activity paused: Home, another app in front): what
-     * plays is paused from now on, whatever the page then says, until the screen is back.
+     * The service's screen may be going out of sight (its activity paused, not into picture-in-
+     * picture: Home on its way, something over it): what plays is paused from now on, whatever the
+     * page then says, until the screen is back or gone ([screenGone]).
      */
     fun screenLeft() {
         hold.left(SystemClock.elapsedRealtime())
+        show()
+    }
+
+    /**
+     * The service's screen is out of sight altogether (its activity stopped: Home or another app
+     * without picture-in-picture, the small window closed, the screen off): the page's video stops
+     * and the session ends (the launcher's card goes), until the screen is back. A CB² video's session
+     * is only there while the video can be seen. Up to this version it stayed, paused, after Home.
+     */
+    fun screenGone(why: String) {
+        val wasShowing = session?.isActive == true
+        hold.gone(SystemClock.elapsedRealtime())
+        if (hold.latest?.state == Report.PLAYING || hold.latest?.state == Report.BUFFERING) {
+            Log.i(TAG, "now playing: $serviceId out of sight ($why), stopping its video")
+        }
+        command("pause")
+        show()
+        if (wasShowing) Log.i(TAG, "now playing: $serviceId's session ends ($why)")
+    }
+
+    /** The service's screen went into its picture-in-picture window: what plays counts as on screen. */
+    fun screenSmall() {
+        hold.shown(SystemClock.elapsedRealtime())
+        playAskedAt = 0
         show()
     }
 

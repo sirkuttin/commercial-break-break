@@ -244,7 +244,62 @@ export class Element extends Node {
   }
 }
 
-export class HTMLElement extends Element {}
+export class HTMLElement extends Element {
+  /** The style attribute as a declaration list (see StyleDeclaration). */
+  get style() {
+    return new StyleDeclaration(this);
+  }
+}
+
+/**
+ * An element's inline style, read from and written to its style attribute ("name: value !important;
+ * ..."), in the order the properties were first set, as a browser keeps it. Values are kept as
+ * written: no shorthands, no colour normalising.
+ */
+export class StyleDeclaration {
+  constructor(el) {
+    this._el = el;
+  }
+  _read() {
+    const props = new Map();
+    for (const part of String(this._el.getAttribute("style") ?? "").split(";")) {
+      const i = part.indexOf(":");
+      if (i < 0) continue;
+      const name = part.slice(0, i).trim().toLowerCase();
+      let value = part.slice(i + 1).trim();
+      const important = value.endsWith("!important");
+      if (important) value = value.slice(0, -"!important".length).trim();
+      if (name) props.set(name, { value, priority: important ? "important" : "" });
+    }
+    return props;
+  }
+  _write(props) {
+    const text = [...props].map(([name, p]) => `${name}: ${p.value}${p.priority ? " !important" : ""};`).join(" ");
+    this._el.setAttribute("style", text);
+  }
+  getPropertyValue(name) {
+    return this._read().get(name)?.value ?? "";
+  }
+  getPropertyPriority(name) {
+    return this._read().get(name)?.priority ?? "";
+  }
+  setProperty(name, value, priority = "") {
+    const props = this._read();
+    if (value === "" || value == null) props.delete(name);
+    else props.set(name, { value: String(value), priority: priority === "important" ? "important" : "" });
+    this._write(props);
+  }
+  removeProperty(name) {
+    const props = this._read();
+    const old = props.get(name)?.value ?? "";
+    props.delete(name);
+    this._write(props);
+    return old;
+  }
+  get cssText() {
+    return this._el.getAttribute("style") ?? "";
+  }
+}
 
 /** A video or audio element: plays when told to, and sends the media events (which don't bubble). */
 export class HTMLMediaElement extends HTMLElement {
@@ -471,13 +526,13 @@ export async function settle() {
  * A fresh page at [url]: a vm context whose global is the window, with a document (optionally
  * holding [html] in its body), timers on a [Clock], a fetch Response, and the app's message
  * channels (cb2Mod for mods' "acted", cb2Media for background play, cb2NowPlaying for the TVs'
- * media session) recording what is posted.
+ * media session, cb2Pip for picture-in-picture's picture only) recording what is posted.
  */
 export function page({ url = "https://example.com/", html = "", top = true } = {}) {
   observers = [];
   const clock = new Clock();
   const logs = [];
-  const posted = { cb2Mod: [], cb2Media: [], cb2NowPlaying: [] };
+  const posted = { cb2Mod: [], cb2Media: [], cb2NowPlaying: [], cb2Pip: [] };
   const document = new Document();
   const windowTarget = new EventTarget();
   const location = new URL(url);
@@ -545,6 +600,7 @@ export function page({ url = "https://example.com/", html = "", top = true } = {
     cb2Mod: channel("cb2Mod"),
     cb2Media: channel("cb2Media"),
     cb2NowPlaying: channel("cb2NowPlaying"),
+    cb2Pip: channel("cb2Pip"),
     // Everything is shown, as getBoundingClientRect has it.
     getComputedStyle: () => ({ visibility: "visible", opacity: "1" }),
     Audio: class Audio extends HTMLAudioElement {

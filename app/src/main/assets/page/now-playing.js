@@ -8,16 +8,20 @@
 //   pages: the state ("playing", "buffering", "paused" or "none"), position and duration in seconds
 //   (-1 for a live stream), the playback rate, the title, the artist (YouTube's channel, Pluto TV's
 //   channel or show, otherwise the service's name), a picture's address, and whether there is a next
-//   video. Changes go at once, the position about once a second while it plays.
+//   video, and for a video its size (for picture-in-picture's window). Changes go at once, the
+//   position about once a second while it plays.
 // - Something counts when it has a source and sound (a muted preview on a browse screen doesn't) and
 //   plays, or is paused after having played and is still on screen (a closed player's video is gone
 //   or hidden). Otherwise the state is "none", and the app's session goes inactive.
 // - While the page is hidden (the service's screen behind the launcher or another app), what played
 //   last stays, paused where it was: the page's player may stop or unload its video when hidden, which
 //   is a pause, not leaving playback.
-// - YouTube: the title, channel and video id come from the player holding the video (the TV
-//   interface's Shorts have a player of their own), else from the address and the screen's text; the
-//   picture is the video's thumbnail. The page's own title ("YouTube on TV") is never the title.
+// - YouTube: the video id comes from the player holding the video (the TV interface's Shorts have a
+//   player of their own), else from the address. The title and channel for that id come first from
+//   YouTube's own API answers as the page reads them (the player response's videoDetails, the watch
+//   page's overlay in /next; see "YouTube's answers" below), then from the player, then from the
+//   screen's text; the picture is the video's thumbnail. The page's own title ("YouTube on TV") is
+//   never the title.
 // - Takes the session's buttons from the app: play, pause, seek and next (YouTube only: its player's
 //   next video, or its watch data's autoplay video).
 //
@@ -68,6 +72,109 @@ function media() {
 const youtube = /(^|\.)youtube\.com$/.test(location.hostname);
 const PLAYERS = "#movie_player, .html5-video-player";
 
+// YouTube's answers: the title and channel of each video the page hears about, by video id. YouTube's
+// TV interface (youtube.com/tv, its "ytlr" app) has no player API on the page that says them (seen on
+// the Shield: getVideoData and the screen's class names gave nothing, and the card said "YouTube"),
+// but every video it plays comes with a player response (/youtubei/v1/player, or a Short's
+// reel_item_watch with a playerResponse inside) whose videoDetails has videoId, title and author,
+// and a watch page's /next answer names the video (currentVideoEndpoint) beside its overlay's title
+// and channel. The page reads those answers with JSON.parse or fetch's Response.json (youtube-ads.js
+// wraps the same two to cut ads), or as an XMLHttpRequest's json response: all three are watched
+// here, read only, never changed. A player response asked ahead (the next video's) is kept under its
+// own id, so it never names what plays now.
+const youTubeVideos = new Map(); // id -> { title, author, rank }: rank 2 videoDetails, 1 the overlay
+const VIDEO_ID = /^[\w-]{6,20}$/;
+
+function runsText(value) {
+  if (typeof value === "string") return value;
+  if (typeof value?.simpleText === "string") return value.simpleText;
+  if (Array.isArray(value?.runs)) return value.runs.map((run) => run?.text || "").join("");
+  return "";
+}
+
+function rememberVideo(id, title, author, rank) {
+  if (typeof id !== "string" || !VIDEO_ID.test(id)) return;
+  title = String(title || "").replace(/\s+/g, " ").trim();
+  author = String(author || "").replace(/\s+/g, " ").trim();
+  if (!title) return;
+  const known = youTubeVideos.get(id);
+  if (known && known.rank > rank) return;
+  youTubeVideos.delete(id);
+  youTubeVideos.set(id, { title, author: author || known?.author || "", rank });
+  if (youTubeVideos.size > 300) youTubeVideos.delete(youTubeVideos.keys().next().value);
+}
+
+// Notes the videos an API answer describes: any videoDetails with a videoId and a title, and a watch
+// page's overlay (playerOverlayVideoDetailsRenderer: the title, and a subtitle whose first part is
+// the channel) for the answer's currentVideoEndpoint.
+function learnVideos(value, depth, current) {
+  if (!value || typeof value !== "object" || depth > 14) return;
+  if (Array.isArray(value)) {
+    for (const item of value) learnVideos(item, depth + 1, current);
+    return;
+  }
+  const details = value.videoDetails;
+  if (details && typeof details.videoId === "string" && typeof details.title === "string") {
+    rememberVideo(details.videoId, details.title, details.author, 2);
+  }
+  const overlay = value.playerOverlayVideoDetailsRenderer;
+  if (overlay && current) {
+    const channel = overlay.subtitle?.runs?.[0]?.text ?? runsText(overlay.subtitle).split(" • ")[0];
+    rememberVideo(current, runsText(overlay.title), channel, 1);
+  }
+  for (const key in value) {
+    // A player response's bulk (formats, storyboards, tracking) names no video.
+    if (key === "streamingData" || key === "storyboards" || key === "playbackTracking") continue;
+    const v = value[key];
+    if (v && typeof v === "object") learnVideos(v, depth + 1, current);
+  }
+}
+
+// An answer the page read: only YouTube's API answers (they carry a responseContext; a Short's
+// reel_item_watch may carry its playerResponse alone).
+function learnAnswer(data) {
+  try {
+    if (!data || typeof data !== "object" || !("responseContext" in data || "playerResponse" in data)) return;
+    learnVideos(data, 0, data.currentVideoEndpoint?.watchEndpoint?.videoId);
+  } catch (e) {
+    console.log(`CB2 now playing: ${e}`);
+  }
+}
+
+// What YouTube's answers said about [id], or null.
+function answeredVideo(id) {
+  return (id && youTubeVideos.get(id)) || null;
+}
+
+if (youtube) {
+  const parse = JSON.parse;
+  JSON.parse = function (...args) {
+    const data = parse.apply(this, args);
+    // Only text that can name a video is looked through (the page parses a lot of other JSON).
+    if (typeof args[0] === "string" && /"(videoDetails|playerOverlayVideoDetailsRenderer)"/.test(args[0])) learnAnswer(data);
+    return data;
+  };
+  if (typeof Response !== "undefined") {
+    const json = Response.prototype.json;
+    Response.prototype.json = async function (...args) {
+      const data = await json.apply(this, args);
+      learnAnswer(data);
+      return data;
+    };
+  }
+  if (typeof XMLHttpRequest !== "undefined") {
+    const send = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function (...args) {
+      this.addEventListener("load", () => {
+        try {
+          if (this.responseType === "json") learnAnswer(this.response);
+        } catch (e) {}
+      });
+      return send.apply(this, args);
+    };
+  }
+}
+
 // What the player says it plays: its video data, else its player response's video details.
 function youTubeData(player) {
   let data = null;
@@ -96,6 +203,21 @@ function youTubePlayer(m = media()) {
   return all.find((player) => youTubeData(player).id) ?? all[0] ?? null;
 }
 
+// The TV interface's own elements that may hold a player API, should the players above say nothing
+// (guesses at its names, to be checked against a real page): the element, or a player it keeps.
+const TV_PLAYERS = "ytlr-player, ytlr-watch-page, ytlr-shorts-page, ytlr-player-container, #player";
+
+function tvPlayerData() {
+  for (const el of document.querySelectorAll(TV_PLAYERS)) {
+    for (const candidate of [el, el.player, el.playerApi, el.api]) {
+      if (!candidate || typeof candidate !== "object") continue;
+      const data = youTubeData(candidate);
+      if (data.id || data.title) return data;
+    }
+  }
+  return { id: "", title: "", author: "" };
+}
+
 // The video's id in the address: the TV interface keeps it in the hash (#/watch?v=<id>, a Short's
 // #/shorts/<id> or ?v=), the websites in the address (?v=<id>, /shorts/<id>).
 function addressVideoId() {
@@ -114,6 +236,25 @@ function addressVideoId() {
 const SCREEN_TITLE = ".ytp-title-text, #video-title, [class*='video-title'], [class*='videoTitle'], [class*='shorts-title'], [class*='shortsTitle']";
 const SCREEN_CHANNEL = ".ytp-title-channel-name, [class*='channel-name'], [class*='channelName'], [class*='owner-name'], [class*='ownerName'], [class*='byline']";
 
+// YouTube TV's watch page (youtube.com/tv, the "ytlr" interface) keeps the playing video's title and
+// channel in its metadata tray, also while the controls (and so the tray) are hidden. Seen on the
+// onn 4K Pro, 2026-11-30: the player's getVideoData() and player response carry the video id but an
+// empty title and author there, so this tray is the only place that knows them.
+const TV_TITLE = "ytlr-video-title-tray yt-formatted-string";
+const TV_CHANNEL = "ytlr-video-metadata-line yt-formatted-string";
+
+function tvWatchText(selector) {
+  let el = null;
+  try {
+    el = document.querySelector(selector);
+  } catch (e) {
+    return ""; // a document that can't read the selector (the page tests' small DOM)
+  }
+  if (!el || el.closest("[class*='tile'], ytlr-tile-renderer")) return "";
+  const text = String(el.textContent || "").replace(/[\s‎‏]+/g, " ").trim();
+  return text.length <= 300 ? text : "";
+}
+
 function screenText(selector) {
   for (const el of document.querySelectorAll(selector)) {
     if (el.closest("[class*='tile'], ytlr-tile-renderer")) continue;
@@ -123,15 +264,21 @@ function screenText(selector) {
   return "";
 }
 
-// What YouTube's player plays: its player, video id, title and channel ("" where unknown).
+// What YouTube's player plays: its player, video id, title and channel ("" where unknown). The title
+// and channel for the id are YouTube's answers' where the page has read them (see "YouTube's
+// answers"), else the player's, else the screen's.
 function youTube(m) {
   const player = youTubePlayer(m);
-  const data = youTubeData(player);
+  let data = youTubeData(player);
+  if (!data.id && !data.title) data = tvPlayerData();
+  const id = data.id || addressVideoId() || "";
+  const answered = answeredVideo(id);
+  if (answered) return { player, id, title: answered.title, author: answered.author || data.author };
   return {
     player,
-    id: data.id || addressVideoId() || "",
-    title: data.title || screenText(SCREEN_TITLE),
-    author: data.author || screenText(SCREEN_CHANNEL),
+    id,
+    title: data.title || tvWatchText(TV_TITLE) || screenText(SCREEN_TITLE),
+    author: data.author || tvWatchText(TV_CHANNEL) || screenText(SCREEN_CHANNEL),
   };
 }
 
@@ -236,6 +383,11 @@ function state() {
       (yt?.id ? `https://i.ytimg.com/vi/${yt.id}/hqdefault.jpg` : null) ||
       store?.artwork || m.poster || metaContent("og:image")),
     next: hasNext(yt?.player),
+    // A video (not sound alone), and its size: whether Home can take it into picture-in-picture, and
+    // the small window's shape (ServicePip).
+    video: m instanceof HTMLVideoElement,
+    width: m.videoWidth || 0,
+    height: m.videoHeight || 0,
   };
 }
 

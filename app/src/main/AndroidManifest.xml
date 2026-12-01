@@ -71,7 +71,9 @@
         <!-- One activity per service (see Tiles.kt), each in its own task so services don't
              replace each other; singleTask so reopening one returns to that service as it was.
              Exported, with their own label and banner, so a launcher shortcut can open one directly.
-             No fixed orientation: ServiceActivity keeps TVs in landscape and lets phones rotate. -->
+             No fixed orientation: ServiceActivity keeps TVs in landscape and lets phones rotate.
+             The TV services can go into picture-in-picture (on TVs only, see ServicePip); their
+             configChanges keep the page as it is while the window shrinks and grows. -->
         <activity
             android:name=".TubiCB2"
             android:label="Tubi CB²${labelSuffix}"
@@ -79,6 +81,8 @@
             android:icon="@drawable/tile_tubi"
             android:taskAffinity="${applicationId}.tubi"
             android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
             <meta-data android:name="service" android:value="tubi" />
@@ -93,6 +97,8 @@
             android:icon="@drawable/tile_youtube"
             android:taskAffinity="${applicationId}.youtube"
             android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
             <meta-data android:name="service" android:value="youtube" />
@@ -106,6 +112,8 @@
             android:icon="@drawable/tile_pluto"
             android:taskAffinity="${applicationId}.pluto"
             android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
             <meta-data android:name="service" android:value="pluto" />
@@ -119,6 +127,8 @@
             android:icon="@drawable/tile_paramount"
             android:taskAffinity="${applicationId}.paramount"
             android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true">
             <meta-data android:name="service" android:value="paramount" />

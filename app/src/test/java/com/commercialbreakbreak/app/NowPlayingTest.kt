@@ -117,6 +117,63 @@ class NowPlayingTest {
     }
 
     @Test
+    fun homeWithoutTheSmallWindowEndsTheSession() {
+        val hold = NowPlaying.Hold()
+        hold.report(short, 1_000)
+        // Home without picture-in-picture: the activity pauses (still there), then stops (over).
+        hold.left(3_000)
+        assertTrue(hold.showing(3_100) != null)
+        hold.gone(3_500)
+        assertNull(hold.showing(3_500))
+        // The hidden page still says "paused" (now-playing.js keeps what played): still over.
+        hold.report(short.copy(state = NowPlaying.Report.PAUSED), 4_000)
+        assertNull(hold.showing(60_000))
+        // Opened again: the page's video, where it was, counts again.
+        hold.shown(100_000)
+        assertEquals(NowPlaying.Report.PAUSED, hold.showing(100_000)!!.first.state)
+        hold.report(short.copy(position = 15.0), 101_000)
+        assertEquals(NowPlaying.Report.PLAYING, hold.showing(101_000)!!.first.state)
+    }
+
+    @Test
+    fun inTheSmallWindowThePageCountsAsOnScreen() {
+        val hold = NowPlaying.Hold()
+        hold.report(short, 1_000)
+        // Into picture-in-picture: no "left"; the window is shown.
+        hold.shown(2_000)
+        hold.report(short.copy(position = 40.0), 30_000)
+        val (shown, _) = hold.showing(30_000)!!
+        assertEquals(NowPlaying.Report.PLAYING, shown.state)
+        assertEquals(40.0, shown.position, 0.001)
+        // Paused from the remote's media key in the window: paused, still there.
+        hold.report(short.copy(state = NowPlaying.Report.PAUSED, position = 41.0), 31_000)
+        assertEquals(NowPlaying.Report.PAUSED, hold.showing(31_000)!!.first.state)
+        // The window closed: over.
+        hold.gone(32_000)
+        assertNull(hold.showing(32_000))
+    }
+
+    @Test
+    fun theVideoEndingInTheSmallWindowEndsTheSession() {
+        val hold = NowPlaying.Hold()
+        hold.report(short, 1_000)
+        hold.shown(2_000)
+        hold.report(none, 70_000)
+        assertNull(hold.showing(70_000))
+    }
+
+    @Test
+    fun aReportSaysWhetherItIsAVideoAndItsSize() {
+        val report = NowPlaying.Report.parse("""{"state":"playing","duration":10,"video":true,"width":1920,"height":800}""")!!
+        assertTrue(report.video)
+        assertEquals(1920, report.width)
+        assertEquals(800, report.height)
+        val sound = NowPlaying.Report.parse("""{"state":"playing","duration":10}""")!!
+        assertFalse(sound.video)
+        assertEquals(0, sound.width)
+    }
+
+    @Test
     fun nothingPlayedNothingHeld() {
         val hold = NowPlaying.Hold()
         hold.left(1_000)

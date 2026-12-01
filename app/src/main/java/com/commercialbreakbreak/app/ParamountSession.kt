@@ -205,6 +205,24 @@ object ParamountSession {
         showId,
     )
 
+    /**
+     * The picture of [contentId] (its 16:9 thumbnail), from the apps API's video item
+     * (`video/cid/<id>.json`, as the Android TV app reads a title; no sign-in needed), or null.
+     * For a title handed over without one (the TV page hadn't read its catalogue item). Network:
+     * background thread.
+     */
+    fun picture(context: Context, contentId: String): String? = runCatching {
+        parsePicture(request("$api/v2.0/$platform/video/cid/${enc(contentId)}.json?locale=en-US&at=${enc(appToken(appKeys(context)))}", null).body, contentId)
+    }.onFailure { Log.w(TAG, "no picture for the title: $it") }.getOrNull()
+
+    /** The picture an apps API video answer names for [contentId] (its itemList), or null. */
+    fun parsePicture(answer: String, contentId: String): String? {
+        val items = JSONObject(answer).optJSONArray("itemList") ?: return null
+        val all = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
+        val mine = all.filter { it.optString("contentId") == contentId }.ifEmpty { all }
+        return mine.firstNotNullOfOrNull { PlayerTitle.pictureOf(it) }
+    }
+
     // ---- The website's title page ----
 
     /** A title as the website's video page describes it. */

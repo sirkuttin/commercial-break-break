@@ -72,6 +72,7 @@ object ParamountNative {
             season = if (episode) text("season") else null,
             episode = if (episode) text("episode") else null,
             showId = if (episode) text("showId")?.takeIf { it.all(Char::isDigit) } else null,
+            artwork = PlayerTitle.picture(text("artwork")),
         )
         val start = if (json.isNull("start") || !json.has("start")) null else json.optDouble("start").toLong().takeIf { it > 0 }
         TvRequest(title, start, json.optBoolean("restart"))
@@ -189,7 +190,15 @@ class ParamountSource private constructor(
     private fun load(id: String, path: String): ParamountSession.PageTitle =
         details[id] ?: ParamountSession.page(path, id, userAgent).also { details[id] = it }
 
-    override fun stream(title: PlayerTitle, way: Int): PlayerStream? = if (tv) tvStream(title, way) else phoneStream(title, way)
+    override fun stream(title: PlayerTitle, way: Int): PlayerStream? {
+        if (!tv) return phoneStream(title, way)
+        // TVs: a title handed over without a picture has it looked up beside the token, and waited
+        // for a little at most: it never holds the title up. (Phones read it from the title's page.)
+        val picture = lookUps.submit { lookUpPicture(title) }
+        val stream = tvStream(title, way)
+        runCatching { picture.get(PICTURE_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) }
+        return stream
+    }
 
     private fun phoneStream(title: PlayerTitle, way: Int): PlayerStream? {
         if (way > 0) return null
@@ -281,8 +290,22 @@ class ParamountSource private constructor(
         }
     }
 
-    /** The picture the title's page names (read before it plays: see [stream]). */
-    override fun artwork(title: PlayerTitle): String? = details[title.id]?.artwork
+    /** Pictures looked up from the apps API (titles handed over without one), by id; "" for none. */
+    private val pictures = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * The title's picture: the one its hand-over or next-episode answer named (TVs: the TV page's
+     * catalogue item, see paramount-tv-native.js), else the one its video page names (phones), else
+     * the apps API's (TVs: looked up as it starts, see [lookUpPicture]).
+     */
+    override fun artwork(title: PlayerTitle): String? =
+        title.artwork ?: details[title.id]?.artwork ?: pictures[title.id]?.ifEmpty { null }
+
+    /** Looks up the picture of a title that has none yet, once (network: called from [stream], a background thread). */
+    private fun lookUpPicture(title: PlayerTitle) {
+        if (title.artwork != null || details[title.id]?.artwork != null || pictures.containsKey(title.id)) return
+        pictures[title.id] = ParamountSession.picture(context, title.id).orEmpty()
+    }
 
     override fun next(title: PlayerTitle): PlayerTitle? {
         val showId = title.showId ?: return null
@@ -293,5 +316,8 @@ class ParamountSource private constructor(
         const val TAG = "CB2paramount"
         /** The TV page's best: 1080p, the most WebView's software Widevine is licensed for. */
         const val PAGE_HEIGHT = 1080
+        /** How long a title's start waits for its picture's lookup once its stream is known. */
+        const val PICTURE_WAIT_MS = 2_000L
+        val lookUps: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor()
     }
 }
