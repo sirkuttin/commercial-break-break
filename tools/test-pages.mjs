@@ -870,14 +870,20 @@ async function tubiPage(url) {
   return { p, seen, press };
 }
 
+test("tubi-tv: one Back in a live channel's player goes back to the guide too", async () => {
+  const { seen, press } = await tubiPage("https://ott-firetv-hyb.tubitv.com/ott/live/400000179");
+  press();
+  same(seen, { back: 1, page: 0 });
+});
+
 test("tubi-tv: one Back in the player goes back a page, and Tubi doesn't see it", async () => {
   const { seen, press } = await tubiPage("https://ott-firetv-hyb.tubitv.com/ott/player/100012345");
   press();
   same(seen, { back: 1, page: 0 });
 });
 
-test("tubi-tv: Back elsewhere (a title page, live TV) is Tubi's own", async () => {
-  for (const url of ["https://ott-firetv-hyb.tubitv.com/ott/video/100012345", "https://ott-firetv-hyb.tubitv.com/ott/live/400000123"]) {
+test("tubi-tv: Back elsewhere (a title page, the live guide, a trailer) is Tubi's own", async () => {
+  for (const url of ["https://ott-firetv-hyb.tubitv.com/ott/video/100012345", "https://ott-firetv-hyb.tubitv.com/mode/live", "https://ott-firetv-hyb.tubitv.com/ott/player/1/trailer/2"]) {
     const { seen, press } = await tubiPage(url);
     press();
     same(seen, { back: 0, page: 1 }, url);

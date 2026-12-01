@@ -3,9 +3,10 @@
 // back to the title page. The player is a page of its own (/ott/player/<id>, after the title's
 // page in the history), so Back (Escape, keyCode 27) there goes back a page at once, which is
 // where Tubi's own third Back went; Tubi saves the place as the player closes, as it does then.
-// Live TV (/ott/live/), a trailer and every other screen keep Tubi's own Back.
+// A live channel's player (/ott/live/<id>, after the live guide) took three Backs too: the same.
+// A trailer and every other screen keep Tubi's own Back.
 
-const PLAYER = /^\/ott\/player\/[^/]+\/?$/;
+const PLAYER = /^\/ott\/(player|live)\/[^/]+\/?$/;
 let heldBack = false; // the Back taken here: its keyup is too
 
 window.addEventListener("keydown", (event) => {
