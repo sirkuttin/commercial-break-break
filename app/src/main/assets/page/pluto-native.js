@@ -195,10 +195,48 @@ function observe(url, body, answer) {
         titles.set(id, known);
       }
     }
-    if (answer.length < 3000000 && (answer[0] === '{' || answer[0] === '[')) learn(JSON.parse(answer), 0);
+    if (answer.length < 3000000 && (answer[0] === '{' || answer[0] === '[')) learnLater(answer);
   } catch (e) {
     console.log(`CB2 pluto-native: ${e}`);
   }
+}
+
+// Catalogue answers are read for names when the page is idle, one at a time, not as they arrive:
+// parsing and walking every apps API answer at once (the page's own handlers wait behind it) can
+// hold the main thread while the user moves through Pluto's screens. A title's name is only needed
+// when it is handed over, which first reads whatever is still waiting.
+const unread = [];
+let readScheduled = false;
+function learnLater(answer) {
+  unread.push(answer);
+  if (unread.length > 50) unread.shift();
+  scheduleRead();
+}
+
+function scheduleRead() {
+  if (readScheduled || unread.length === 0) return;
+  readScheduled = true;
+  const run = () => {
+    readScheduled = false;
+    learnOne();
+    scheduleRead();
+  };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 3000 });
+  else setTimeout(run, 1000);
+}
+
+function learnOne() {
+  const answer = unread.shift();
+  if (answer === undefined) return;
+  try {
+    learn(JSON.parse(answer), 0);
+  } catch (e) {
+    console.log(`CB2 pluto-native: ${e}`);
+  }
+}
+
+function learnUnread() {
+  while (unread.length) learnOne();
 }
 
 /** True if this is Pluto's player asking again by itself for the title just parked (see answer). */
@@ -244,6 +282,7 @@ function replay(id) {
 
 /** Tells the app to play [id] (the held request's title). */
 function offer(id) {
+  learnUnread();
   const title = titles.get(id) || {};
   // "Start over" chosen: from the beginning, whatever Pluto or the app remembered.
   const restart = Date.now() - restartAt < PLAY_WINDOW_MS;
