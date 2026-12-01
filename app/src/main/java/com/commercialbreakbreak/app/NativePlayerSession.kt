@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaMetadata
@@ -89,9 +88,9 @@ class NativePlayerSession(
                 .setMediaButtonPreferences(BUTTONS)
                 .setCallback(Callback())
                 .build()
-        }.onFailure { Log.w(TAG, "no media session: $it") }.getOrNull() ?: return
+        }.onFailure { Cb2Log.w(TAG, "no media session: $it") }.getOrNull() ?: return
         session = built
-        Log.i(TAG, "media session for ${source.service}" + if (background) ", with background play" else "")
+        Cb2Log.i(TAG, "media session for ${source.service}" + if (background) ", with background play" else "")
         if (background) NativePlaybackService.start(activity, built)
     }
 
@@ -171,7 +170,7 @@ class NativePlayerSession(
         SleepTimer.fired(activity, end)
         val mod = Mods.byId(SleepTimer.ID) ?: return
         val action = Mods.choice(activity, source.service, mod, mod.choices.first { it.key == SleepTimer.ACTION })
-        Log.i(TAG, "sleep timer: $action")
+        Cb2Log.i(TAG, "sleep timer: $action")
         if (action == SleepTimer.CLOSE) close() else session?.player?.pause()
     }
 

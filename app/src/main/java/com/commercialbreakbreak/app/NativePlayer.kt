@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.media.MediaDrm
-import android.util.Log
 import java.io.IOException
 import java.util.UUID
 
@@ -39,7 +38,7 @@ object NativePlayer {
         }
     }.getOrDefault("none").also {
         level = it
-        Log.i(TAG, "Widevine security level: $it")
+        Cb2Log.i(TAG, "Widevine security level: $it")
     }
 
     /** True if the device's Widevine is hardware-backed (L1). */
@@ -94,10 +93,10 @@ object NativePlayer {
     fun begin(context: Context, source: PlayerSource, answer: (Ending?) -> Unit) {
         // The title's name never reaches the report log (see ReportLog).
         Redact.title(source.service, source.first)
-        Log.i(TAG, "hand-over from ${source.service}: ${source.first.id}, page start ${source.pageStart}")
+        Cb2Log.i(TAG, "hand-over from ${source.service}: ${source.first.id}, page start ${source.pageStart}")
         // It kept failing here lately (see PlayerFailures): the page plays the title, as before.
         if (source.pageCanPlay && PlayerFailures.paused(context, source.service)) {
-            Log.i(TAG, "the player is paused for ${source.service} after ${PlayerFailures.LIMIT} hand-backs in a row: the page plays it")
+            Cb2Log.i(TAG, "the player is paused for ${source.service} after ${PlayerFailures.LIMIT} hand-backs in a row: the page plays it")
             if (PlayerFailures.tellOnce(context, source.service)) {
                 android.widget.Toast.makeText(context, pausedNote(source), android.widget.Toast.LENGTH_LONG).show()
             }

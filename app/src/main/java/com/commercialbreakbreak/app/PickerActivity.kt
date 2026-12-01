@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Bundle
-import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -422,7 +421,7 @@ class PickerActivity : Activity() {
         // Once the window can take keys, a tile is focused (and shows it), however the picker opened;
         // only when nothing usable has the focus, so a button that opened a dialog keeps it.
         if (hasFocus && currentFocus?.let { usable(it) } != true && setup == null && menu == null) focusLast()
-        Log.i(TAG, "window focus $hasFocus, focused ${currentFocus?.contentDescription ?: currentFocus?.javaClass?.simpleName}, touch mode ${window.decorView.isInTouchMode}")
+        Cb2Log.i(TAG, "window focus $hasFocus, focused ${currentFocus?.contentDescription ?: currentFocus?.javaClass?.simpleName}, touch mode ${window.decorView.isInTouchMode}")
         if (!hasFocus) gamepad.release()
     }
 
@@ -434,7 +433,7 @@ class PickerActivity : Activity() {
     private fun note(event: KeyEvent) {
         if (noted >= NOTE_MAX) return
         noted++
-        Log.i(TAG, "key ${KeyEvent.keyCodeToString(event.keyCode)} ${if (event.action == KeyEvent.ACTION_DOWN) "down" else "up"}" +
+        Cb2Log.i(TAG, "key ${KeyEvent.keyCodeToString(event.keyCode)} ${if (event.action == KeyEvent.ACTION_DOWN) "down" else "up"}" +
             " repeat ${event.repeatCount} source 0x${Integer.toHexString(event.source)} device ${event.deviceId}" +
             " flags 0x${Integer.toHexString(event.flags)}, focused ${currentFocus?.contentDescription ?: currentFocus?.javaClass?.simpleName}")
     }
@@ -448,7 +447,7 @@ class PickerActivity : Activity() {
         if (!pushed && notedStick) return
         notedStick = true
         noted++
-        Log.i(TAG, "motion source 0x${Integer.toHexString(event.source)} device ${event.deviceId} hat $hatX,$hatY" +
+        Cb2Log.i(TAG, "motion source 0x${Integer.toHexString(event.source)} device ${event.deviceId} hat $hatX,$hatY" +
             " stick ${event.getAxisValue(MotionEvent.AXIS_X)},${event.getAxisValue(MotionEvent.AXIS_Y)}")
     }
 

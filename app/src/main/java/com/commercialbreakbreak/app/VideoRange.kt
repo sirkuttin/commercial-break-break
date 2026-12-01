@@ -4,7 +4,6 @@ import android.content.Context
 import android.hardware.display.DisplayManager
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
-import android.util.Log
 import android.view.Display
 import org.w3c.dom.Element
 import java.io.ByteArrayInputStream
@@ -104,7 +103,7 @@ object VideoRange {
         if (Display.HdrCapabilities.HDR_TYPE_HDR10 in types || Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS in types) kinds += Kind.HDR10
         if (Display.HdrCapabilities.HDR_TYPE_HLG in types) kinds += Kind.HLG
         if (Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION in types) kinds += Kind.DOLBY_VISION
-        Log.i(TAG, "screen shows ${kinds.joinToString("+") { it.label }} (HDR types ${types.joinToString(",")}); " +
+        Cb2Log.i(TAG, "screen shows ${kinds.joinToString("+") { it.label }} (HDR types ${types.joinToString(",")}); " +
             "on an HDR screen this box could decode: ${decodable()}")
         return kinds
     }

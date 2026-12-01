@@ -4,7 +4,6 @@ import android.app.AlertDialog
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Message
-import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -50,7 +49,7 @@ class SignInPopup(
      */
     fun open(opener: WebView, userGesture: Boolean, result: Message): Boolean {
         if (!userGesture) {
-            Log.i(TAG, "ignored a popup the user didn't start")
+            Cb2Log.i(TAG, "ignored a popup the user didn't start")
             return false
         }
         close()
@@ -84,7 +83,7 @@ class SignInPopup(
         child.webChromeClient = object : WebChromeClient() {
             // The provider's page closes itself once it has handed the sign-in to the site.
             override fun onCloseWindow(window: WebView) {
-                Log.i(TAG, "sign-in window closed itself")
+                Cb2Log.i(TAG, "sign-in window closed itself")
                 close()
             }
         }
@@ -122,7 +121,7 @@ class SignInPopup(
                 return true
             }
             link.kind == Links.Kind.OWN && waiting -> {
-                Log.i(TAG, "popup link to the service's own page: ${url.take(80)}")
+                Cb2Log.i(TAG, "popup link to the service's own page: ${url.take(80)}")
                 screen.loadInPage(link.url)
             }
             link.kind == Links.Kind.OWN || link.kind == Links.Kind.SIGN_IN -> {
@@ -130,7 +129,7 @@ class SignInPopup(
                 return true
             }
             link.kind == Links.Kind.OUTSIDE -> screen.openInBrowser(link.url)
-            else -> Log.i(TAG, "closed a popup to $host")
+            else -> Cb2Log.i(TAG, "closed a popup to $host")
         }
         // Not from inside the popup's own callback.
         closing = true
@@ -139,7 +138,7 @@ class SignInPopup(
     }
 
     private fun show(view: WebView, host: String) {
-        Log.i(TAG, "sign-in window: $host")
+        Cb2Log.i(TAG, "sign-in window: $host")
         shown = true
         view.visibility = View.VISIBLE
         view.requestFocus()

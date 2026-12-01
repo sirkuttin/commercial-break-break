@@ -1,7 +1,6 @@
 package com.commercialbreakbreak.app
 
 import android.content.Context
-import android.util.Log
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -164,8 +163,8 @@ object RemoteConfig {
             appContext = context.applicationContext
             val file = File(context.filesDir, CACHE)
             val config = if (file.exists()) runCatching { verify(file.readText()) }.getOrNull() else null
-            if (file.exists() && config == null) Log.w(TAG, "the stored config doesn't check out; ignored")
-            Log.i(TAG, if (config != null) "config ${config.serial} applied (${config.off.size} off, ${config.values.size} values)" else "no config yet")
+            if (file.exists() && config == null) Cb2Log.w(TAG, "the stored config doesn't check out; ignored")
+            Cb2Log.i(TAG, if (config != null) "config ${config.serial} applied (${config.off.size} off, ${config.values.size} values)" else "no config yet")
             return (config ?: NONE).also { loaded = it }
         }
     }
@@ -187,7 +186,7 @@ object RemoteConfig {
         val reason = get(context).offReason(service, id) ?: return null
         val note = "$service|$id"
         if (synchronized(logged) { logged.add(note) }) {
-            Log.i(TAG, if (reason == WAITING) "$id is off: the config hasn't given ${NEEDS[id]} yet (the page's own player plays)" else "$note is forced off by the config")
+            Cb2Log.i(TAG, if (reason == WAITING) "$id is off: the config hasn't given ${NEEDS[id]} yet (the page's own player plays)" else "$note is forced off by the config")
         }
         return reason
     }
@@ -215,7 +214,7 @@ object RemoteConfig {
                 connection.readTimeout = 10_000
                 connection.useCaches = false
                 if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                    Log.i(TAG, "fetch: HTTP ${connection.responseCode}")
+                    Cb2Log.i(TAG, "fetch: HTTP ${connection.responseCode}")
                     return false
                 }
                 val out = java.io.ByteArrayOutputStream()
@@ -233,26 +232,26 @@ object RemoteConfig {
                 connection.disconnect()
             }
         }.getOrElse {
-            Log.i(TAG, "fetch failed: ${it.message}")
+            Cb2Log.i(TAG, "fetch failed: ${it.message}")
             return false
         }
         val config = verify(text)
         if (config == null) {
-            Log.w(TAG, "fetched config doesn't check out (signature, format or app); ignored")
+            Cb2Log.w(TAG, "fetched config doesn't check out (signature, format or app); ignored")
             return false
         }
         val current = get(context)
         if (!replaces(config, current.takeIf { it !== NONE })) {
-            Log.w(TAG, "fetched config ${config.serial} is older than ${current.serial}; ignored")
+            Cb2Log.w(TAG, "fetched config ${config.serial} is older than ${current.serial}; ignored")
             return false
         }
         val temp = File(context.filesDir, "$CACHE.new")
         temp.writeText(text)
         if (!temp.renameTo(File(context.filesDir, CACHE))) {
             temp.delete()
-            Log.w(TAG, "couldn't store the config")
+            Cb2Log.w(TAG, "couldn't store the config")
         }
-        Log.i(TAG, "config ${config.serial} taken (${config.off.size} off, ${config.values.size} values)")
+        Cb2Log.i(TAG, "config ${config.serial} taken (${config.off.size} off, ${config.values.size} values)")
         take(config)
         return true
     }
@@ -270,6 +269,6 @@ object RemoteConfig {
     internal fun take(config: Config) {
         loaded = config
         synchronized(logged) { logged.clear() }
-        for (listener in taken) runCatching { listener() }.onFailure { Log.w(TAG, "config listener failed", it) }
+        for (listener in taken) runCatching { listener() }.onFailure { Cb2Log.w(TAG, "config listener failed", it) }
     }
 }

@@ -17,7 +17,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
-import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -118,7 +117,7 @@ abstract class ServiceActivity : Activity() {
         val base = Service.byId(id)
         if (base == null) {
             // Not worth a crash (an old launcher shortcut, say): say so and close.
-            Log.w(TAG, "no service for $componentName")
+            Cb2Log.w(TAG, "no service for $componentName")
             Toast.makeText(this, "Commercial Break²: unknown service, please reinstall", Toast.LENGTH_LONG).show()
             finish()
             return
@@ -204,7 +203,7 @@ abstract class ServiceActivity : Activity() {
 
             // Without this a crashed or killed page renderer takes the whole app down.
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                Log.w(TAG, "page renderer gone (crashed: ${detail.didCrash()}), reloading")
+                Cb2Log.w(TAG, "page renderer gone (crashed: ${detail.didCrash()}), reloading")
                 recreate()
                 return true
             }
@@ -236,7 +235,7 @@ abstract class ServiceActivity : Activity() {
 
             // Page console messages go to logcat for diagnosis.
             override fun onConsoleMessage(message: ConsoleMessage): Boolean {
-                Log.i(CONSOLE_TAG, message.message())
+                Cb2Log.i(CONSOLE_TAG, message.message())
                 return true
             }
         }
@@ -393,7 +392,7 @@ abstract class ServiceActivity : Activity() {
                 recreate()
             }
             Mods.Apply.RELOAD -> {
-                Log.i(TAG, "mods changed, reloading ${view.url}")
+                Cb2Log.i(TAG, "mods changed, reloading ${view.url}")
                 scripts?.remove()
                 scripts = null
                 addPageAssets()
@@ -517,7 +516,7 @@ abstract class ServiceActivity : Activity() {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             scripts = WebViewCompat.addDocumentStartJavaScript(view, sources.joinToString("\n"), pageOrigins())
         } else {
-            Log.w(TAG, "this WebView can't add page scripts; ad filters and fixes are off")
+            Cb2Log.w(TAG, "this WebView can't add page scripts; ad filters and fixes are off")
         }
     }
 
@@ -580,7 +579,7 @@ abstract class ServiceActivity : Activity() {
                     hints?.setScreen(controllerScreen())
                 }
                 // What the page's videos were like at a change of state ("log paused; 1 video(s); ...").
-                else -> if (state?.startsWith("log ") == true) Log.i(TAG, "playback ${if (isMainFrame) "" else "(frame) "}${state.removePrefix("log ")}")
+                else -> if (state?.startsWith("log ") == true) Cb2Log.i(TAG, "playback ${if (isMainFrame) "" else "(frame) "}${state.removePrefix("log ")}")
             }
         }
     }
@@ -991,7 +990,7 @@ abstract class ServiceActivity : Activity() {
         SleepTimer.fired(this, end)
         val mod = Mods.byId(SleepTimer.ID) ?: return
         val action = Mods.choice(this, service.id, mod, mod.choices.first { it.key == SleepTimer.ACTION })
-        Log.i(TAG, "sleep timer: $action")
+        Cb2Log.i(TAG, "sleep timer: $action")
         if (action == SleepTimer.CLOSE) {
             if (tv) startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             finish()

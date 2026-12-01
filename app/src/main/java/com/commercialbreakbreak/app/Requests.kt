@@ -1,7 +1,6 @@
 package com.commercialbreakbreak.app
 
 import android.net.Uri
-import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -30,7 +29,7 @@ class Requests(
     private val adsOn: Boolean get() = Mods.byId(ADS_MOD.format(service.id)) == null || mods.on(ADS_MOD.format(service.id))
 
     private fun blockedAd(url: Uri): WebResourceResponse {
-        Log.i(TAG, "blocked ${url.toString().take(120)}")
+        Cb2Log.i(TAG, "blocked ${url.toString().take(120)}")
         acted(ADS_MOD.format(service.id))
         return blocked()
     }
@@ -108,7 +107,7 @@ class Requests(
             connection.headerFields["Set-Cookie"]?.forEach { CookieManager.getInstance().setCookie(url, it) }
 
             val output = if (status == 200) {
-                runCatching { change(body) }.onFailure { Log.w(TAG, "response left unchanged: $it") }.getOrNull() ?: body
+                runCatching { change(body) }.onFailure { Cb2Log.w(TAG, "response left unchanged: $it") }.getOrNull() ?: body
             } else {
                 body
             }
@@ -127,7 +126,7 @@ class Requests(
             )
         } catch (e: Exception) {
             // Let WebView load it unchanged rather than break playback.
-            Log.w(TAG, "couldn't load $url: $e")
+            Cb2Log.w(TAG, "couldn't load $url: $e")
             null
         }
     }
@@ -149,7 +148,7 @@ class Requests(
             if (status != 200) return json(200, "OK", "[]")
             json(200, "OK", connection.inputStream.use { it.readBytes().decodeToString() })
         } catch (e: Exception) {
-            Log.w(TAG, "sponsorblock lookup failed: $e")
+            Cb2Log.w(TAG, "sponsorblock lookup failed: $e")
             json(200, "OK", "[]")
         }
     }

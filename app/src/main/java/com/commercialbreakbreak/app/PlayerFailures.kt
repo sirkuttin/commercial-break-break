@@ -1,7 +1,6 @@
 package com.commercialbreakbreak.app
 
 import android.content.Context
-import android.util.Log
 
 /**
  * The app's player remembers when it keeps failing for a service on this device: after
@@ -71,8 +70,8 @@ object PlayerFailures {
     fun failed(context: Context, service: String) {
         val next = record(context, service).failed(System.currentTimeMillis())
         save(context, service, next)
-        if (next.paused(System.currentTimeMillis())) Log.w(TAG, "$service: $LIMIT hand-backs in a row; the page plays its titles for a day")
-        else Log.i(TAG, "$service: hand-back ${next.inARow} of $LIMIT in a row")
+        if (next.paused(System.currentTimeMillis())) Cb2Log.w(TAG, "$service: $LIMIT hand-backs in a row; the page plays its titles for a day")
+        else Cb2Log.i(TAG, "$service: hand-back ${next.inARow} of $LIMIT in a row")
     }
 
     /** A title of [service] played in the player. */
@@ -83,7 +82,7 @@ object PlayerFailures {
 
     /** Starts afresh for [service] (its player setting was changed). */
     fun reset(context: Context, service: String) {
-        if (record(context, service) != Record()) Log.i(TAG, "$service: player setting changed; trying the player again")
+        if (record(context, service) != Record()) Cb2Log.i(TAG, "$service: player setting changed; trying the player again")
         save(context, service, Record())
     }
 

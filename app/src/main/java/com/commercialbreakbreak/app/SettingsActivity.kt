@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.text.TextUtils
-import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -319,7 +318,7 @@ class SettingsActivity : Activity() {
             val raw = try {
                 intent?.getStringExtra(EXTRA_SERVICE)
             } catch (e: RuntimeException) {
-                Log.w(TAG, "extras ignored: ${e.javaClass.simpleName}")
+                Cb2Log.w(TAG, "extras ignored: ${e.javaClass.simpleName}")
                 null
             }
             return accept(raw, known(tv))

@@ -5,7 +5,6 @@ import android.hardware.display.DisplayManager
 import android.media.MediaCodecList
 import android.media.MediaDrm
 import android.os.Build
-import android.util.Log
 import android.view.Display
 import org.w3c.dom.Element
 import java.io.ByteArrayInputStream
@@ -81,14 +80,14 @@ object PlayerDiagnostics {
                         " connectedHdcp=${hdcp(runCatching { connectedHdcpLevel }.getOrDefault(-1))}" +
                             " maxHdcp=${hdcp(runCatching { maxHdcpLevel }.getOrDefault(-1))}"
                     } else ""
-                    Log.i(TAG, "widevine: securityLevel=${prop("securityLevel")} systemId=${prop("systemId")}" +
+                    Cb2Log.i(TAG, "widevine: securityLevel=${prop("securityLevel")} systemId=${prop("systemId")}" +
                         " hdcpLevel=${prop("hdcpLevel")} maxHdcpLevel=${prop("maxHdcpLevel")}$levels" +
                         " version=${prop("version")}")
                 } finally {
                     close()
                 }
             }
-        }.onFailure { Log.w(TAG, "widevine: $it") }
+        }.onFailure { Cb2Log.w(TAG, "widevine: $it") }
         runCatching {
             val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
             val mode = display.mode
@@ -96,8 +95,8 @@ object PlayerDiagnostics {
             val secure = flags and Display.FLAG_SECURE != 0
             val protected = flags and Display.FLAG_SUPPORTS_PROTECTED_BUFFERS != 0
             val hdr = display.hdrCapabilities?.supportedHdrTypes?.joinToString(",").orEmpty()
-            Log.i(TAG, "display: ${mode.physicalWidth}x${mode.physicalHeight}@${mode.refreshRate} secure=$secure protectedBuffers=$protected hdr=[$hdr]")
-        }.onFailure { Log.w(TAG, "display: $it") }
+            Cb2Log.i(TAG, "display: ${mode.physicalWidth}x${mode.physicalHeight}@${mode.refreshRate} secure=$secure protectedBuffers=$protected hdr=[$hdr]")
+        }.onFailure { Cb2Log.w(TAG, "display: $it") }
         runCatching {
             for (info in MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos) {
                 if (info.isEncoder) continue
@@ -107,12 +106,12 @@ object PlayerDiagnostics {
                     val video = caps.videoCapabilities ?: continue
                     val secure = caps.isFeatureSupported(android.media.MediaCodecInfo.CodecCapabilities.FEATURE_SecurePlayback)
                     val top = caps.profileLevels.maxByOrNull { it.level }
-                    Log.i(TAG, "decoder ${info.name} $type secure=$secure widths=${video.supportedWidths} heights=${video.supportedHeights}" +
+                    Cb2Log.i(TAG, "decoder ${info.name} $type secure=$secure widths=${video.supportedWidths} heights=${video.supportedHeights}" +
                         " 1080p=${video.isSizeSupported(1920, 1080)} 720p=${video.isSizeSupported(1280, 720)}" +
                         " maxLevel=${top?.let { "profile ${it.profile} level ${it.level}" }}")
                 }
             }
-        }.onFailure { Log.w(TAG, "decoders: $it") }
+        }.onFailure { Cb2Log.w(TAG, "decoders: $it") }
     }
 
     private fun hdcp(level: Int) = when (level) {

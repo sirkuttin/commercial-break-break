@@ -8,7 +8,6 @@ import android.content.UriMatcher
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
-import android.util.Log
 
 /**
  * The TV services and the user's choice of them, for the Commercial Break launcher (contract 1, see
@@ -58,7 +57,7 @@ class LauncherProvider : ContentProvider() {
         try {
             context.packageManager.getActivityInfo(component, 0).loadLabel(context.packageManager).toString()
         } catch (e: Exception) {
-            Log.w(TAG, "no label for ${tile.id}: ${e.javaClass.simpleName}")
+            Cb2Log.w(TAG, "no label for ${tile.id}: ${e.javaClass.simpleName}")
             "${tile.name} CB²"
         }
 

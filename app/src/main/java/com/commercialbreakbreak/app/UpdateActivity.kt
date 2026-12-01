@@ -15,7 +15,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -226,7 +225,7 @@ class UpdateActivity : Activity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 result.onSuccess { install(it) }.onFailure {
-                    Log.w(TAG, "update failed", it)
+                    Cb2Log.w(TAG, "update failed", it)
                     show(it.message ?: "The update couldn't be downloaded.", "OK" to ::finish)
                 }
             }
@@ -322,7 +321,7 @@ class UpdateActivity : Activity() {
                 session.commit(PendingIntent.getActivity(this, 0, status, PendingIntent.FLAG_UPDATE_CURRENT or mutable).intentSender)
             }
         } catch (e: Exception) {
-            Log.w(TAG, "install failed", e)
+            Cb2Log.w(TAG, "install failed", e)
             show("The update couldn't be installed.", "OK" to ::finish)
         } finally {
             file.delete()
@@ -353,7 +352,7 @@ class UpdateActivity : Activity() {
                 show("The update was cancelled.", "OK" to ::finish)
             }
             else -> {
-                Log.w(TAG, "install status $status: ${result.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+                Cb2Log.w(TAG, "install status $status: ${result.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
                 show("The update couldn't be installed.", "OK" to ::finish)
             }
         }

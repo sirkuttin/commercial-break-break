@@ -6,7 +6,6 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.Gravity
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
@@ -96,7 +95,7 @@ class ParamountLinkActivity : Activity() {
                     web.loadUrl(ParamountSession.ACTIVATE_PAGE)
                     handler.postDelayed(check, p.retryMs)
                 }.onFailure { e ->
-                    Log.w(TAG, "no activation code: $e")
+                    Cb2Log.w(TAG, "no activation code: $e")
                     codeView.text = "—"
                     statusView.text = "Paramount+ didn't give a code just now. Go back and open the title again in a while."
                 }
@@ -153,7 +152,7 @@ class ParamountLinkActivity : Activity() {
             }
             background.execute {
                 val linked = runCatching { ParamountSession.checkActivation(applicationContext, p) }
-                    .onFailure { Log.w(TAG, "activation check: $it") }.getOrDefault(false)
+                    .onFailure { Cb2Log.w(TAG, "activation check: $it") }.getOrDefault(false)
                 handler.post {
                     if (done) return@post
                     if (linked) {

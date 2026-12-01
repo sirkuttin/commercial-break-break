@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.util.Log
 import android.webkit.WebView
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
@@ -67,7 +66,7 @@ class BackgroundPlay(private val activity: Activity, private val service: String
                 if (isMainFrame) message.data?.let { onReport(it, reply) }
             }
         } else {
-            Log.w(TAG, "this WebView can't report playback; no background play")
+            Cb2Log.w(TAG, "this WebView can't report playback; no background play")
         }
     }
 
@@ -88,7 +87,7 @@ class BackgroundPlay(private val activity: Activity, private val service: String
                 )
             }
         }.getOrElse {
-            Log.w(TAG, "bad playback report: $it")
+            Cb2Log.w(TAG, "bad playback report: $it")
             return
         }
         if (state.playing) {
@@ -135,7 +134,7 @@ class BackgroundPlay(private val activity: Activity, private val service: String
             val prefs = activity.getSharedPreferences("background-play", Activity.MODE_PRIVATE)
             // Not while a dialog or the system's bars have the focus: the next time asks.
             if (prefs.getBoolean("asked", false) || !activity.hasWindowFocus()) return
-            Log.i(TAG, "asking to show notifications (background play)")
+            Cb2Log.i(TAG, "asking to show notifications (background play)")
             prefs.edit().putBoolean("asked", true).apply()
             activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }

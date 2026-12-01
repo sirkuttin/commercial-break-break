@@ -2,7 +2,6 @@ package com.commercialbreakbreak.app
 
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -68,7 +67,7 @@ class NativePlaybackService : MediaSessionService() {
                 return
             }
             runCatching { context.startService(Intent(context, NativePlaybackService::class.java)) }
-                .onFailure { Log.w(TAG, "no background play: $it") }
+                .onFailure { Cb2Log.w(TAG, "no background play: $it") }
         }
 
         /** [session] was released (the player closed): its notification goes, and so does the service. */

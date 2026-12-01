@@ -15,7 +15,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
-import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -138,7 +137,7 @@ class ReportActivity : Activity() {
         if (cached != null && cached.body.startsWith(text.trim().ifEmpty { "_No description._" })) return then(cached)
         background.execute {
             val built = runCatching { Report.build(applicationContext, kind, text, service) }
-                .onFailure { Log.w(TAG, "report: $it") }.getOrNull()
+                .onFailure { Cb2Log.w(TAG, "report: $it") }.getOrNull()
             handler.post {
                 if (isFinishing || built == null) return@post
                 report = built
@@ -226,7 +225,7 @@ class ReportActivity : Activity() {
     }
 
     private fun sent(result: ReportSender.Result.Sent) {
-        Log.i(TAG, "sent as issue ${result.issue}")
+        Cb2Log.i(TAG, "sent as issue ${result.issue}")
         if (tv) {
             showQr(result.url, "Sent, thank you. It is issue #${result.issue} on GitHub (public). Scan this with your phone to follow it.")
         } else {
@@ -320,7 +319,7 @@ class ReportActivity : Activity() {
         showButton.text = "Show what's included"
         bottom.removeAllViews()
         val modules = runCatching { QrCode.encode(url, QrCode.Ecc.LOW) }.getOrElse {
-            Log.w(TAG, "QR code: $it")
+            Cb2Log.w(TAG, "QR code: $it")
             return status("The report is too long for a QR code here. Try a shorter description.")
         }
         val image = ImageView(this).apply {
@@ -342,7 +341,7 @@ class ReportActivity : Activity() {
                 done.post { done.requestFocus() }
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(24) })
         }
-        Log.i(TAG, "QR code: version ${(modules.size - 17) / 4}, ${url.length} characters")
+        Cb2Log.i(TAG, "QR code: version ${(modules.size - 17) / 4}, ${url.length} characters")
         bottom.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
