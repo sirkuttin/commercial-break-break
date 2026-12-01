@@ -287,6 +287,14 @@ object Mods {
             summary = "Opens Pluto TV on its home screen. Sign in any time from its menu.",
             tvAssets = listOf("pluto-welcome.js"),
         ),
+        // pluto-categories.js: Up and Down in the live guide's category list move our own ring at
+        // once; Pluto loads only the category the presses stop on (each step costs it 1 to 2 s).
+        Mod(
+            id = "pluto.fastCategories", services = setOf("pluto"), phone = false, group = Group.LOOK,
+            title = "Faster category browsing",
+            summary = "In the live guide, the categories move at once; the channels load where you stop.",
+            tvAssets = listOf("pluto-categories.js"),
+        ),
 
         // Playback.
         Mod(
