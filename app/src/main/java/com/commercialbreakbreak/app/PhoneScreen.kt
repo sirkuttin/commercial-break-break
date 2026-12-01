@@ -102,19 +102,24 @@ class PhoneScreen(
             }
             // Sites also read the user agent's client hints (Sec-CH-UA-Mobile and the like), which
             // would still say phone.
+            // Both are optional: some WebViews (Amazon's on Fire TV) report a feature as supported and
+            // then throw UnsupportedOperationException when it is used, which must not stop the service.
             if (desktop && WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
-                val metadata = WebSettingsCompat.getUserAgentMetadata(web.settings)
-                WebSettingsCompat.setUserAgentMetadata(
-                    web.settings,
-                    UserAgentMetadata.Builder(metadata).setMobile(false).setModel("").apply {
-                        if (windows) setPlatform("Windows").setPlatformVersion("15.0.0").setArchitecture("x86").setBitness(64)
-                        else setPlatform("Linux")
-                    }.build(),
-                )
+                runCatching {
+                    val metadata = WebSettingsCompat.getUserAgentMetadata(web.settings)
+                    WebSettingsCompat.setUserAgentMetadata(
+                        web.settings,
+                        UserAgentMetadata.Builder(metadata).setMobile(false).setModel("").apply {
+                            if (windows) setPlatform("Windows").setPlatformVersion("15.0.0").setArchitecture("x86").setBitness(64)
+                            else setPlatform("Linux")
+                        }.build(),
+                    )
+                }.onFailure { Log.w("CB2", "user agent client hints not set: $it") }
             }
             // Nor does it tell sites which app is showing them (an X-Requested-With header).
             if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
-                WebSettingsCompat.setRequestedWithHeaderOriginAllowList(web.settings, emptySet())
+                runCatching { WebSettingsCompat.setRequestedWithHeaderOriginAllowList(web.settings, emptySet()) }
+                    .onFailure { Log.w("CB2", "X-Requested-With not turned off: $it") }
             }
         }
     }
