@@ -33,6 +33,21 @@ class LinksTest {
     }
 
     @Test
+    fun primeVideosAmazonSignInStaysInTheApp() {
+        val prime = listOf("www.primevideo.com") + Service.byId("primevideo")!!.phone!!.domains
+        val from = "https://www.primevideo.com/"
+        for (url in listOf(
+            "https://www.primevideo.com/auth-redirect?signin=1",
+            "https://www.amazon.com/ap/signin?openid.return_to=https%3A%2F%2Fna.primevideo.com%2Fauth%2Freturn",
+            "https://www.amazon.com/ap/mfa?arb=x", "https://www.amazon.com/ap/cvf/request?arb=x",
+            "https://www.amazon.com/errors/validateCaptcha", "https://na.primevideo.com/auth/return?_t=x",
+        )) {
+            assertEquals(url, Go.STAY, Links.decide(url, from, prime, emptyList()).go)
+        }
+        assertEquals(Go.BROWSER, Links.decide("https://www.imdb.com/title/tt1", from, prime, emptyList()).go)
+    }
+
+    @Test
     fun otherSitesAreOutside() {
         assertEquals(Kind.OUTSIDE, kind("https://ads.example.com/"))
         assertEquals(Kind.OUTSIDE, kind("https://www.google.com/search?q=x"))

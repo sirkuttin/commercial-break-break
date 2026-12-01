@@ -37,6 +37,9 @@ class TvSetup(
     /** "Step n of 3", or of 2 for a launcher, which leaves out the home-screen step. */
     private val stepCount = if (forLauncher) 2 else 3
 
+    /** dp: five services (and their gaps) fit the 864 dp between the safe area's sides only smaller. */
+    private val cardWidth = if (tiles.size >= 5) 160 else CARD_WIDTH
+
     // First run starts with every service ticked: one OK goes on with all of them.
     private val picked = ServiceChoice.tvChosen(activity).map { it.id }.toMutableSet()
     private var onBack: () -> Unit = {}
@@ -161,7 +164,7 @@ class TvSetup(
                 // Up from the buttons returns to the card focused last.
                 if (focused) { primary.nextFocusUpId = v.id; all.nextFocusUpId = v.id }
             }
-            cards.addView(card, LinearLayout.LayoutParams(dp(CARD_WIDTH), LinearLayout.LayoutParams.WRAP_CONTENT)
+            cards.addView(card, LinearLayout.LayoutParams(dp(cardWidth), LinearLayout.LayoutParams.WRAP_CONTENT)
                 .apply { if (i > 0) marginStart = dp(16) })
             card
         }.first()
@@ -271,7 +274,7 @@ class TvSetup(
             addView(Look.text(activity, tile.name, 20f, bold = true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(tick, LinearLayout.LayoutParams(dp(TICK), dp(TICK)))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(STRIP)))
-        val inner = CARD_WIDTH - 2 * BORDER
+        val inner = cardWidth - 2 * BORDER
         addView(ImageView(activity).apply {
             setImageResource(tile.picture)
             scaleType = ImageView.ScaleType.FIT_XY

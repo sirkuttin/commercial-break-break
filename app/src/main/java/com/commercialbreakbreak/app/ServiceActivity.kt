@@ -131,6 +131,8 @@ abstract class ServiceActivity : Activity() {
             mediaPlaybackRequiresUserGesture = !service.autoplay
             // The remote config can replace it (RemoteConfig.userAgent).
             RemoteConfig.userAgent(this@ServiceActivity, service)?.let { userAgentString = it }
+            // A TV service with no TV web app shows its desktop website (Prime Video).
+            if (tv && service.desktopSite) PhoneScreen.asChrome(view, desktop = true)
             // Lets the page's viewport tag (set to Service.layoutWidth in addPageAssets) choose the
             // layout width, and scales that width to fit the screen.
             if (service.layoutWidth != null) {
@@ -485,7 +487,7 @@ abstract class ServiceActivity : Activity() {
     private fun serviceName() = tiles.firstOrNull { it.id == service.id }?.name ?: service.id
 
     /** The service's own pages: those that get its page scripts. */
-    private fun pageOrigins() = setOf(service.origin) + if (service.onPhone) service.phone!!.otherOrigins else emptyList()
+    private fun pageOrigins() = setOf(service.origin) + if (service.onPhone) service.phone!!.otherOrigins else service.otherOrigins
 
     /**
      * What is on screen for the controller guidance ([ButtonHints]): the player (playing or paused),

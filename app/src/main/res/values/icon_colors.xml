@@ -5,6 +5,7 @@
     <color name="icon_youtube">#FF0033</color>
     <color name="icon_pluto">#000000</color>
     <color name="icon_paramount">#0064FF</color>
+    <color name="icon_primevideo">#00A8E1</color>
     <!-- Phone-only services (no TV tile): the services' own colours. -->
     <color name="icon_soundcloud">#FF5500</color>
     <color name="icon_spotify">#1DB954</color>

@@ -46,6 +46,13 @@ data class Service(
      * have no tile in the TV picker.
      */
     val tv: Boolean = true,
+    /**
+     * TV: the service has no TV web app, so its desktop website is shown (desktop Chrome's user agent,
+     * see [PhoneScreen.asChrome]), moved around with the D-pad by a page script.
+     */
+    val desktopSite: Boolean = false,
+    /** TV: further origins whose pages get [pageAssets] (the service's sign-in pages on another domain). */
+    val otherOrigins: List<String> = emptyList(),
 ) {
     /** The scheme and host of [url]: the pages [pageAssets] apply to. */
     val origin: String get() = url.substringBefore("://") + "://" + url.substringAfter("://").substringBefore("/")
@@ -209,6 +216,30 @@ data class Service(
                 // widevine-web.js). Its mobile site sends phones to Google Play instead of playing.
                 // /home/: the front page shows its sign-in offer even to signed-in visitors; /home/ sends signed-out ones there.
                 phone = Phone(url = "https://www.paramountplus.com/home/", pageAssets = listOf("widevine-web.js"), desktopSite = true, domains = listOf("paramountplus.com")),
+            ),
+            // Prime Video has no TV web app that serves a browser: its living-room HTML5 app
+            // (atv-ext.amazon.com/blast-app-hosting/html5/) is only handed out to registered device
+            // types and refuses other requests (HTTP 400, errorCode 22). TVs get the desktop website
+            // as desktop Chrome, with primevideo-tv.js for D-pad focus and Back. Signing in goes
+            // through www.amazon.com/ap/signin and back by na.primevideo.com, so those get it too.
+            Service(
+                id = "primevideo",
+                url = "https://www.primevideo.com/",
+                desktopSite = true,
+                otherOrigins = listOf("https://www.amazon.com", "https://na.primevideo.com"),
+                // primevideo-tv.js takes Escape as Back: it closes the player or a dialog, else goes back a page.
+                backKey = KeyEvent.KEYCODE_ESCAPE,
+                // Laid out as a 1280-wide window, scaled to the screen: the desktop site's text is small.
+                layoutWidth = 1280,
+                pageAssets = listOf("widevine-web.js", "primevideo-tv.js"),
+                // The mobile site sends phones to the app; the desktop site plays in the page.
+                phone = Phone(
+                    url = "https://www.primevideo.com/",
+                    otherOrigins = listOf("https://www.amazon.com", "https://na.primevideo.com"),
+                    pageAssets = listOf("widevine-web.js"),
+                    desktopSite = true,
+                    domains = listOf("primevideo.com", "amazon.com", "a2z.com", "amazonvideo.com", "media-amazon.com"),
+                ),
             ),
 
             // Music, phones and tablets only, all with background play: the music goes on with the app

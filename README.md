@@ -33,6 +33,7 @@ On a TV, Commercial Break² runs each streaming service's own smart-TV interface
 | **Tubi** | ✓ | ✓ | No ad breaks; starts as a guest on TV; intros and recaps skipped |
 | **Pluto TV** | ✓ | ✓ | No ad breaks in movies and episodes (live channels keep theirs); on TVs with hardware copy protection, movies and episodes in up to 1080p in the app's own player, with picture-in-picture; background play on phones |
 | **Paramount+** | ✓ | ✓ | No ad breaks in movies and episodes on ad-supported plans; intros and recaps skipped on TV; on TVs with hardware copy protection, movies and episodes in the app's own player, with picture-in-picture and HDR and 4K where the TV and your plan allow; on phones, movies and episodes play in the app's own player (the website can't play them there), linked to your account once like a TV, with picture-in-picture, background play and a media notification |
+| **Prime Video** | ✓ | ✓ | Sign in, browse and play; ads and quality to be looked at. Amazon has no TV web app for browsers, so TVs show the desktop website, moved around with the remote |
 | **SoundCloud** | | ✓ | No audio ads, background play |
 | **Spotify** | | ✓ | Background play; ad blocking is an opt-in mod (Spotify may close accounts that block ads) |
 | **YouTube Music** | | ✓ | No ads, background play |

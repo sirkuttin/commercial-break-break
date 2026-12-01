@@ -81,6 +81,8 @@ object ServiceChoice {
             R.mipmap.ic_pluto, R.drawable.icon_pluto, R.color.icon_pluto, "No ad breaks in movies and shows, background play", true),
         PhoneService("paramount", "Paramount+", "Paramount+ CB²", "ParamountPhone", ParamountCB2::class.java, R.drawable.tile_paramount,
             R.mipmap.ic_paramount, R.drawable.icon_paramount, R.color.icon_paramount, "Movies and shows without ad breaks", true),
+        PhoneService("primevideo", "Prime Video", "Prime Video CB²", "PrimeVideoPhone", PrimeVideoCB2::class.java, R.drawable.tile_primevideo,
+            R.mipmap.ic_primevideo, R.drawable.icon_primevideo, R.color.icon_primevideo, "Sign in, browse and play", true),
         PhoneService("spotify", "Spotify", "Spotify CB²", "SpotifyPhone", SpotifyCB2::class.java, null,
             R.mipmap.ic_spotify, R.drawable.icon_spotify, R.color.icon_spotify, "Background play; sign in for full songs", false),
         PhoneService("soundcloud", "SoundCloud", "SoundCloud CB²", "SoundCloudPhone", SoundCloudCB2::class.java, null,

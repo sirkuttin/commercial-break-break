@@ -17,6 +17,8 @@ class PlutoCB2 : ServiceActivity()
 
 class ParamountCB2 : ServiceActivity()
 
+class PrimeVideoCB2 : ServiceActivity()
+
 // Phone-only services (see Service.tv): their own activities and phone icons, but no TV tile.
 
 class SoundCloudCB2 : ServiceActivity()
@@ -33,4 +35,5 @@ val tiles = listOf(
     Tile("youtube", "YouTube", R.drawable.tile_youtube, YouTubeCB2::class.java),
     Tile("pluto", "Pluto TV", R.drawable.tile_pluto, PlutoCB2::class.java),
     Tile("paramount", "Paramount+", R.drawable.tile_paramount, ParamountCB2::class.java),
+    Tile("primevideo", "Prime Video", R.drawable.tile_primevideo, PrimeVideoCB2::class.java),
 )

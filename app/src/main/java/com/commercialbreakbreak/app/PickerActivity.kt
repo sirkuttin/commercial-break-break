@@ -29,6 +29,7 @@ class PickerActivity : Activity() {
     private lateinit var content: FrameLayout
     private lateinit var hints: ButtonHints
     private val cards = mutableMapOf<String, View>()
+    private var tileWidth = TILE_WIDTH // dp: smaller with five tiles shown
     private val prefs by lazy { ServiceChoice.tvPrefs(this) }
     private var held = false // select is held down past a long press
     private var replaying = false // a key made from controller input is being handled (see replay)
@@ -153,6 +154,8 @@ class PickerActivity : Activity() {
         val shown = ServiceChoice.tvChosen(this)
         // Gaps that keep four tiles inside the safe area; fewer get more room.
         val gap = if (shown.size >= 4) 16 else 24
+        // Five tiles (and their gaps) fit the same 864 dp only smaller.
+        tileWidth = if (shown.size >= 5) 156 else TILE_WIDTH
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             clipChildren = false // the focused tile grows past its slot
@@ -164,7 +167,7 @@ class PickerActivity : Activity() {
             card.id = View.generateViewId()
             card.setOnClickListener { open(tile) }
             cards[tile.id] = card
-            row.addView(card, LinearLayout.LayoutParams(dp(TILE_WIDTH + 2 * RING), LinearLayout.LayoutParams.WRAP_CONTENT)
+            row.addView(card, LinearLayout.LayoutParams(dp(tileWidth + 2 * RING), LinearLayout.LayoutParams.WRAP_CONTENT)
                 .apply { if (i > 0) marginStart = dp(gap - 2 * RING) })
         }
         // The remote's line; with a controller, the same with its buttons (see ButtonHints.PICKER_LINE).
@@ -301,7 +304,7 @@ class PickerActivity : Activity() {
             setPadding(dp(RING), dp(RING), dp(RING), dp(RING))
             addView(picture, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
-        addView(frame, LinearLayout.LayoutParams(dp(TILE_WIDTH + 2 * RING), dp(TILE_WIDTH * 9 / 16 + 2 * RING)))
+        addView(frame, LinearLayout.LayoutParams(dp(tileWidth + 2 * RING), dp(tileWidth * 9 / 16 + 2 * RING)))
         addView(Look.text(context, tile.name, 18f).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) },
             params(top = 0).apply { marginStart = dp(RING) })
         val ring = Look.rounded(Color.TRANSPARENT, Look.dpf(context, 13f), dp(4), Color.WHITE)

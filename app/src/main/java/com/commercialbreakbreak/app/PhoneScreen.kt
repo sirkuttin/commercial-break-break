@@ -78,31 +78,39 @@ class PhoneScreen(
      * Makes [web] look like the device's Chrome (desktop Chrome for [desktopSite]): the site's page,
      * and its sign-in windows, which must look like the same browser.
      */
-    fun setUpBrowser(web: WebView) {
-        // The services' sites are tested in Chrome: WebView's own user agent marks it as an app's web
-        // view ("; wv", "Version/4.0"), which makes Google refuse to sign in and sites offer their
-        // app instead. Without those marks it is the device's Chrome user agent.
-        val chrome = web.settings.userAgentString
-            .replace("; wv)", ")").replace(Regex("""Version/[\d.]+ """), "")
-        web.settings.userAgentString = if (desktopSite) {
-            // Desktop Chrome's user agent (on Linux, like a Chromebook's), of the same Chrome version.
-            val version = Regex("""Chrome/(\d+)""").find(chrome)?.groupValues?.get(1) ?: "120"
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$version.0.0.0 Safari/537.36"
-        } else {
-            chrome
-        }
-        // Sites also read the user agent's client hints (Sec-CH-UA-Mobile and the like), which
-        // would still say phone.
-        if (desktopSite && WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
-            val metadata = WebSettingsCompat.getUserAgentMetadata(web.settings)
-            WebSettingsCompat.setUserAgentMetadata(
-                web.settings,
-                UserAgentMetadata.Builder(metadata).setMobile(false).setPlatform("Linux").setModel("").build(),
-            )
-        }
-        // Nor does it tell sites which app is showing them (an X-Requested-With header).
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
-            WebSettingsCompat.setRequestedWithHeaderOriginAllowList(web.settings, emptySet())
+    fun setUpBrowser(web: WebView) = asChrome(web, desktopSite)
+
+    companion object {
+        /**
+         * Makes [web] look like the device's Chrome, or desktop Chrome for [desktop]. Also used by TV
+         * services that show a website (see [Service.desktopSite]).
+         */
+        fun asChrome(web: WebView, desktop: Boolean) {
+            // The services' sites are tested in Chrome: WebView's own user agent marks it as an app's web
+            // view ("; wv", "Version/4.0"), which makes Google refuse to sign in and sites offer their
+            // app instead. Without those marks it is the device's Chrome user agent.
+            val chrome = web.settings.userAgentString
+                .replace("; wv)", ")").replace(Regex("""Version/[\d.]+ """), "")
+            web.settings.userAgentString = if (desktop) {
+                // Desktop Chrome's user agent (on Linux, like a Chromebook's), of the same Chrome version.
+                val version = Regex("""Chrome/(\d+)""").find(chrome)?.groupValues?.get(1) ?: "120"
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$version.0.0.0 Safari/537.36"
+            } else {
+                chrome
+            }
+            // Sites also read the user agent's client hints (Sec-CH-UA-Mobile and the like), which
+            // would still say phone.
+            if (desktop && WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
+                val metadata = WebSettingsCompat.getUserAgentMetadata(web.settings)
+                WebSettingsCompat.setUserAgentMetadata(
+                    web.settings,
+                    UserAgentMetadata.Builder(metadata).setMobile(false).setPlatform("Linux").setModel("").build(),
+                )
+            }
+            // Nor does it tell sites which app is showing them (an X-Requested-With header).
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+                WebSettingsCompat.setRequestedWithHeaderOriginAllowList(web.settings, emptySet())
+            }
         }
     }
 

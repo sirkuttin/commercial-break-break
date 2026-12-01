@@ -42,7 +42,7 @@ object Device {
         ComponentName(context, PickerActivity::class.java.name.substringBeforeLast('.') + "." + name)
 
     private val PHONE_ICONS = listOf(
-        "HubPhone", "TubiPhone", "YouTubePhone", "PlutoPhone", "ParamountPhone", "XPhone", "BlueskyPhone",
+        "HubPhone", "TubiPhone", "YouTubePhone", "PlutoPhone", "ParamountPhone", "PrimeVideoPhone", "XPhone", "BlueskyPhone",
         "SoundCloudPhone", "SpotifyPhone", "YouTubeMusicPhone",
     )
 }

@@ -45,7 +45,7 @@ data class Report(
         const val RELAY_URL = ""
 
         /** The service ids GitHub has labels for. */
-        private val SERVICE_LABELS = setOf("youtube", "tubi", "pluto", "paramount", "soundcloud", "spotify", "ytmusic", "x", "bluesky")
+        private val SERVICE_LABELS = setOf("youtube", "tubi", "pluto", "paramount", "primevideo", "soundcloud", "spotify", "ytmusic", "x", "bluesky")
 
         /** Builds the report (reads the log and settings: a background thread is best). */
         fun build(context: Context, kind: String, description: String, service: String?): Report {
