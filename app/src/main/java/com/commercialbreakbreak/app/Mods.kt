@@ -176,6 +176,15 @@ object Mods {
             tvAssets = listOf("paramount-ads.js"),
         ),
         Mod(
+            // primevideo-ads.js takes the ad breaks and pause ads out of the playlist the web player
+            // gets (the ads are the player's own, between pieces of the title), on TVs and phones.
+            id = "primevideo.ads", services = setOf("primevideo"), group = Group.ADS,
+            title = "Remove ads",
+            summary = "Movies and shows play with no ad breaks and no pause ads.",
+            tvAssets = listOf("primevideo-ads.js"), phoneAssets = listOf("primevideo-ads.js"),
+            healthDays = 7,
+        ),
+        Mod(
             id = "x.ads", services = setOf("x"), tv = false, group = Group.ADS,
             title = "Remove promoted posts",
             summary = "No ads in your timeline.",

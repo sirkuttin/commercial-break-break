@@ -1,0 +1,327 @@
+{
+ "sessionization": {
+  "sessionHandoffToken": "0",
+  "drmCaching": "MAY_CACHE",
+  "sessionTrackingMode": "FULL_SESSION_TRACKING"
+ },
+ "playbackData": {
+  "result": {
+   "contentId": "com.amazon.playback.object.vod.00000000-0000-0000-0000-000000000000"
+  }
+ },
+ "transitionTimecodes": {
+  "result": {
+   "events": [
+    {
+     "startTimeMs": 1424048,
+     "eventType": "END_CREDITS",
+     "intervals": [
+      {
+       "startTimeMs": 1424048
+      }
+     ]
+    },
+    {
+     "startTimeMs": 1424048,
+     "eventType": "NEXT_UP",
+     "intervals": [
+      {
+       "startTimeMs": 1424048
+      }
+     ]
+    },
+    {
+     "startTimeMs": 105000,
+     "endTimeMs": 195000,
+     "eventType": "SKIP_INTRO",
+     "eventProperties": {
+      "eventTimerMs": 7000
+     },
+     "intervals": [
+      {
+       "startTimeMs": 105000,
+       "endTimeMs": 195000
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "vodPlaylistedPlaybackUrls": {
+  "result": {
+   "playbackUrls": {
+    "fullTitleDurationMs": 1497006,
+    "pauseBehavior": "https://ads.example/getAds?version=v1&format=PAUSE&session=0",
+    "pauseAdsResolution": {
+     "pauseAdsResolutionUrl": "https://ads.example/getAds?version=v1&format=PAUSE&session=0",
+     "pauseAdsRequestPolicy": {
+      "canPrefetch": true
+     }
+    },
+    "failoverPolicy": {
+     "cdnOrder": [
+      "cloudfront",
+      "akamai"
+     ]
+    },
+    "intraTitlePlaylist": [
+     {
+      "type": "Remote",
+      "resolutionConstraints": {
+       "maxMsInAdvance": 0,
+       "mayResolveBeforePlayStart": true,
+       "timeoutInMs": 1750,
+       "maxAttemptsPerUrl": 2
+      },
+      "urlsInPriorityOrder": [
+       "/cdp/getVideoAds?version=v1&adDeliverySessionId=0000_SESSION&adMarkerId=0&failover=false",
+       "/cdp/getVideoAds?version=v1&adDeliverySessionId=0000_SESSION&adMarkerId=0&failover=true"
+      ],
+      "shouldShowOnScrubBar": true,
+      "caching": {
+       "timeToLive": "PT24H"
+      }
+     },
+     {
+      "type": "Card",
+      "startMs": 0,
+      "endMs": 6006,
+      "urls": [
+       {
+        "url": "https://cdn.example/dm/TOKEN1/title/manifest.mpd",
+        "cdn": "cloudfront",
+        "origin": "ssai_s3_iad_2",
+        "consumptionId": "0",
+        "edgeDeliveryAuthorization": {
+         "authorizationScheme": "PVExchangeV1",
+         "expiryPolicy": "Renew",
+         "accessTokens": {
+          "accessTokenGetUrl": "https://cdn.example/auth/GetAccessToken?token=0",
+          "initialAccessToken": "0",
+          "initialAccessTokenSecondsOfValidity": 840
+         }
+        }
+       },
+       {
+        "url": "https://cdn.example/dm/TOKEN2/title/manifest.mpd",
+        "cdn": "akamai",
+        "origin": "ssai_s3_iad_2",
+        "consumptionId": "0",
+        "edgeDeliveryAuthorization": {
+         "authorizationScheme": "PVExchangeV1",
+         "expiryPolicy": "Renew",
+         "accessTokens": {
+          "accessTokenGetUrl": "https://cdn.example/auth/GetAccessToken?token=0",
+          "initialAccessToken": "0",
+          "initialAccessTokenSecondsOfValidity": 840
+         }
+        }
+       }
+      ],
+      "audioTracks": [
+       {
+        "audioTrackId": "zxx_dialog_0",
+        "displayName": "No Linguistic Content",
+        "languageCode": "zxx",
+        "audioSubtype": "dialog",
+        "trackGroupId": "0"
+       }
+      ],
+      "manifestMetadata": {
+       "bitrateAdaptation": "CVBR",
+       "codec": "H264",
+       "dynamicRange": "None",
+       "frameRate": "Standard",
+       "isFmmCompatible": false,
+       "isLowBandwidthOptimized": false,
+       "resolution": "SD_576P",
+       "streamingProtocol": "DASH",
+       "videoQuality": "SD"
+      },
+      "caching": {
+       "timeToLive": "PT120H",
+       "manifestTimeToLive": "PT360H",
+       "mediaAssetCacheKey": "0",
+       "mediaAssetTimeToLive": "PT720H"
+      },
+      "contentMetadata": {
+       "reportingContentId": "0",
+       "contentType": "Aux",
+       "contentSubType": "Logo"
+      },
+      "skipInfo": {
+       "canSkip": false
+      }
+     },
+     {
+      "type": "Main",
+      "startMs": 0,
+      "endMs": 638012,
+      "urls": [
+       {
+        "url": "https://cdn.example/dm/TOKEN3/title/manifest.mpd",
+        "cdn": "cloudfront",
+        "origin": "ssai_s3_iad_2",
+        "consumptionId": "0",
+        "edgeDeliveryAuthorization": {
+         "authorizationScheme": "PVExchangeV1",
+         "expiryPolicy": "Renew",
+         "accessTokens": {
+          "accessTokenGetUrl": "https://cdn.example/auth/GetAccessToken?token=0",
+          "initialAccessToken": "0",
+          "initialAccessTokenSecondsOfValidity": 840
+         }
+        }
+       },
+       {
+        "url": "https://cdn.example/dm/TOKEN4/title/manifest.mpd",
+        "cdn": "akamai",
+        "origin": "ssai_s3_iad_2",
+        "consumptionId": "0",
+        "edgeDeliveryAuthorization": {
+         "authorizationScheme": "PVExchangeV1",
+         "expiryPolicy": "Renew",
+         "accessTokens": {
+          "accessTokenGetUrl": "https://cdn.example/auth/GetAccessToken?token=0",
+          "initialAccessToken": "0",
+          "initialAccessTokenSecondsOfValidity": 840
+         }
+        }
+       }
+      ],
+      "defaultAudioTrackId": "ja-jp_dialog_0",
+      "nonLinearAds": [],
+      "audioTracks": [
+       {
+        "audioTrackId": "de-de_dialog_0",
+        "displayName": "Deutsch",
+        "languageCode": "de-de",
+        "audioSubtype": "dialog",
+        "trackGroupId": "0"
+       },
+       {
+        "audioTrackId": "en-us_dialog_0",
+        "displayName": "English",
+        "languageCode": "en-us",
+        "audioSubtype": "dialog",
+        "trackGroupId": "0"
+       }
+      ],
+      "manifestMetadata": {
+       "bitrateAdaptation": "CVBR",
+       "codec": "H264",
+       "dynamicRange": "None",
+       "frameRate": "Standard",
+       "isFmmCompatible": false,
+       "isLowBandwidthOptimized": false,
+       "resolution": "SD_576P",
+       "streamingProtocol": "DASH",
+       "videoQuality": "SD"
+      },
+      "caching": {
+       "timeToLive": "PT120H",
+       "manifestTimeToLive": "PT360H",
+       "mediaAssetCacheKey": "0",
+       "mediaAssetTimeToLive": "PT720H"
+      }
+     },
+     {
+      "type": "Remote",
+      "resolutionConstraints": {
+       "maxMsInAdvance": 48487,
+       "mayResolveBeforePlayStart": false,
+       "timeoutInMs": 1750,
+       "maxAttemptsPerUrl": 2
+      },
+      "urlsInPriorityOrder": [
+       "/cdp/getVideoAds?version=v1&adDeliverySessionId=0000_SESSION&adMarkerId=638012&failover=false",
+       "/cdp/getVideoAds?version=v1&adDeliverySessionId=0000_SESSION&adMarkerId=638012&failover=true"
+      ],
+      "shouldShowOnScrubBar": true,
+      "caching": {
+       "timeToLive": "PT24H"
+      }
+     },
+     {
+      "type": "Main",
+      "startMs": 638012,
+      "endMs": 1491000,
+      "urls": [
+       {
+        "url": "https://cdn.example/dm/TOKEN5/title/manifest.mpd",
+        "cdn": "cloudfront",
+        "origin": "ssai_s3_iad_2",
+        "consumptionId": "0",
+        "edgeDeliveryAuthorization": {
+         "authorizationScheme": "PVExchangeV1",
+         "expiryPolicy": "Renew",
+         "accessTokens": {
+          "accessTokenGetUrl": "https://cdn.example/auth/GetAccessToken?token=0",
+          "initialAccessToken": "0",
+          "initialAccessTokenSecondsOfValidity": 840
+         }
+        }
+       },
+       {
+        "url": "https://cdn.example/dm/TOKEN6/title/manifest.mpd",
+        "cdn": "akamai",
+        "origin": "ssai_s3_iad_2",
+        "consumptionId": "0",
+        "edgeDeliveryAuthorization": {
+         "authorizationScheme": "PVExchangeV1",
+         "expiryPolicy": "Renew",
+         "accessTokens": {
+          "accessTokenGetUrl": "https://cdn.example/auth/GetAccessToken?token=0",
+          "initialAccessToken": "0",
+          "initialAccessTokenSecondsOfValidity": 840
+         }
+        }
+       }
+      ],
+      "defaultAudioTrackId": "ja-jp_dialog_0",
+      "nonLinearAds": [],
+      "audioTracks": [
+       {
+        "audioTrackId": "de-de_dialog_0",
+        "displayName": "Deutsch",
+        "languageCode": "de-de",
+        "audioSubtype": "dialog",
+        "trackGroupId": "0"
+       },
+       {
+        "audioTrackId": "en-us_dialog_0",
+        "displayName": "English",
+        "languageCode": "en-us",
+        "audioSubtype": "dialog",
+        "trackGroupId": "0"
+       }
+      ],
+      "manifestMetadata": {
+       "bitrateAdaptation": "CVBR",
+       "codec": "H264",
+       "dynamicRange": "None",
+       "frameRate": "Standard",
+       "isFmmCompatible": false,
+       "isLowBandwidthOptimized": false,
+       "resolution": "SD_576P",
+       "streamingProtocol": "DASH",
+       "videoQuality": "SD"
+      },
+      "caching": {
+       "timeToLive": "PT120H",
+       "manifestTimeToLive": "PT360H",
+       "mediaAssetCacheKey": "0",
+       "mediaAssetTimeToLive": "PT720H"
+      }
+     }
+    ]
+   },
+   "playbackSettings": {
+    "result": {
+     "formatVersion": "1.0.0",
+     "playbackSettings": ""
+    }
+   }
+  }
+ }
+}

@@ -486,8 +486,18 @@ export function page({ url = "https://example.com/", html = "", top = true } = {
   // with the page's JSON.parse, which scripts wrap separately).
   const realParse = JSON.parse;
   class Response {
-    constructor(body) {
+    constructor(body, init = {}) {
       this._body = typeof body === "string" ? body : JSON.stringify(body);
+      this.status = init.status ?? 200;
+      this.statusText = init.statusText ?? "";
+      this.ok = this.status >= 200 && this.status < 300;
+      this.headers = init.headers ?? {};
+      this.url = "";
+    }
+    clone() {
+      const copy = new Response(this._body, this);
+      copy.url = this.url;
+      return copy;
     }
     async json() {
       return realParse(this._body);

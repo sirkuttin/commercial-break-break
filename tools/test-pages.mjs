@@ -539,6 +539,90 @@ test("now-playing: the position goes about once a second while playing", async (
   assert.equal(JSON.parse(p.posted.cb2NowPlaying.at(-1)).position, 1.25);
 });
 
+// ---- primevideo-ads.js -------------------------------------------------------------------------
+
+const PRIME = "https://www.primevideo.com/detail/0ABC/";
+const PLAYBACK_URL = "https://atv-ps.primevideo.com/playback/prs/GetVodPlaybackResources?deviceTypeID=X&titleId=Y";
+
+/** A Prime Video page whose network answers GetVodPlaybackResources with the saved playlist. */
+async function primePage(mods = { "primevideo.ads": {} }) {
+  const p = await newPage({ url: PRIME });
+  const requests = [];
+  p.window.fetch = async (input) => {
+    const url = typeof input === "string" ? input : input.url;
+    requests.push(url);
+    const Response = p.eval("Response");
+    if (url.includes("GetVodPlaybackResources")) return new Response(fixture("primevideo-playback-with-ads.json"));
+    return new Response('{"description":{},"playlist":[{"type":"AD"}]}');
+  };
+  p.run(script("primevideo-ads.js"), mods);
+  return { p, requests };
+}
+
+const playlistOf = (data) => data.vodPlaylistedPlaybackUrls.result.playbackUrls.intraTitlePlaylist;
+
+test("primevideo-ads: the playlist loses its ad breaks and pause ads; the title's pieces keep their times", async () => {
+  const { p } = await primePage();
+  const data = await (await p.window.fetch(PLAYBACK_URL, { method: "POST" })).json();
+  const list = playlistOf(data);
+  same(list.map((i) => i.type), ["Card", "Main", "Main"]);
+  // The pieces meet where the break was, in the title's time, so resume points stay right.
+  same(list.filter((i) => i.type === "Main").map((i) => [i.startMs, i.endMs]), [[0, 638012], [638012, 1491000]]);
+  const urls = data.vodPlaylistedPlaybackUrls.result.playbackUrls;
+  assert.ok(!("pauseBehavior" in urls) && !("pauseAdsResolution" in urls), "pause ads still there");
+  assert.equal(urls.fullTitleDurationMs, 1497006);
+  assert.equal(list[1].urls[0].url, "https://cdn.example/dm/TOKEN3/title/manifest.mpd");
+  same(p.acted(), ["primevideo.ads"]);
+});
+
+test("primevideo-ads: text() is cleaned too, and the answer keeps its status", async () => {
+  const { p } = await primePage();
+  const response = await p.window.fetch(PLAYBACK_URL);
+  assert.equal(response.status, 200);
+  const text = await response.text();
+  assert.ok(!text.includes("getVideoAds") && !text.includes("PAUSE"));
+});
+
+test("primevideo-ads: an ad request is answered with an empty break, without asking the network", async () => {
+  const { p, requests } = await primePage();
+  const url = "https://atv-ps.primevideo.com/cdp/getVideoAds?version=v1&adDeliverySessionId=S1&adMarkerId=638012&failover=false";
+  const data = await (await p.window.fetch(url)).json();
+  same(data, { description: { adDeliverySessionId: "S1", adMarkerId: "638012" }, playlist: [] });
+  same(requests, []);
+  same(p.acted(), ["primevideo.ads"]);
+});
+
+test("primevideo-ads: other answers, and a playlist with no piece of the title, are left alone", async () => {
+  const { p } = await primePage();
+  const adsOnly = JSON.stringify({ vodPlaylistedPlaybackUrls: { result: { playbackUrls: { intraTitlePlaylist: [{ type: "Remote" }] } } } });
+  // Another address passes through untouched.
+  const other = await (await p.window.fetch("https://www.primevideo.com/api/getDetailPage")).json();
+  same(other.playlist, [{ type: "AD" }]);
+  same(p.acted(), []);
+  // Ads alone: nothing to play either way, so nothing is changed.
+  const { p: q } = await newPageWithPlayback(adsOnly);
+  const data = await (await q.window.fetch(PLAYBACK_URL)).json();
+  same(playlistOf(data), [{ type: "Remote" }]);
+  same(q.acted(), []);
+});
+
+async function newPageWithPlayback(body) {
+  const p = await newPage({ url: PRIME });
+  p.window.fetch = async () => new (p.eval("Response"))(body);
+  p.run(script("primevideo-ads.js"), { "primevideo.ads": {} });
+  return { p };
+}
+
+test("primevideo-ads: with the mod off nothing changes", async () => {
+  const { p, requests } = await primePage({});
+  const data = await (await p.window.fetch(PLAYBACK_URL)).json();
+  same(playlistOf(data).map((i) => i.type), ["Remote", "Card", "Main", "Remote", "Main"]);
+  assert.ok("pauseAdsResolution" in data.vodPlaylistedPlaybackUrls.result.playbackUrls);
+  await p.window.fetch("https://atv-ps.primevideo.com/cdp/getVideoAds?adMarkerId=0");
+  assert.equal(requests.length, 2);
+  same(p.acted(), []);
+});
+
 // ---- Run ---------------------------------------------------------------------------------------
 
 const only = process.argv[2];
