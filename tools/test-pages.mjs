@@ -169,6 +169,191 @@ test("x-ads: JSON that isn't an API response, or doesn't mention promotion, is l
   same(p.acted(), []);
 });
 
+// ---- youtube-keys.js, youtube-guest.js ---------------------------------------------------------
+
+// YouTube's TV sidebar as the page draws it (1 Dec 2026, signed out): each entry's element carries
+// its data, whose icon names it.
+const YT_GUIDE =
+  "<ytlr-app><ytlr-guide-response>" +
+  ["SIGN_IN:Sign in", "SEARCH:Search", "WHAT_TO_WATCH:Home", "TAB_SHORTS:Shorts", "TAB_SUBSCRIPTIONS:Subscriptions"]
+    .map((e) => `<ytlr-guide-entry-renderer role="tab" data-icon="${e.split(":")[0]}"><ytlr-button>${e.split(":")[1]}</ytlr-button></ytlr-guide-entry-renderer>`)
+    .join("") +
+  "</ytlr-guide-response><yt-route><ytlr-surface-page><button id=tile>A video</button></ytlr-surface-page></yt-route></ytlr-app>";
+
+/** A YouTube TV page with youtube-keys.js, recording the keys that reach the page itself. */
+async function youtubeKeysPage() {
+  const p = await newPage({ url: YOUTUBE_TV, html: YT_GUIDE });
+  for (const entry of p.document.querySelectorAll("ytlr-guide-entry-renderer")) entry.data = { icon: { iconType: entry.getAttribute("data-icon") } };
+  const reached = [];
+  p.document.addEventListener("keydown", (e) => reached.push(e.keyCode));
+  // The page's own Up and Down in the sidebar.
+  const entries = () => [...p.document.querySelectorAll("ytlr-guide-entry-renderer")].map((e) => e.querySelector("ytlr-button")).filter(Boolean);
+  p.document.addEventListener("keydown", (e) => {
+    const i = entries().indexOf(p.document.activeElement);
+    if (i < 0) return;
+    if (e.keyCode === 38 && i > 0) entries()[i - 1].focus();
+    if (e.keyCode === 40 && i < entries().length - 1) entries()[i + 1].focus();
+  });
+  p.run(script("youtube-keys.js"));
+  const { KeyboardEvent } = await import(new URL(`./page-tests/fake-dom.mjs?page=${fresh}`, import.meta.url));
+  const key = (keyCode) => {
+    for (const type of ["keydown", "keyup"]) (p.document.activeElement || p.document.body).dispatchEvent(new KeyboardEvent(type, { keyCode, isTrusted: true }));
+  };
+  const entry = (label) => entries().find((b) => b.textContent === label);
+  const left = () => p.posted.cb2Mod.filter((m) => JSON.parse(m).leave).length;
+  return { p, reached, key, entry, left };
+}
+
+test("youtube-keys: Back on Home in the sidebar leaves to the picker; YouTube never sees it", async () => {
+  const { p, reached, key, entry, left } = await youtubeKeysPage();
+  entry("Home").focus();
+  key(27);
+  assert.equal(left(), 1);
+  same(reached, []);
+});
+
+test("youtube-keys: Back anywhere else is YouTube's", async () => {
+  const { p, reached, key, entry, left } = await youtubeKeysPage();
+  entry("Subscriptions").focus();
+  key(27);
+  p.document.querySelector("#tile").focus();
+  key(27);
+  assert.equal(left(), 0);
+  same(reached, [27, 27]);
+});
+
+test("youtube-keys: Up onto Sign in only marks it; OK opens it", async () => {
+  const { p, reached, key, entry } = await youtubeKeysPage();
+  entry("Search").focus();
+  key(38);
+  assert.equal(p.document.activeElement, entry("Search"), "the focus stays on Search");
+  same(reached, []);
+  assert.match(entry("Sign in").getAttribute("style") ?? "", /background-color/);
+  key(13);
+  assert.equal(p.document.activeElement, entry("Sign in"), "OK moves the focus up, which opens it");
+  same(reached, [38]);
+  assert.doesNotMatch(entry("Sign in").getAttribute("style") ?? "", /background-color/);
+});
+
+test("youtube-keys: Down or Back after marking Sign in stays on Search", async () => {
+  for (const code of [40, 27]) {
+    const { p, reached, key, entry, left } = await youtubeKeysPage();
+    entry("Search").focus();
+    key(38);
+    key(code);
+    assert.equal(p.document.activeElement, entry("Search"));
+    same(reached, []);
+    assert.equal(left(), 0);
+    // The next Up marks it again.
+    key(38);
+    same(reached, []);
+  }
+});
+
+test("youtube-keys: Up between other sidebar entries is YouTube's", async () => {
+  const { p, reached, key, entry } = await youtubeKeysPage();
+  entry("Shorts").focus();
+  key(38);
+  assert.equal(p.document.activeElement, entry("Home"));
+  same(reached, [38]);
+});
+
+// The signed-out account screen (1 Dec 2026, "Welcome back") and the menu's focus moving on Down.
+const YT_WELCOME =
+  "<ytlr-app><yt-route><ytlr-welcome><ytlr-two-column-renderer><div id=menu>" +
+  ["Sign in with your phone", "Sign in with your remote", "Add a kid account"].map((t) => `<ytlr-compact-link-renderer><ytlr-button>${t}</ytlr-button></ytlr-compact-link-renderer>`).join("") +
+  "<ytlr-divider-renderer></ytlr-divider-renderer><ytlr-compact-link-renderer><ytlr-button>Watch as guest</ytlr-button></ytlr-compact-link-renderer>" +
+  "</div><ytlr-url-sign-in-renderer>yt.be/activate RVXH-HXHT</ytlr-url-sign-in-renderer></ytlr-two-column-renderer></ytlr-welcome></yt-route></ytlr-app>";
+
+async function youtubeWelcomePage(html = YT_WELCOME) {
+  const p = await newPage({ url: YOUTUBE_TV, html });
+  const presses = [];
+  const buttons = () => [...p.document.querySelectorAll("ytlr-button")];
+  p.document.addEventListener("keydown", (e) => {
+    const i = buttons().indexOf(p.document.activeElement);
+    if (e.keyCode === 40 && i >= 0 && i < buttons().length - 1) buttons()[i + 1].focus();
+    if (e.keyCode === 13) presses.push(p.document.activeElement?.textContent);
+  });
+  buttons()[0]?.focus();
+  p.run(script("youtube-guest.js"), { "youtube.guestSkip": {} });
+  return { p, presses };
+}
+
+test("youtube-guest: the signed-out account screen picks Watch as guest", async () => {
+  const { p, presses } = await youtubeWelcomePage();
+  await p.clock.advance(3000);
+  same(presses, ["Watch as guest"]);
+  same(p.acted(), ["youtube.guestSkip"]);
+});
+
+test("youtube-guest: the signed-in profile picker (no sign-in code) is left alone", async () => {
+  const html = YT_WELCOME.replace(/<ytlr-url-sign-in-renderer>.*<\/ytlr-url-sign-in-renderer>/, "");
+  const { p, presses } = await youtubeWelcomePage(html);
+  await p.clock.advance(5000);
+  same(presses, []);
+  same(p.acted(), []);
+});
+
+test("youtube-guest: the first launch's More options opens the menu first", async () => {
+  const html =
+    "<ytlr-app><yt-route><ytlr-welcome><ytlr-welcome-immersive-value-prop><ytlr-button-renderer><button id=more>More options</button></ytlr-button-renderer></ytlr-welcome-immersive-value-prop>" +
+    "<ytlr-qr-code-renderer></ytlr-qr-code-renderer></ytlr-welcome></yt-route></ytlr-app>";
+  const p = await newPage({ url: YOUTUBE_TV, html });
+  p.document.querySelector("#more").focus();
+  const opened = [];
+  p.document.addEventListener("keydown", (e) => {
+    if (e.keyCode === 13) opened.push(p.document.activeElement.id);
+  });
+  p.run(script("youtube-guest.js"), { "youtube.guestSkip": {} });
+  await p.clock.advance(3000);
+  same(opened, ["more"], "pressed once, then waits for the menu");
+});
+
+test("youtube-guest: frames inside the page are left alone", async () => {
+  const p = await newPage({ url: YOUTUBE_TV, html: YT_WELCOME, top: false });
+  p.document.querySelector("ytlr-button").focus();
+  const presses = [];
+  p.document.addEventListener("keydown", (e) => presses.push(e.keyCode));
+  p.run(script("youtube-guest.js"), { "youtube.guestSkip": {} });
+  await p.clock.advance(3000);
+  same(presses, []);
+});
+
+// ---- paramount.js ------------------------------------------------------------------------------
+
+// Paramount+'s signed-out welcome (1 Dec 2026): the promo carousel and its two buttons.
+const PARAMOUNT_WELCOME =
+  '<div id="root"><div data-testid="upsell-bold-text">LIVE SPORTS</div>' +
+  '<div data-testid="cta-buttons"><button data-testid="cta-button">GET STARTED</button><button data-testid="login-button">SIGN IN</button></div></div>';
+
+async function paramountPage(html) {
+  const p = await newPage({ url: "https://www.paramountplus.com/smart-console-apps/lg-webos/", html });
+  p.eval("globalThis.XMLHttpRequest = function () {}; XMLHttpRequest.prototype.open = function () {};");
+  const reached = [];
+  p.document.addEventListener("keydown", (e) => reached.push(e.keyCode));
+  p.run(script("paramount.js"));
+  const { KeyboardEvent } = await import(new URL(`./page-tests/fake-dom.mjs?page=${fresh}`, import.meta.url));
+  const back = () => {
+    for (const type of ["keydown", "keyup"]) p.document.body.dispatchEvent(new KeyboardEvent(type, { keyCode: 27, isTrusted: true }));
+  };
+  const left = () => p.posted.cb2Mod.filter((m) => JSON.parse(m).leave).length;
+  return { reached, back, left };
+}
+
+test("paramount: Back on the signed-out welcome leaves to the picker", async () => {
+  const { reached, back, left } = await paramountPage(PARAMOUNT_WELCOME);
+  back();
+  assert.equal(left(), 1);
+  same(reached, []);
+});
+
+test("paramount: Back on any other screen is Paramount+'s", async () => {
+  const { reached, back, left } = await paramountPage('<div id="root"><div data-testid="button-key-container">How would you like to sign in?</div></div>');
+  back();
+  assert.equal(left(), 0);
+  same(reached, [27]);
+});
+
 // ---- pluto-welcome.js --------------------------------------------------------------------------
 
 const PLUTO_TV = "https://pluto.tv/lg/";
