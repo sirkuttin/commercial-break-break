@@ -248,6 +248,7 @@ abstract class ServiceActivity : Activity() {
                 mods = { openMods() }
                 controllerSettings = { startActivity(ControllerSettings.intent(this@ServiceActivity)) }
                 report = { ReportActivity.open(this@ServiceActivity, service = service.id) }
+                place = { boxes, done -> placePrompt(boxes, done) }
                 setScreen(controllerScreen())
             }
             this.hints = hints
@@ -570,6 +571,21 @@ abstract class ServiceActivity : Activity() {
     }
 
     /**
+     * Where the corner prompt has room on the page (playback.js's __cb2PromptRoom): the first of
+     * [boxes] (screen pixels, the hints overlay's, which covers the page) with none of the page's
+     * controls, words or small pictures under it. A page that doesn't answer (the script isn't
+     * there, a page of another site) gets the first.
+     */
+    private fun placePrompt(boxes: List<android.graphics.Rect>, done: (Int) -> Unit) {
+        val width = view.width
+        if (width == 0) return done(0)
+        val list = boxes.joinToString(",", "[", "]") { "[${it.left},${it.top},${it.right},${it.bottom}]" }
+        view.evaluateJavascript("window.__cb2PromptRoom ? window.__cb2PromptRoom($list, $width) : 0") { result ->
+            done(result?.toIntOrNull() ?: 0)
+        }
+    }
+
+    /**
      * Keeps up with what playback.js reports: each start or resume of a video, so the hints keep out
      * of its first seconds, and whether a video fills the screen and plays, which decides the hints'
      * buttons. (The app's audio can't tell: WebView keeps its audio stream running through pauses.)
@@ -719,11 +735,15 @@ abstract class ServiceActivity : Activity() {
         return true
     }
 
-    /** Closes the service (stopping playback; Home leaves it running instead) and shows the picker. */
+    /**
+     * Shows the picker. The service's screen stays as it is behind it, as after Home: its video
+     * stops as the screen goes out of sight (onStop), and opening the service again shows it where
+     * it was. Up to 0.9.2 the screen closed here, so the service started over on its next opening
+     * (Pluto TV, whose address never changes, at its live guide).
+     */
     private fun leave() {
         if (!tv) return finish() // phones have no picker
         startActivity(Intent(this, PickerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        finish()
     }
 
     private fun withKeyCode(event: KeyEvent, keyCode: Int) = KeyEvent(
