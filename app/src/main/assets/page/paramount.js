@@ -57,3 +57,26 @@ function whenSet(target, name, then) {
 // The player's script (loaded later) publishes shaka as window.shaka, whole (shaka's compiled build)
 // or as an empty namespace that its classes are added to.
 whenSet(window, "shaka", (shaka) => whenSet(shaka, "Player", () => patch(shaka)));
+
+// Back on the signed-out welcome (the promo carousel with GET STARTED and SIGN IN) did nothing in
+// Paramount+'s TV app; only holding Back left. That is its top level, so Back leaves to the app's
+// picker there. The welcome's buttons are only in the page while it is shown (the sign-in screens
+// replace it), and the remote's Back reaches the page as Escape (Service.backKey).
+let leaving = false;
+window.addEventListener("keydown", (e) => {
+  if (window.top !== window || e.keyCode !== 27) return;
+  if (!document.querySelector('[data-testid="login-button"]')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  leaving = true;
+  console.log("CB2 paramount: Back on the welcome, leaving to the picker");
+  try {
+    cb2Mod.postMessage(JSON.stringify({ leave: true }));
+  } catch (err) {}
+}, true);
+window.addEventListener("keyup", (e) => {
+  if (!leaving || e.keyCode !== 27) return;
+  leaving = false;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
