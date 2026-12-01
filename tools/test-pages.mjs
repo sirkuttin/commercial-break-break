@@ -854,6 +854,77 @@ test("picture-only: frames inside the page are left alone", async () => {
   same(p.posted.cb2Pip, []);
 });
 
+// ---- tubi-tv.js --------------------------------------------------------------------------------
+
+/** Tubi's page at [url], with tubi-tv.js, a history that counts its back()s and Tubi's own Back handler. */
+async function tubiPage(url) {
+  const p = await newPage({ url });
+  const seen = { back: 0, page: 0 };
+  p.window.history = { length: 3, back: () => seen.back++ };
+  p.run(script("tubi-tv.js"));
+  p.window.addEventListener("keydown", (e) => { if (e.keyCode === 27) seen.page++; });
+  const press = () => {
+    p.window.dispatchEvent(new p.window.KeyboardEvent("keydown", { key: "Escape", keyCode: 27 }));
+    p.window.dispatchEvent(new p.window.KeyboardEvent("keyup", { key: "Escape", keyCode: 27 }));
+  };
+  return { p, seen, press };
+}
+
+test("tubi-tv: one Back in the player goes back a page, and Tubi doesn't see it", async () => {
+  const { seen, press } = await tubiPage("https://ott-firetv-hyb.tubitv.com/ott/player/100012345");
+  press();
+  same(seen, { back: 1, page: 0 });
+});
+
+test("tubi-tv: Back elsewhere (a title page, live TV) is Tubi's own", async () => {
+  for (const url of ["https://ott-firetv-hyb.tubitv.com/ott/video/100012345", "https://ott-firetv-hyb.tubitv.com/ott/live/400000123"]) {
+    const { seen, press } = await tubiPage(url);
+    press();
+    same(seen, { back: 0, page: 1 }, url);
+  }
+});
+
+// ---- paramount.js: fast-forward and rewind -----------------------------------------------------
+
+async function paramountPlayer(duration) {
+  const p = await newPage({ url: "https://www.paramountplus.com/smart-console-apps/lg-webos/", html: '<video src="blob:x"></video>' });
+  p.window.innerWidth = 200;
+  p.window.innerHeight = 50;
+  const video = p.document.querySelector("video");
+  video.duration = duration;
+  video.currentTime = 100;
+  // The page has an XMLHttpRequest (the script patches its open for the DRM token).
+  p.window.XMLHttpRequest = class { open() {} };
+  p.run(script("paramount.js"));
+  let page = 0;
+  p.window.addEventListener("keydown", () => page++);
+  const key = (keyCode, repeat = false) => {
+    const down = new p.window.KeyboardEvent("keydown", { keyCode });
+    down.repeat = repeat;
+    p.window.dispatchEvent(down);
+  };
+  return { video, key, pageKeys: () => page };
+}
+
+test("paramount: fast-forward and rewind are 10-second steps, each repeat of a held key one more", async () => {
+  const { video, key, pageKeys } = await paramountPlayer(3000);
+  key(70);
+  assert.equal(video.currentTime, 110);
+  key(70, true);
+  key(70, true);
+  assert.equal(video.currentTime, 130);
+  key(83);
+  assert.equal(video.currentTime, 120);
+  assert.equal(pageKeys(), 0, "the page's own scan never starts");
+});
+
+test("paramount: live TV keeps the page's own keys", async () => {
+  const { video, key, pageKeys } = await paramountPlayer(Infinity);
+  key(70);
+  assert.equal(video.currentTime, 100);
+  assert.equal(pageKeys(), 1);
+});
+
 // ---- Run ---------------------------------------------------------------------------------------
 
 const only = process.argv[2];
