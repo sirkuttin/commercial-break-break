@@ -2,8 +2,9 @@
 // D-pad's arrows move the focus to the nearest link, button or field in that direction (a small
 // spatial navigation), OK presses it, and Back (sent as Escape) closes the player or a dialog, or
 // else goes back a page. A focused field takes Left and Right for its text; Up and Down leave it.
-// While a video fills the screen the arrows, OK and Escape go to the site's player as they are
-// (it seeks, pauses and closes on them), and play/pause toggles the video.
+// The header is reached only by Up from the top row, a title page starts on its Play button, and
+// buttons that spend money ask for a second OK (see "Purchase safety"). In the player OK and
+// play/pause toggle the video and Left and Right seek (see "In the player").
 
 const FOCUSABLE = [
   "a[href]", "button", "input:not([type=hidden])", "select", "textarea", "summary",
@@ -40,14 +41,39 @@ const visible = (el) => {
   return r;
 };
 
-// The playing video, if it fills most of the screen (the site's player is open).
+// The site's player's video, if it is open and fills most of the screen. Only the player's own
+// (in #dv-web-player): a title page's muted trailer behind its buttons is nearly as big.
 const player = () => {
-  for (const v of document.querySelectorAll("video")) {
+  for (const v of document.querySelectorAll("#dv-web-player video")) {
     const r = v.getBoundingClientRect();
     if (r.width >= window.innerWidth * 0.6 && r.height >= window.innerHeight * 0.6 && v.readyState > 0) return v;
   }
   return null;
 };
+
+// The site's header (sticky at the top): reached only by Up from the top row, never by Down or
+// sideways from the page, so it doesn't catch the focus as the page scrolls under it.
+const HEADER = "#pv-navigation-bar, [data-testid=pv-navigation-bar]";
+const inHeader = (el) => Boolean(el.closest(HEADER));
+
+// What OK should start with on a title page or the home page: its Play or Resume button.
+// In order: a title page's own, a stand-in it shows while it loads (dp-atf-play-button-spinner,
+// which does nothing and is replaced by the real one some seconds later), the home banner's.
+const PLAY_FIRST = [
+  "[data-testid=dp-atf-play-button]:not([aria-disabled=true])",
+  "[data-testid=dp-atf-play-button-spinner]",
+  "[data-testid=top-hero] [data-testid=play]",
+];
+const playButton = () => {
+  for (const selector of PLAY_FIRST) {
+    for (const el of document.querySelectorAll(selector)) {
+      const r = visible(el);
+      if (r && r.bottom > 0 && r.top < window.innerHeight) return el;
+    }
+  }
+  return null;
+};
+const ACTIONS = "[data-testid=top-hero] [data-testid=action-box] a[href], [data-testid=top-hero] [data-testid=action-box] button";
 
 const typing = (el) =>
   el && (el.isContentEditable || el.tagName === "TEXTAREA" ||
@@ -70,11 +96,19 @@ const focusOn = (el) => {
 // The candidate nearest [from] in [dir]: mostly in that direction, ranked by distance along it plus
 // twice the sideways offset, so the next item in a row beats one in the row below.
 const next = (from, dir) => {
+  const fromHeader = inHeader(from);
+  // Up from the top row: the header, if nothing of the page is above.
+  if (!fromHeader && dir === "up") return nearest(from, dir, false) || nearest(from, dir, true);
+  return nearest(from, dir, fromHeader);
+};
+
+const nearest = (from, dir, header) => {
   const a = from.getBoundingClientRect();
   const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
   let best = null, bestScore = Infinity;
   for (const el of document.querySelectorAll(FOCUSABLE)) {
     if (el === from || from.contains(el) || el.contains(from)) continue;
+    if (!header && inHeader(el)) continue;
     const r = visible(el);
     if (!r) continue;
     let along, side;
@@ -91,10 +125,18 @@ const next = (from, dir) => {
   return best;
 };
 
-// The first thing to focus: the top-most visible candidate near the screen's top left.
+// The first thing to focus: the page's Play or Resume button, else the top-most visible candidate
+// near the screen's top left, outside the header.
 const first = () => {
+  const play = playButton();
+  if (play) return play;
+  // A banner title with no Play button: its first button that doesn't buy ("More details").
+  for (const el of document.querySelectorAll(ACTIONS)) {
+    if (visible(el) && !isPurchase(el)) return el;
+  }
   let best = null, bestScore = Infinity;
   for (const el of document.querySelectorAll(FOCUSABLE)) {
+    if (inHeader(el)) continue;
     const r = visible(el);
     if (!r || r.bottom < 0 || r.top > window.innerHeight) continue;
     const score = r.top * 2 + r.left;
@@ -193,8 +235,90 @@ const holdBanner = (el) => {
   }
 };
 
+// In the player. The site's player pauses on Space but leaves the focus where it was, so Space
+// also pressed whatever button had it, and OK did nothing; its own seeks on the arrows ran
+// together when pressed quickly. Here:
+// - Play/pause and OK toggle the video (OK presses a focused Skip or Next episode button instead).
+// - Left and Right seek 10 seconds back and forward; presses add up (three Rights are 30 seconds)
+//   and the seek is made once they stop, with the target shown at the bottom. Holding one scans
+//   faster: 30-second steps after a moment, then 60. Rewind and fast-forward do the same.
+// - Back while a seek is still being added up cancels it; otherwise the player closes as usual.
+const SKIP = /\b(skip|next episode|watch credits)\b/i;
+const clock = (s) => {
+  s = Math.max(0, Math.round(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+};
+let seekTarget = null, seekTimer = 0, seekSteps = 0;
+let seekNote = null;
+const showSeek = (text) => {
+  if (!seekNote) {
+    seekNote = document.createElement("div");
+    seekNote.style.cssText = "position:fixed;left:50%;bottom:14%;transform:translateX(-50%);z-index:2147483647;" +
+      "background:rgba(0,0,0,.8);color:#fff;font:600 30px/1.3 sans-serif;padding:14px 30px;border-radius:12px;pointer-events:none;";
+    (document.body || document.documentElement).appendChild(seekNote);
+  }
+  seekNote.textContent = text;
+};
+const hideSeek = () => {
+  seekNote?.remove();
+  seekNote = null;
+};
+const endSeek = () => {
+  clearTimeout(seekTimer);
+  seekTarget = null;
+  seekSteps = 0;
+};
+const seekBy = (video, sign, repeat) => {
+  seekSteps = repeat ? seekSteps + 1 : 0;
+  const step = !repeat ? 10 : seekSteps > 20 ? 60 : seekSteps > 5 ? 30 : 10;
+  const end = Number.isFinite(video.duration) ? Math.max(0, video.duration - 3) : Infinity;
+  seekTarget = Math.max(0, Math.min(end, (seekTarget ?? video.currentTime) + sign * step));
+  const delta = seekTarget - video.currentTime;
+  showSeek(`${delta < 0 ? "⏪" : "⏩"} ${clock(seekTarget)}  (${delta < 0 ? "−" : "+"}${clock(Math.abs(delta))})`);
+  clearTimeout(seekTimer);
+  seekTimer = setTimeout(() => {
+    const v = player();
+    if (v && seekTarget != null) v.currentTime = seekTarget;
+    endSeek();
+    setTimeout(hideSeek, 700);
+  }, 600);
+};
+const togglePlay = (video) => {
+  if (video.paused) video.play().catch(() => {});
+  else video.pause();
+};
+const playerKey = (e, video) => {
+  const active = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+  const onSkip = active && SKIP.test(label(active)) && visible(active);
+  const hold = () => {
+    heldUp = true;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  if (e.keyCode === 179 || e.key === "MediaPlayPause" || ((e.key === "Enter" || e.key === " ") && !onSkip)) {
+    if (!e.repeat) togglePlay(video);
+    hold();
+    return;
+  }
+  const sign = e.key === "ArrowRight" || e.key === "MediaFastForward" ? 1 : e.key === "ArrowLeft" || e.key === "MediaRewind" ? -1 : 0;
+  if (sign) {
+    seekBy(video, sign, e.repeat);
+    hold();
+    return;
+  }
+  if (e.key === "Escape" && seekTarget != null) {
+    endSeek();
+    hideSeek();
+    hold();
+  }
+  // Everything else (Up, Down, Back) is the site player's.
+};
+
+let backInPlayer = false;
 window.addEventListener("keydown", (e) => {
   const video = player();
+  if (e.key === "Escape") backInPlayer = Boolean(video);
   if (e.key === "Enter" || e.key === " ") heldUp = false;
   if (!video && (e.key === "Enter" || e.key === " ")) {
     const target = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
@@ -205,13 +329,10 @@ window.addEventListener("keydown", (e) => {
       return;
     }
   }
-  // Media play/pause (WebView's keyCode 179): the site's player has no such key.
-  if (e.keyCode === 179 && video) {
-    video.paused ? video.play() : video.pause();
-    e.preventDefault();
+  if (video) {
+    playerKey(e, video);
     return;
   }
-  if (video) return; // the site's player takes the arrows, OK and Escape itself
   const dir = KEYS[e.key];
   const active = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
   if (dir) {
@@ -236,7 +357,7 @@ window.addEventListener("keydown", (e) => {
 // held back above is held back here too.
 for (const type of ["keyup", "keypress"]) {
   window.addEventListener(type, (e) => {
-    if ((e.key === "Enter" || e.key === " ") && heldUp && !player()) {
+    if ((e.key === "Enter" || e.key === " ") && heldUp) {
       e.preventDefault();
       e.stopImmediatePropagation();
       if (type === "keyup") heldUp = false;
@@ -247,7 +368,8 @@ for (const type of ["keyup", "keypress"]) {
 // Back (Escape), after the page had its chance: the player and dialogs close themselves on Escape.
 window.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || e.defaultPrevented) return;
-  if (player()) return;
+  // The player was open as Back was pressed: it has closed itself by now, and that was the step back.
+  if (backInPlayer || player()) return;
   if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
   if (typing(document.activeElement)) { document.activeElement.blur(); mark(null); return; }
   if (closeDialog()) return;
@@ -261,3 +383,43 @@ document.addEventListener("focusin", (e) => {
   if (el) holdBanner(el);
   if (armed && armed.el !== el) { armed = null; hideNote(); }
 }, true);
+
+// A title page opens with the focus on its Play or Resume button, so OK plays at once (the site
+// leaves the focus nowhere). Once per page, and not if the user has already moved the focus.
+// Closing the player (Back) comes back to it too.
+let startedOn = null, autoFocused = null, watching = false;
+const focusPlay = () => {
+  if (player()) {
+    watching = true;
+    return;
+  }
+  if (watching) {
+    watching = false;
+    startedOn = null;
+  }
+  const page = location.pathname;
+  const active = document.activeElement;
+  const nowhere = !active || active === document.body || active === document.documentElement;
+  // The button it was put on was the stand-in, or was redrawn: put it on the real one.
+  if (startedOn === page && autoFocused && (nowhere || active === autoFocused) &&
+      (!document.contains(autoFocused) || autoFocused.matches(PLAY_FIRST[1]))) {
+    const play = playButton();
+    if (play && play !== autoFocused) {
+      autoFocused = play;
+      focusOn(play);
+    }
+    return;
+  }
+  if (startedOn === page || !/^\/(region\/[^/]+\/)?detail\//.test(page)) return;
+  if (!nowhere && document.contains(active) && visible(active)) {
+    startedOn = page;
+    return;
+  }
+  const play = playButton();
+  if (play) {
+    startedOn = page;
+    autoFocused = play;
+    focusOn(play);
+  }
+};
+setInterval(focusPlay, 500);
