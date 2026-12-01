@@ -181,7 +181,7 @@ function observe(url, body, answer) {
       const id = param(url, 'contentId');
       if (id) playable.set(id, { at: Date.now(), start: typeof json.mediaTime === 'number' ? json.mediaTime : null });
       if (id && parked && parked.id === id) {
-        if (Date.now() - parked.at < PARKED_QUIET_MS) console.log('CB2 pluto-native: Pluto\'s player asks again by itself; ignored');
+        if (Date.now() - parked.at < PARKED_QUIET_MS && !userAgain()) console.log('CB2 pluto-native: Pluto\'s player asks again by itself; ignored');
         else setTimeout(() => replay(id), REPLAY_MS);
       }
       return;
@@ -241,7 +241,16 @@ function learnUnread() {
 
 /** True if this is Pluto's player asking again by itself for the title just parked (see answer). */
 function retry(url) {
-  return !!parked && STREAM.test(url) && param(url, 'contentId') === parked.id && Date.now() - parked.at < PARKED_QUIET_MS;
+  return !!parked && STREAM.test(url) && param(url, 'contentId') === parked.id && Date.now() - parked.at < PARKED_QUIET_MS && !userAgain();
+}
+
+/**
+ * True if the user pressed OK since the parked title was handed back: Play pressed again within
+ * seconds of backing out of the app's player (still "Starting in HD…") was taken for Pluto's own
+ * retry, ignored, and left a black loading page for 20 s and more (QA, the onn, 2026-12-01).
+ */
+function userAgain() {
+  return !!parked && okAt > parked.at;
 }
 
 /** True if this stream request is a movie or episode the page is about to play. */
@@ -297,8 +306,12 @@ function offer(id) {
 // When OK is pressed on a title page's "Start over" button (the page draws its own focus: the
 // focused button has a Button_hasFocus class), the title starts from the beginning.
 let restartAt = 0;
+// The user's last OK (a real key, not one sent from here): a parked title asked for again after it
+// is the user playing it again, however soon after the last hand-over (see userAgain).
+let okAt = 0;
 window.addEventListener('keydown', (event) => {
   if (event.keyCode !== 13) return;
+  if (event.isTrusted) okAt = Date.now();
   const focused = document.querySelector('[class*="Button_hasFocus"]');
   const testId = focused && focused.getAttribute('data-testid');
   if (testId === 'restart-button' || (focused && /restart/i.test(focused.className))) restartAt = Date.now();
