@@ -212,7 +212,7 @@ object ParamountSession {
      */
     fun picture(context: Context, contentId: String): String? = runCatching {
         parsePicture(request("$api/v2.0/$platform/video/cid/${enc(contentId)}.json?locale=en-US&at=${enc(appToken(appKeys(context)))}", null).body, contentId)
-    }.onFailure { Log.w(TAG, "no picture for the title: $it") }.getOrNull()
+    }.onFailure { Cb2Log.w(TAG, "no picture for the title: $it") }.getOrNull()
 
     /** The picture an apps API video answer names for [contentId] (its itemList), or null. */
     fun parsePicture(answer: String, contentId: String): String? {

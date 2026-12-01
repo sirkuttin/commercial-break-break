@@ -176,7 +176,7 @@ object NativePlayer {
             Meeting.DELIVER -> handover.deliver()
             Meeting.BRING_BACK -> if (bringBack?.invoke() != true) handover.release()
             Meeting.CLOSE -> {
-                Log.i(TAG, "closing the player's ${handover.source.service} title out of sight: $service " +
+                Cb2Log.i(TAG, "closing the player's ${handover.source.service} title out of sight: $service " +
                     if (playback) "plays something" else "came to the front")
                 closeOpen?.invoke()
             }

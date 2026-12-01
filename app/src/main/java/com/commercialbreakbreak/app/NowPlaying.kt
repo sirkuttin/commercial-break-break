@@ -295,11 +295,11 @@ class NowPlaying(
         val wasShowing = session?.isActive == true
         hold.gone(SystemClock.elapsedRealtime())
         if (hold.latest?.state == Report.PLAYING || hold.latest?.state == Report.BUFFERING) {
-            Log.i(TAG, "now playing: $serviceId out of sight ($why), stopping its video")
+            Cb2Log.i(TAG, "now playing: $serviceId out of sight ($why), stopping its video")
         }
         command("pause")
         show()
-        if (wasShowing) Log.i(TAG, "now playing: $serviceId's session ends ($why)")
+        if (wasShowing) Cb2Log.i(TAG, "now playing: $serviceId's session ends ($why)")
     }
 
     /** The service's screen went into its picture-in-picture window: what plays counts as on screen. */

@@ -1,6 +1,5 @@
 package com.commercialbreakbreak.app
 
-import android.util.Log
 
 /**
  * Picture-in-picture for a TV service's page (YouTube, Tubi, Pluto TV, Paramount+ in the WebView), as
@@ -116,7 +115,7 @@ object ServicePip {
     private fun meet(other: String?, what: String) {
         val (windowService, close) = window ?: return
         if (meeting(windowService, other) != Meeting.CLOSE) return
-        Log.i(TAG, "closing $windowService's small window: ${other ?: ""} $what".replace("  ", " "))
+        Cb2Log.i(TAG, "closing $windowService's small window: ${other ?: ""} $what".replace("  ", " "))
         window = null
         close()
     }

@@ -95,7 +95,7 @@ abstract class ServiceActivity : Activity() {
     /** The small window with nothing playing in it for [ServicePip.NOTHING_PLAYS_MS] closes. */
     private val nothingPlays = Runnable {
         if (inPip && nowPlaying?.latest?.active != true) {
-            Log.i(TAG, "${service.id}: nothing has played in the small window for a while, closing it")
+            Cb2Log.i(TAG, "${service.id}: nothing has played in the small window for a while, closing it")
             closeSmallWindow()
         }
     }
@@ -796,10 +796,10 @@ abstract class ServiceActivity : Activity() {
             @Suppress("DEPRECATION") // RecentTaskInfo.id: taskId is API 29
             val task = tasks.firstOrNull { val info = it.taskInfo ?: return@firstOrNull false; (if (Build.VERSION.SDK_INT >= 29) info.taskId else info.id) == taskId }
             if (task != null) {
-                Log.i(TAG, "${service.id}: back to full screen from the small window")
+                Cb2Log.i(TAG, "${service.id}: back to full screen from the small window")
                 task.moveToFront()
             }
-        }.onFailure { Log.w(TAG, "${service.id}: can't bring the small window back to full screen: $it") }
+        }.onFailure { Cb2Log.w(TAG, "${service.id}: can't bring the small window back to full screen: $it") }
     }
 
     // ---- Picture-in-picture (see ServicePip) ----
@@ -821,7 +821,7 @@ abstract class ServiceActivity : Activity() {
     /** Tells the page to show the video alone ([on]) or to be itself again. */
     private fun pictureOnly(on: Boolean) {
         runCatching { pipPage?.postMessage(JSONObject().put("pip", on).toString()) }
-            .onFailure { Log.w(TAG, "picture only: page gone: $it") }
+            .onFailure { Cb2Log.w(TAG, "picture only: page gone: $it") }
     }
 
     /** True while the app's own player has this service's title: its own window is the one. */
@@ -860,7 +860,7 @@ abstract class ServiceActivity : Activity() {
         if ((Build.VERSION.SDK_INT >= 31 || inPip) && wanted != pipParamsSet) {
             runCatching { setPictureInPictureParams(pipParams(auto)) }
                 .onSuccess { pipParamsSet = wanted }
-                .onFailure { Log.w(TAG, "picture-in-picture parameters refused: $it") }
+                .onFailure { Cb2Log.w(TAG, "picture-in-picture parameters refused: $it") }
         }
         if (inPip) {
             if (report?.active == true) {
@@ -884,7 +884,7 @@ abstract class ServiceActivity : Activity() {
         if (!::view.isInitialized || !tv || !pipSupported || inPip) return
         if (!pipWanted()) {
             val report = nowPlaying?.latest
-            Log.i(TAG, "${service.id}: left without picture-in-picture (" + when {
+            Cb2Log.i(TAG, "${service.id}: left without picture-in-picture (" + when {
                 !mods.on(ServicePip.MOD) -> "turned off in Settings"
                 playerHasIt() -> "the app's player has the title"
                 report?.video != true -> "no video"
@@ -895,10 +895,10 @@ abstract class ServiceActivity : Activity() {
         // Before the window shrinks: the page lays the video out alone once, at full size.
         pictureOnly(true)
         val entered = runCatching { enterPictureInPictureMode(pipParams(auto = true)) }
-            .onFailure { Log.w(TAG, "picture-in-picture refused: $it") }.getOrDefault(false)
+            .onFailure { Cb2Log.w(TAG, "picture-in-picture refused: $it") }.getOrDefault(false)
         if (entered) {
             enteringPip = true
-            Log.i(TAG, "${service.id}: into picture-in-picture")
+            Cb2Log.i(TAG, "${service.id}: into picture-in-picture")
         } else if (!isInPictureInPictureMode) {
             pictureOnly(false)
         }
@@ -911,13 +911,13 @@ abstract class ServiceActivity : Activity() {
         enteringPip = false
         val state = nowPlaying?.latest?.state ?: "nothing reported"
         if (inPip) {
-            Log.i(TAG, "${service.id} in picture-in-picture, $state")
+            Cb2Log.i(TAG, "${service.id} in picture-in-picture, $state")
             ServicePip.opened(service.id, closeSmall)
             hints?.visibility = View.GONE
             pictureOnly(true)
             nowPlaying?.screenSmall()
         } else {
-            Log.i(TAG, "${service.id} out of picture-in-picture, $state")
+            Cb2Log.i(TAG, "${service.id} out of picture-in-picture, $state")
             ServicePip.closed(closeSmall)
             handler.removeCallbacks(nothingPlays)
             nothingPlaysPending = false

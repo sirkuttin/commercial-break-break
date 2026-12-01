@@ -452,7 +452,7 @@ class NativePlayerActivity : Activity() {
             // Another app's (or a service page's) sound took the audio focus: the player pauses, as
             // players do. In picture-in-picture that looks like a stopped window; the log says why.
             if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
-                Log.i(TAG, "paused: another app took the sound (audio focus)" + if (inPip) ", in picture-in-picture" else "")
+                Cb2Log.i(TAG, "paused: another app took the sound (audio focus)" + if (inPip) ", in picture-in-picture" else "")
             }
         }
 
@@ -709,7 +709,7 @@ class NativePlayerActivity : Activity() {
             return
         }
         if (!touch && !inPip && userLeft && !screenOff) {
-            Log.i(TAG, "left without picture-in-picture: closing, its session ends")
+            Cb2Log.i(TAG, "left without picture-in-picture: closing, its session ends")
             savePosition()
             close(NativePlayer.Ending.Done, showPage = false)
             return
@@ -810,7 +810,7 @@ class NativePlayerActivity : Activity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPip = isInPictureInPictureMode
-        Log.i(TAG, (if (inPip) "into" else "out of") + " picture-in-picture, " +
+        Cb2Log.i(TAG, (if (inPip) "into" else "out of") + " picture-in-picture, " +
             (if (player?.isPlaying == true) "playing" else "not playing (state ${player?.playbackState})"))
         if (inPip) {
             wasInPip = true
