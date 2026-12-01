@@ -85,16 +85,18 @@ class PhoneScreen(
          * Makes [web] look like the device's Chrome, or desktop Chrome for [desktop]. Also used by TV
          * services that show a website (see [Service.desktopSite]).
          */
-        fun asChrome(web: WebView, desktop: Boolean) {
+        fun asChrome(web: WebView, desktop: Boolean, windows: Boolean = false) {
             // The services' sites are tested in Chrome: WebView's own user agent marks it as an app's web
             // view ("; wv", "Version/4.0"), which makes Google refuse to sign in and sites offer their
             // app instead. Without those marks it is the device's Chrome user agent.
             val chrome = web.settings.userAgentString
                 .replace("; wv)", ")").replace(Regex("""Version/[\d.]+ """), "")
             web.settings.userAgentString = if (desktop) {
-                // Desktop Chrome's user agent (on Linux, like a Chromebook's), of the same Chrome version.
+                // Desktop Chrome's user agent (on Linux, like a Chromebook's, or on Windows for
+                // [windows]), of the same Chrome version.
                 val version = Regex("""Chrome/(\d+)""").find(chrome)?.groupValues?.get(1) ?: "120"
-                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$version.0.0.0 Safari/537.36"
+                val platform = if (windows) "Windows NT 10.0; Win64; x64" else "X11; Linux x86_64"
+                "Mozilla/5.0 ($platform) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$version.0.0.0 Safari/537.36"
             } else {
                 chrome
             }
@@ -104,7 +106,10 @@ class PhoneScreen(
                 val metadata = WebSettingsCompat.getUserAgentMetadata(web.settings)
                 WebSettingsCompat.setUserAgentMetadata(
                     web.settings,
-                    UserAgentMetadata.Builder(metadata).setMobile(false).setPlatform("Linux").setModel("").build(),
+                    UserAgentMetadata.Builder(metadata).setMobile(false).setModel("").apply {
+                        if (windows) setPlatform("Windows").setPlatformVersion("15.0.0").setArchitecture("x86").setBitness(64)
+                        else setPlatform("Linux")
+                    }.build(),
                 )
             }
             // Nor does it tell sites which app is showing them (an X-Requested-With header).

@@ -51,6 +51,11 @@ data class Service(
      * see [PhoneScreen.asChrome]), moved around with the D-pad by a page script.
      */
     val desktopSite: Boolean = false,
+    /**
+     * TV, with [desktopSite]: the site is told it is Chrome on Windows rather than on Linux (user
+     * agent and client hints), for sites that give Linux browsers lower video quality.
+     */
+    val desktopWindows: Boolean = false,
     /** TV: further origins whose pages get [pageAssets] (the service's sign-in pages on another domain). */
     val otherOrigins: List<String> = emptyList(),
 ) {
@@ -226,6 +231,9 @@ data class Service(
                 id = "primevideo",
                 url = "https://www.primevideo.com/",
                 desktopSite = true,
+                // As Chrome on Linux it gets SD (576p) only; as Chrome on Windows, HD up to 1080p
+                // (its playback answer's resolution HD_1080P; its licences are granted all the same).
+                desktopWindows = true,
                 otherOrigins = listOf("https://www.amazon.com", "https://na.primevideo.com"),
                 // primevideo-tv.js takes Escape as Back: it closes the player or a dialog, else goes back a page.
                 backKey = KeyEvent.KEYCODE_ESCAPE,

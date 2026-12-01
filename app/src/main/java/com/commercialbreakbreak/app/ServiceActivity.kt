@@ -132,7 +132,7 @@ abstract class ServiceActivity : Activity() {
             // The remote config can replace it (RemoteConfig.userAgent).
             RemoteConfig.userAgent(this@ServiceActivity, service)?.let { userAgentString = it }
             // A TV service with no TV web app shows its desktop website (Prime Video).
-            if (tv && service.desktopSite) PhoneScreen.asChrome(view, desktop = true)
+            if (tv && service.desktopSite) PhoneScreen.asChrome(view, desktop = true, windows = service.desktopWindows)
             // Lets the page's viewport tag (set to Service.layoutWidth in addPageAssets) choose the
             // layout width, and scales that width to fit the screen.
             if (service.layoutWidth != null) {
