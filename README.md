@@ -1,8 +1,8 @@
 # Commercial Break²
 
-**Streaming apps for Android TV / Google TV that skip the ads and take up a lot less device space while doing it**
+**Streaming apps for Android TV / Google TV that skip the ads and take up a lot less device space while doing it.**
 
-On a TV, Commercial Break² runs each streaming service's own smart-TV interface (the one it makes for LG, Samsung and Fire TV) full-screen, so the remote works just like in the official app. On a phone or tablet it shows each service's website instead. Either way, it removes the ads where it can and makes a few things better. Every change can be turned off, and the app updates itself.
+On a TV, Commercial Break² runs each streaming service's own smart-TV web interface (the one it makes for LG, Samsung and Fire TV) full-screen, so the remote works just like in the official app. On a phone or tablet it shows each service's website instead. Either way, it removes the ads where it can and makes a few things better. Every change can be turned off, and the app updates itself.
 
 ### [📖 Read the guide, with screenshots →](docs/guide.md)
 
