@@ -46,8 +46,29 @@ object ServicePip {
         report: NowPlaying.Report?,
         playerHasIt: Boolean,
         finishing: Boolean,
-    ): Boolean = tv && supported && settingOn && !playerHasIt && !finishing && report != null && report.video &&
-        (report.state == NowPlaying.Report.PLAYING || report.state == NowPlaying.Report.BUFFERING)
+    ): Boolean = whyNot(tv, supported, settingOn, report, playerHasIt, finishing) == null
+
+    /**
+     * Why leaving now would not take the screen into picture-in-picture, for the log line every Home
+     * gets (see [ServiceActivity.onUserLeaveHint]); null when it would ([shouldEnter]).
+     */
+    fun whyNot(
+        tv: Boolean,
+        supported: Boolean,
+        settingOn: Boolean,
+        report: NowPlaying.Report?,
+        playerHasIt: Boolean,
+        finishing: Boolean,
+    ): String? = when {
+        !tv -> "not a TV"
+        !supported -> "this device has no picture-in-picture"
+        !settingOn -> "turned off in Settings"
+        playerHasIt -> "the app's player has the title"
+        finishing -> "closing"
+        report == null || !report.video -> "no video"
+        report.state != NowPlaying.Report.PLAYING && report.state != NowPlaying.Report.BUFFERING -> "the video is ${report.state}"
+        else -> null
+    }
 
     /**
      * The small window's shape for a video of [width] x [height] px: its own, within what Android

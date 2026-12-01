@@ -47,6 +47,30 @@ class ServicePipTest {
         assertFalse(enter(finishing = true))
     }
 
+    private fun whyNot(
+        report: NowPlaying.Report? = playing,
+        tv: Boolean = true,
+        supported: Boolean = true,
+        settingOn: Boolean = true,
+        playerHasIt: Boolean = false,
+        finishing: Boolean = false,
+    ) = ServicePip.whyNot(tv, supported, settingOn, report, playerHasIt, finishing)
+
+    @Test
+    fun everyHomeWithoutAWindowSaysWhy() {
+        // The log line every Home gets: no reason when it goes into the small window.
+        assertEquals(null, whyNot())
+        assertEquals(null, whyNot(playing.copy(state = NowPlaying.Report.BUFFERING)))
+        assertEquals("the video is paused", whyNot(playing.copy(state = NowPlaying.Report.PAUSED)))
+        assertEquals("no video", whyNot(playing.copy(video = false)))
+        assertEquals("no video", whyNot(null))
+        assertEquals("turned off in Settings", whyNot(settingOn = false))
+        assertEquals("this device has no picture-in-picture", whyNot(supported = false))
+        assertEquals("the app's player has the title", whyNot(playerHasIt = true))
+        assertEquals("closing", whyNot(finishing = true))
+        assertEquals("not a TV", whyNot(tv = false))
+    }
+
     @Test
     fun theWindowHasTheVideosShape() {
         assertEquals(1920 to 1080, ServicePip.ratio(1920, 1080))

@@ -818,7 +818,21 @@ class NativePlayerActivity : Activity() {
         userLeft = true
         // TVs: only with the service's "Picture-in-picture when you press Home" on (see ServicePip).
         // The remote's picture-in-picture key (KEYCODE_WINDOW) still opens the window either way.
-        if (player?.isPlaying == true && (touch || pipSettingOn())) enterPip()
+        if (inPip) return
+        // One log line on every Home: into picture-in-picture, or why not.
+        val why = when {
+            player?.isPlaying != true -> "nothing playing"
+            !touch && !pipSettingOn() -> "turned off in Settings"
+            !pipSupported -> "this device has no picture-in-picture"
+            !started -> "the title hasn't started"
+            closing -> "closing"
+            else -> null
+        }
+        when {
+            why != null -> Cb2Log.i(TAG, "left without picture-in-picture ($why)")
+            enterPip() -> Cb2Log.i(TAG, "into picture-in-picture (asked as the user left)")
+            else -> Cb2Log.i(TAG, "left without picture-in-picture (Android refused it)")
+        }
     }
 
     private fun pipSettingOn(): Boolean {

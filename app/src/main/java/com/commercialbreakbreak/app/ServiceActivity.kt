@@ -88,6 +88,15 @@ abstract class ServiceActivity : Activity() {
     private var enteringPip = false
     /** What Android was last told (Android 12+: whether Home takes the screen in by itself; the shape), or null. */
     private var pipParamsSet: Triple<Boolean, Int, Int>? = null
+    /**
+     * Every Home (or other app) gets one log line: into picture-in-picture, or why not. True once this
+     * time out of the front has had it; [leftWhy] is the reason as the screen paused (before the
+     * page's video is held as paused), for the line onStop writes when onUserLeaveHint didn't.
+     */
+    private var leaveLogged = false
+    private var leftWhy: String? = null
+    /** One of the app's own screens is opening over this one (see [startActivityForResult]). */
+    private var ownScreenOpening = false
     /** The page's end of cb2Pip (picture-only.js): the video alone while the window is small. */
     private var pipPage: JavaScriptReplyProxy? = null
     /** This screen's way of closing its small window, for another CB² video (see [ServicePip.opened]). */
@@ -309,6 +318,9 @@ abstract class ServiceActivity : Activity() {
             nowPlaying?.screenShown()
             // The setting may have changed meanwhile.
             pipParamsSet = null
+            leaveLogged = false
+            leftWhy = null
+            ownScreenOpening = false
             pipFollow()
         }
         // After a crash: "Commercial Break² closed unexpectedly. Report it?" (once).
@@ -772,6 +784,7 @@ abstract class ServiceActivity : Activity() {
         // changes. The WebView is never paused there either (no WebView.onPause or pauseTimers), so
         // the page, its sound and its audio focus go on.
         if (inPip || enteringPip || isInPictureInPictureMode) return
+        if (::view.isInitialized && tv) leftWhy = leaveReason()
         // Maybe on the way out of sight: what plays is held as paused until the screen is back, or
         // gone (onStop), which ends the session (see NowPlaying).
         nowPlaying?.screenLeft()
@@ -800,6 +813,11 @@ abstract class ServiceActivity : Activity() {
             inPip -> "its small window closed"
             isFinishing -> "closing"
             else -> "left without picture-in-picture"
+        }
+        if (!leaveLogged && !inPip && !isFinishing) {
+            leaveLogged = true
+            Cb2Log.i(TAG, "${service.id}: left without picture-in-picture (" +
+                (if (screenOff) "the screen went off" else leftWhy ?: leaveReason()) + ")")
         }
         nowPlaying?.screenGone(why)
         handler.removeCallbacks(nothingPlays)
@@ -858,9 +876,25 @@ abstract class ServiceActivity : Activity() {
     }
 
     /** Whether leaving now would take the screen into picture-in-picture (see [ServicePip.shouldEnter]). */
-    private fun pipWanted() = ServicePip.shouldEnter(
+    private fun pipWanted() = pipWhyNot() == null
+
+    /** Why leaving now would not take the screen into picture-in-picture, or null (see [ServicePip.whyNot]). */
+    private fun pipWhyNot() = ServicePip.whyNot(
         tv, pipSupported, mods.on(ServicePip.MOD), nowPlaying?.latest, playerHasIt(), isFinishing,
     )
+
+    /**
+     * Why the screen is going out of sight without picture-in-picture, as it pauses: the rules'
+     * reason, else the app's own screen, else Android not taking it in though it was wanted (Android
+     * 12+ was told to; older ones only on onUserLeaveHint, which a start with
+     * FLAG_ACTIVITY_NO_USER_ACTION skips).
+     */
+    private fun leaveReason(): String = pipWhyNot() ?: when {
+        ownScreenOpening -> "one of the app's own screens opened"
+        Build.VERSION.SDK_INT >= 31 && pipParamsSet?.first == true -> "Android didn't take it in, though told to: the start skipped user leaving (FLAG_ACTIVITY_NO_USER_ACTION), or the TV was asleep"
+        Build.VERSION.SDK_INT >= 31 -> "Android wasn't told yet (no report from the page since it came to the front)"
+        else -> "Android gave no user-leaving hint (the start skipped it)"
+    }
 
     private fun pipParams(auto: Boolean): PictureInPictureParams {
         val report = nowPlaying?.latest
@@ -908,25 +942,23 @@ abstract class ServiceActivity : Activity() {
      */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (!::view.isInitialized || !tv || !pipSupported || inPip) return
-        if (!pipWanted()) {
-            val report = nowPlaying?.latest
-            Cb2Log.i(TAG, "${service.id}: left without picture-in-picture (" + when {
-                !mods.on(ServicePip.MOD) -> "turned off in Settings"
-                playerHasIt() -> "the app's player has the title"
-                report?.video != true -> "no video"
-                else -> "the video is ${report.state}"
-            } + ")")
+        if (!::view.isInitialized || !tv || inPip || isInPictureInPictureMode) return
+        val why = pipWhyNot()
+        if (why != null) {
+            leaveLogged = true
+            Cb2Log.i(TAG, "${service.id}: left without picture-in-picture ($why)")
             return
         }
         // Before the window shrinks: the page lays the video out alone once, at full size.
         pictureOnly(true)
         val entered = runCatching { enterPictureInPictureMode(pipParams(auto = true)) }
-            .onFailure { Cb2Log.w(TAG, "picture-in-picture refused: $it") }.getOrDefault(false)
+            .onFailure { Cb2Log.w(TAG, "${service.id}: picture-in-picture refused: $it") }.getOrDefault(false)
+        leaveLogged = true
         if (entered) {
             enteringPip = true
-            Cb2Log.i(TAG, "${service.id}: into picture-in-picture")
+            Cb2Log.i(TAG, "${service.id}: into picture-in-picture (asked as the user left)")
         } else if (!isInPictureInPictureMode) {
+            Cb2Log.i(TAG, "${service.id}: left without picture-in-picture (Android refused it)")
             pictureOnly(false)
         }
     }
@@ -938,7 +970,9 @@ abstract class ServiceActivity : Activity() {
         enteringPip = false
         val state = nowPlaying?.latest?.state ?: "nothing reported"
         if (inPip) {
-            Cb2Log.i(TAG, "${service.id} in picture-in-picture, $state")
+            // Not asked for in onUserLeaveHint: Android 12+ took it in by itself (auto-enter).
+            Cb2Log.i(TAG, "${service.id} in picture-in-picture, $state" + if (leaveLogged) "" else " (Android took it in as the user left)")
+            leaveLogged = true
             ServicePip.opened(service.id, closeSmall)
             hints?.visibility = View.GONE
             pictureOnly(true)
@@ -975,6 +1009,7 @@ abstract class ServiceActivity : Activity() {
     override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
         if (tv && ::view.isInitialized) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+            ownScreenOpening = true
             if (Build.VERSION.SDK_INT >= 31 && pipParamsSet?.first == true) {
                 runCatching { setPictureInPictureParams(pipParams(auto = false)) }
                 pipParamsSet = pipParamsSet?.copy(first = false)
