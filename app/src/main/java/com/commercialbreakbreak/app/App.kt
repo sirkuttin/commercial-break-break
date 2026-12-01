@@ -8,5 +8,7 @@ class App : Application() {
         super.onCreate()
         CrashReport.install(this)
         ReportLog.start(this)
+        // Services added since the last run join the user's choice (see ServiceChoice.noteNewServices).
+        runCatching { ServiceChoice.noteNewServices(this) }
     }
 }

@@ -40,6 +40,9 @@ class TvSetup(
     /** dp: five services (and their gaps) fit the 864 dp between the safe area's sides only smaller. */
     private val cardWidth = if (tiles.size >= 5) 160 else CARD_WIDTH
 
+    /** Services added since the user last chose: their cards show "New". */
+    private val newTiles = ServiceChoice.tvNew(activity)
+
     // First run starts with every service ticked: one OK goes on with all of them.
     private val picked = ServiceChoice.tvChosen(activity).map { it.id }.toMutableSet()
     private var onBack: () -> Unit = {}
@@ -271,14 +274,20 @@ class TvSetup(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10) - border, 0, dp(12) - border, 0)
-            addView(Look.text(activity, tile.name, 20f, bold = true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            // One line; smaller on the narrower cards of five services ("Paramount+" wrapped at 20).
+            addView(Look.text(activity, tile.name, if (cardWidth < CARD_WIDTH) 16f else 20f, bold = true).apply { maxLines = 1 },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(tick, LinearLayout.LayoutParams(dp(TICK), dp(TICK)))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(STRIP)))
         val inner = cardWidth - 2 * BORDER
-        addView(ImageView(activity).apply {
-            setImageResource(tile.picture)
-            scaleType = ImageView.ScaleType.FIT_XY
-            Look.roundCorners(this, Look.dpf(activity, 9f), top = false)
+        addView(FrameLayout(activity).apply {
+            addView(ImageView(activity).apply {
+                setImageResource(tile.picture)
+                scaleType = ImageView.ScaleType.FIT_XY
+                Look.roundCorners(this, Look.dpf(activity, 9f), top = false)
+            }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            // A service added since the user last chose (see ServiceChoice.tvNew).
+            if (tile.id in newTiles) addView(Look.newBadge(activity), Look.newBadgeParams(activity))
         }, LinearLayout.LayoutParams(dp(inner), dp(inner * 9 / 16)))
     }
 

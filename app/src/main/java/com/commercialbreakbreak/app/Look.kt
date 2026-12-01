@@ -74,6 +74,19 @@ object Look {
         if (bold) typeface = Typeface.DEFAULT_BOLD
     }
 
+    /** The "New" chip on a service added since the user last chose (see [ServiceChoice.tvNew]): yellow, bottom left of its picture (the CB² badge is bottom right). */
+    fun newBadge(context: Context) = text(context, "New", 13f, Color.BLACK, bold = true).apply {
+        background = rounded(Color.parseColor("#FFD814"), dpf(context, 10f))
+        setPadding(dp(context, 8), dp(context, 2), dp(context, 8), dp(context, 2))
+        elevation = dpf(context, 2f)
+    }
+
+    /** Layout params that put a [newBadge] in a FrameLayout's bottom-left corner. */
+    fun newBadgeParams(context: Context) = android.widget.FrameLayout.LayoutParams(
+        android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+        android.view.Gravity.BOTTOM or android.view.Gravity.START,
+    ).apply { setMargins(dp(context, 6), 0, 0, dp(context, 6)) }
+
     fun rounded(color: Int, radius: Float, strokeWidth: Int = 0, strokeColor: Int = Color.TRANSPARENT) = GradientDrawable().apply {
         setColor(color)
         cornerRadius = radius

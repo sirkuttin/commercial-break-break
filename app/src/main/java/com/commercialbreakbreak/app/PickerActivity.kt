@@ -30,6 +30,8 @@ class PickerActivity : Activity() {
     private lateinit var hints: ButtonHints
     private val cards = mutableMapOf<String, View>()
     private var tileWidth = TILE_WIDTH // dp: smaller with five tiles shown
+    /** Services added since the user last chose (see [ServiceChoice.tvNew]), as the picker opened. */
+    private val newTiles by lazy { ServiceChoice.tvNew(this) }
     private val prefs by lazy { ServiceChoice.tvPrefs(this) }
     private var held = false // select is held down past a long press
     private var replaying = false // a key made from controller input is being handled (see replay)
@@ -77,6 +79,12 @@ class PickerActivity : Activity() {
     override fun onPause() {
         super.onPause()
         focusedWhenLeft = currentFocus
+    }
+
+    // The "New" badges have been seen once the picker is left (a service opened, Home).
+    override fun onStop() {
+        super.onStop()
+        if (newTiles.isNotEmpty()) ServiceChoice.tvNewSeen(this)
     }
 
     override fun onResume() {
@@ -303,6 +311,10 @@ class PickerActivity : Activity() {
         val frame = FrameLayout(context).apply {
             setPadding(dp(RING), dp(RING), dp(RING), dp(RING))
             addView(picture, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            // A service added since the user last chose: "New" until the picker is left.
+            if (tile.id in newTiles) addView(Look.newBadge(context), Look.newBadgeParams(context).apply {
+                leftMargin += dp(RING); bottomMargin += dp(RING)
+            })
         }
         addView(frame, LinearLayout.LayoutParams(dp(tileWidth + 2 * RING), dp(tileWidth * 9 / 16 + 2 * RING)))
         addView(Look.text(context, tile.name, 18f).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) },

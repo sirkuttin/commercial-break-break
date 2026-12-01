@@ -54,6 +54,70 @@ object ServiceChoice {
         LauncherProvider.changed(context)
     }
 
+    // New services: an install that chose its services before a service was added gets it added to
+    // its choice once, shown with a "New" badge until the picker has been left; one the user unticks
+    // afterwards stays unticked, as it is then known.
+
+    /** The service ids this install has seen (a set): any other is new to it. */
+    const val KNOWN = "known_services"
+    /** TV: services added by [noteNewServices] whose tiles still show "New". */
+    const val NEW = "new_services"
+
+    /** The TV services of every install before [KNOWN] was kept (0.9.1): only those count as known there. */
+    val KNOWN_BEFORE_TV = setOf("tubi", "youtube", "pluto", "paramount")
+    /** The phone services of every install before [KNOWN] was kept (0.9.1). */
+    val KNOWN_BEFORE_PHONE = setOf("youtube", "tubi", "pluto", "paramount", "spotify", "soundcloud", "ytmusic", "x", "bluesky")
+
+    /** The services in [all] new to an install that knew [known] (null: one from before it was kept, which knew [before]). */
+    fun newServices(all: Collection<String>, known: Set<String>?, before: Set<String>): Set<String> = all.toSet() - (known ?: before)
+
+    /** A choice with [new] added; null (every service, never chosen) stays null. */
+    fun withNew(chosen: Set<String>?, new: Set<String>): Set<String>? = chosen?.let { it + new }
+
+    /**
+     * Adds services new since the last run to the user's choice: the TV picker's list, and on a
+     * phone their launcher icons. Called as the app's process starts ([App]). A fresh install only
+     * notes them all as known (its first run asks).
+     */
+    fun noteNewServices(context: Context) {
+        val tv = tvPrefs(context)
+        val tvAll = tiles.map { it.id }.toSet()
+        val tvKnown = tv.getStringSet(KNOWN, null)
+        if (tvKnown != tvAll) {
+            val edit = tv.edit().putStringSet(KNOWN, tvAll)
+            val new = if (tvFirstRun(context)) emptySet() else newServices(tvAll, tvKnown, KNOWN_BEFORE_TV)
+            if (new.isNotEmpty()) {
+                withNew(tv.getStringSet(SERVICES, null), new)?.let { edit.putStringSet(SERVICES, it) }
+                edit.putStringSet(NEW, tv.getStringSet(NEW, emptySet()).orEmpty() + new)
+            }
+            edit.apply()
+            if (new.isNotEmpty()) LauncherProvider.changed(context)
+        }
+        if (Device.isTv(context)) return
+        val prefs = phonePrefs(context)
+        val phoneAll = phone.map { it.id }.toSet()
+        val phoneKnown = prefs.getStringSet(KNOWN, null)
+        if (phoneKnown == phoneAll) return
+        // Before the question was answered every icon shows anyway (the manifest's default).
+        if (prefs.getBoolean(PHONE_ASKED, false)) {
+            val new = newServices(phoneAll, phoneKnown, KNOWN_BEFORE_PHONE)
+            for (service in phone.filter { it.id in new }) {
+                context.packageManager.setComponentEnabledSetting(
+                    alias(context, service), PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP,
+                )
+            }
+        }
+        prefs.edit().putStringSet(KNOWN, phoneAll).apply()
+    }
+
+    /** TV: the services whose tiles show "New". */
+    fun tvNew(context: Context): Set<String> = tvPrefs(context).getStringSet(NEW, emptySet()).orEmpty()
+
+    /** TV: the picker has shown the "New" badges: they go. */
+    fun tvNewSeen(context: Context) {
+        if (tvPrefs(context).contains(NEW)) tvPrefs(context).edit().remove(NEW).apply()
+    }
+
     /** A service on a phone: its launcher icon (an activity-alias) and how the choice lists it. */
     class PhoneService(
         val id: String,
