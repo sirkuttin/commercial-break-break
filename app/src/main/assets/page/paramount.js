@@ -1,4 +1,4 @@
-// Paramount+ fix: Widevine playback. (Removing the ads is a mod: paramount-ads.js.)
+// Paramount+ fixes: Widevine playback, and single seeks on fast-forward and rewind. (Removing the ads is a mod: paramount-ads.js.)
 //
 // The TV builds only use PlayReady (the DRM of the TVs and consoles they ship to; an unrecognized
 // device gets the PS4 profile), and Android's WebView only has Widevine, so every title failed with
@@ -57,3 +57,41 @@ function whenSet(target, name, then) {
 // The player's script (loaded later) publishes shaka as window.shaka, whole (shaka's compiled build)
 // or as an empty namespace that its classes are added to.
 whenSet(window, "shaka", (shaka) => whenSet(shaka, "Player", () => patch(shaka)));
+
+// Fast-forward and rewind in the web player (the remote's keys and a controller's R1 and L1, which
+// the app sends as F and S, the keys this TV build scans on). The player's own scan ran on by
+// itself after a single press, minutes ahead, until Back. Here each press is one 10-second step,
+// and holding the key steps on with its repeats, so a scan stops as the key is let go. Not in live
+// TV (no end to seek in), nor outside the player.
+const FAST_FORWARD = 70; // F
+const REWIND = 83; // S
+const STEP_S = 10;
+
+function onDemandVideo() {
+  for (const video of document.querySelectorAll("video")) {
+    if (video.readyState === 0 || !Number.isFinite(video.duration) || video.duration <= 0) continue;
+    const rect = video.getBoundingClientRect();
+    if (rect.width * rect.height >= innerWidth * innerHeight / 2) return video;
+  }
+  return null;
+}
+
+let stepping = null; // the key being held back, for its keyup too
+window.addEventListener("keydown", (event) => {
+  if (event.keyCode !== FAST_FORWARD && event.keyCode !== REWIND) return;
+  const video = onDemandVideo();
+  if (!video) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  stepping = event.keyCode;
+  const sign = event.keyCode === FAST_FORWARD ? 1 : -1;
+  video.currentTime = Math.max(0, Math.min(video.duration - 1, video.currentTime + sign * STEP_S));
+}, true);
+for (const type of ["keyup", "keypress"]) {
+  window.addEventListener(type, (event) => {
+    if (stepping === null || (event.keyCode !== stepping && event.charCode !== stepping + 32)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (type === "keyup") stepping = null;
+  }, true);
+}

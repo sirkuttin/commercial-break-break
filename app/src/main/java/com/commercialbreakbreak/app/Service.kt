@@ -130,7 +130,8 @@ data class Service(
                 // No menu key: Back steps out (player, then row, then the top chips) to the side menu.
                 // Sent straight as Escape, so holding Y never leaves the app the way holding Back does.
                 menuKey = KeyEvent.KEYCODE_ESCAPE,
-                // Its welcome screen skip (tubi.js) is a mod (tubi.guestSkip).
+                // One Back leaves its player (tubi-tv.js). Its welcome screen skip (tubi.js) is a mod (tubi.guestSkip).
+                pageAssets = listOf("tubi-tv.js"),
                 // Tubi's mobile site only offers "Play in the App"; its desktop site plays in the page,
                 // and tubi-phone.css narrows its margins to fit a phone.
                 phone = Phone(url = "https://tubitv.com/", pageAssets = listOf("widevine-web.js", "tubi-phone.css"), desktopSite = true, domains = listOf("tubitv.com", "tubi.io", "tubi.video")),

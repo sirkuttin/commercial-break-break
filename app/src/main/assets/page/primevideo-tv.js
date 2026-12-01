@@ -13,6 +13,14 @@ const FOCUSABLE = [
 ].join(",");
 const KEYS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 
+// Signed out, the site opens a "Sign In / Have an account?" pop-up (its sign-in coachmark) under the
+// header on arrival, over the home banner: it took the focus's place and kept the D-pad from the
+// page. The site leaves it closed for a day after it is dismissed, by the time it keeps under this
+// name; set afresh on each page, it stays closed. Signing in stays in the header (Up from the top).
+try {
+  if (location.hostname.endsWith("primevideo.com")) localStorage.setItem("signInCoachmarkDismissedAt", String(Date.now()));
+} catch (err) {}
+
 // A visible ring on whatever has the focus (the site draws none for keyboard focus on most things).
 const style = () => {
   const sheet = new CSSStyleSheet();
@@ -95,20 +103,29 @@ const focusOn = (el) => {
 
 // The candidate nearest [from] in [dir]: mostly in that direction, ranked by distance along it plus
 // twice the sideways offset, so the next item in a row beats one in the row below.
+const HERO = "[data-testid=top-hero], [data-testid=top-hero-wrapper]";
+// The banner's picture is a link the size of the banner: the focus on it is hardly seen, and its
+// buttons (Play, Watchlist, More details) do the same and more.
+const BANNER_LINK = "[data-testid=top-hero] [data-testid=image-link]";
 const next = (from, dir) => {
   const fromHeader = inHeader(from);
   // Up from the top row: the header, if nothing of the page is above.
   if (!fromHeader && dir === "up") return nearest(from, dir, false) || nearest(from, dir, true);
+  // Down from the home page's banner: the first row, not the banner's own small controls (its
+  // page dots, its sound button) or the next banner title's buttons, which kept the focus in it.
+  const hero = !fromHeader && dir === "down" ? from.closest(HERO) : null;
+  if (hero) return nearest(from, dir, false, hero) || nearest(from, dir, false);
   return nearest(from, dir, fromHeader);
 };
 
-const nearest = (from, dir, header) => {
+const nearest = (from, dir, header, outside = null) => {
   const a = from.getBoundingClientRect();
   const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
   let best = null, bestScore = Infinity;
   for (const el of document.querySelectorAll(FOCUSABLE)) {
     if (el === from || from.contains(el) || el.contains(from)) continue;
-    if (!header && inHeader(el)) continue;
+    if ((!header && inHeader(el)) || el.matches(BANNER_LINK)) continue;
+    if (outside && outside.contains(el)) continue;
     const r = visible(el);
     if (!r) continue;
     let along, side;
@@ -132,11 +149,11 @@ const first = () => {
   if (play) return play;
   // A banner title with no Play button: its first button that doesn't buy ("More details").
   for (const el of document.querySelectorAll(ACTIONS)) {
-    if (visible(el) && !isPurchase(el)) return el;
+    if (visible(el) && !isPurchase(el) && !el.matches(BANNER_LINK)) return el;
   }
   let best = null, bestScore = Infinity;
   for (const el of document.querySelectorAll(FOCUSABLE)) {
-    if (inHeader(el)) continue;
+    if (inHeader(el) || el.matches(BANNER_LINK)) continue;
     const r = visible(el);
     if (!r || r.bottom < 0 || r.top > window.innerHeight) continue;
     const score = r.top * 2 + r.left;
@@ -370,8 +387,24 @@ window.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || e.defaultPrevented) return;
   // The player was open as Back was pressed: it has closed itself by now, and that was the step back.
   if (backInPlayer || player()) return;
+  // The player still loading (its spinner, no video yet), which ignored Back: its close button.
+  const shell = document.querySelector("#dv-web-player");
+  if (shell && visible(shell)) {
+    const close = shell.querySelector("[aria-label*=lose i],[data-testid*=close i],button[class*=close i],[class*=closeButton i]");
+    if (close) { close.click(); return; }
+  }
   if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
-  if (typing(document.activeElement)) { document.activeElement.blur(); mark(null); return; }
+  // In a field (Amazon's sign-in page): an empty one goes back at once; one with text in it is
+  // left for the button below it (Continue), so the focus stays where it can be seen.
+  const field = document.activeElement;
+  if (typing(field)) {
+    field.blur();
+    mark(null);
+    if (!(field.value ?? field.textContent ?? "").trim()) { history.back(); return; }
+    const to = next(field, "down") || next(field, "up") || first();
+    if (to && !typing(to)) focusOn(to);
+    return;
+  }
   if (closeDialog()) return;
   history.back();
 });
@@ -388,6 +421,45 @@ document.addEventListener("focusin", (e) => {
 // leaves the focus nowhere). Once per page, and not if the user has already moved the focus.
 // Closing the player (Back) comes back to it too.
 let startedOn = null, autoFocused = null, watching = false;
+let lastPage = null, pageSince = Date.now();
+
+// What had the focus on each page (by its address), to come back to after Back: its link, else
+// its test id and words (the site draws a page anew, so not the element itself).
+const focusedOn = new Map();
+const describeItem = (el) => ({
+  href: el.closest("a[href]")?.getAttribute("href") || null,
+  testid: el.getAttribute("data-testid"),
+  text: label(el).slice(0, 80),
+});
+const recall = () => {
+  const was = focusedOn.get(location.href);
+  if (!was) return null;
+  for (const el of document.querySelectorAll(FOCUSABLE)) {
+    if (inHeader(el) || !visible(el)) continue;
+    const now = describeItem(el);
+    if (was.href ? now.href === was.href : now.testid === was.testid && now.text === was.text) return el;
+  }
+  return null;
+};
+document.addEventListener("focusin", (e) => {
+  const el = e.target instanceof Element ? e.target : null;
+  if (el && el !== document.body && !typing(el) && !inHeader(el)) focusedOn.set(location.href, describeItem(el));
+}, true);
+
+// On a title page with no Play (to rent or buy): its trailer or the watchlist button, else the
+// first item on screen that doesn't spend money.
+const FREE = /\b(trailer|watchlist|play|resume|watch now|more details)\b/i;
+const freeAction = () => {
+  let fallback = null;
+  for (const el of document.querySelectorAll(FOCUSABLE)) {
+    if (inHeader(el) || isPurchase(el)) continue;
+    const r = visible(el);
+    if (!r || r.bottom < 0 || r.top > window.innerHeight) continue;
+    if (FREE.test(label(el))) return el;
+    fallback ??= el;
+  }
+  return fallback;
+};
 const focusPlay = () => {
   if (player()) {
     watching = true;
@@ -398,6 +470,10 @@ const focusPlay = () => {
     startedOn = null;
   }
   const page = location.pathname;
+  if (page !== lastPage) {
+    lastPage = page;
+    pageSince = Date.now();
+  }
   const active = document.activeElement;
   const nowhere = !active || active === document.body || active === document.documentElement;
   // The button it was put on was the stand-in, or was redrawn: put it on the real one.
@@ -410,12 +486,37 @@ const focusPlay = () => {
     }
     return;
   }
-  if (startedOn === page || !/^\/(region\/[^/]+\/)?detail\//.test(page)) return;
+  if (!/^\/(region\/[^/]+\/)?detail\//.test(page)) {
+    // Other pages (home, search results, after Back): whenever the focus is nowhere once they are
+    // drawn (the site redraws, and Back comes to a page with none), it goes back to the item that
+    // had it on this page, else the first one, so it can always be seen. Not a field (that would
+    // open the keyboard).
+    // On the banner's picture link (where the site itself puts the focus): its Play, or its More details.
+    if (active?.matches?.(BANNER_LINK)) {
+      const card = active.closest("li, [data-testid=top-hero-card]");
+      const button = card?.querySelector("[data-testid=play], [data-testid=details-cta]");
+      if (button) focusOn(button);
+      return;
+    }
+    if (!nowhere || Date.now() - pageSince < 1500) return;
+    const el = recall() || first();
+    if (el && !typing(el)) focusOn(el);
+    return;
+  }
+  if (startedOn === page) {
+    // Back to a title page: the item that had the focus.
+    if (nowhere && Date.now() - pageSince >= 1500) {
+      const el = recall();
+      if (el) focusOn(el);
+    }
+    return;
+  }
   if (!nowhere && document.contains(active) && visible(active)) {
     startedOn = page;
     return;
   }
-  const play = playButton();
+  // A title to rent or buy has no Play: a free action (its trailer, the watchlist), never a price.
+  const play = playButton() || (Date.now() - pageSince >= 1500 ? freeAction() : null);
   if (play) {
     startedOn = page;
     autoFocused = play;

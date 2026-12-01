@@ -2,7 +2,7 @@ package com.commercialbreakbreak.app
 
 
 /**
- * Picture-in-picture for a TV service's page (YouTube, Tubi, Pluto TV, Paramount+ in the WebView), as
+ * Picture-in-picture for a TV service's page (YouTube, Tubi, Pluto TV, Paramount+, Prime Video in the WebView), as
  * the app's own player has it ([NativePlayerActivity]): Home (or another app opened over it) while a
  * video plays shrinks the service's screen into a small window in a corner, where it plays on with
  * its sound and shows the video alone (picture-only.js). Expanding the window, or opening the service
@@ -27,7 +27,7 @@ object ServicePip {
     const val MOD = "tv.pictureInPicture"
 
     /** The TV services with a page that plays video: those the setting is shown for. */
-    val SERVICES = setOf("tubi", "youtube", "pluto", "paramount")
+    val SERVICES = setOf("tubi", "youtube", "pluto", "paramount", "primevideo")
 
     /** Android refuses a window shape wider than 2.39:1 or taller than 1:2.39. */
     private const val MAX_RATIO = 2.39

@@ -109,6 +109,11 @@ class NativePlayerActivity : Activity() {
     private var qualityChecked = false
     /** Times the current title played on after its output protection dropped (see onPlayerError). */
     private var outputRecoveries = 0
+    /**
+     * The title went back to the page for lack of the TV's copy protection (HDCP: the TV is off, or
+     * the link doesn't do it): not the player's failure, so it doesn't count towards pausing it.
+     */
+    private var noHdcp = false
     /** A touch screen (a phone or tablet): touch controls, in landscape. */
     private var touch = false
     /** The media session, notification and background play (see [NativePlayerSession]). */
@@ -420,6 +425,24 @@ class NativePlayerActivity : Activity() {
                 handler.postDelayed({ if (!closing && player === p) p.prepare() }, OUTPUT_RECOVERY_MS)
                 return
             }
+            if (outputProtection(error)) {
+                // No HDCP to the TV ("Required output protections are not active": the TV is off, or
+                // the link doesn't do it). Every way of starting asks for the same keys, so trying
+                // again only delays it: the page plays it, saying why once.
+                Cb2Log.w(TAG, "no output protection (HDCP): the page plays ${title.id}")
+                val position = if (started) p.currentPosition else startPosition
+                if (started) savePosition()
+                p.release()
+                player = null
+                if (source.pageCanPlay && title.id == handover?.source?.first?.id) {
+                    noHdcp = true
+                    Toast.makeText(this@NativePlayerActivity, noHdcpNote(), Toast.LENGTH_LONG).show()
+                    close(NativePlayer.Ending.Page(position))
+                } else {
+                    showError("HD needs the TV's copy protection (HDCP), which isn't on. Check that the TV is on and the box is plugged into it directly, then play the title again.")
+                }
+                return
+            }
             if (!started) {
                 // The license or the stream didn't work this way: the next one.
                 p.release()
@@ -623,6 +646,16 @@ class NativePlayerActivity : Activity() {
         root.addView(card, root.childCount - 1, FrameLayout.LayoutParams(dp(520), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
     }
 
+    /** The licence refused the output: no HDCP to the TV (the DRM's "Required output protections are not active"). */
+    private fun outputProtection(error: PlaybackException): Boolean {
+        if (error.errorCode == PlaybackException.ERROR_CODE_DRM_DISALLOWED_OPERATION) return true
+        return generateSequence<Throwable>(error) { it.cause }.take(5)
+            .any { it.message?.contains("output protection", ignoreCase = true) == true }
+    }
+
+    /** The one note when HD can't play for lack of HDCP, and the page's own player takes over. */
+    private fun noHdcpNote() = "HD needs the TV's copy protection (HDCP); playing in ${source.serviceName}'s own player."
+
     // ---- Closing ----
 
     /** Closes the player; the page hears how it ended as it shows again (see [NativePlayer]). */
@@ -634,7 +667,7 @@ class NativePlayerActivity : Activity() {
         source.progress?.close()
         // Remembered: a hand-back to the page counts towards pausing the player for the service, a
         // title that played starts afresh (see PlayerFailures).
-        if (ending is NativePlayer.Ending.Page && source.pageCanPlay) PlayerFailures.failed(this, source.service)
+        if (ending is NativePlayer.Ending.Page && source.pageCanPlay && !noHdcp) PlayerFailures.failed(this, source.service)
         else if (started) PlayerFailures.succeeded(this, source.service)
         handover?.let { NativePlayer.end(it, ending) }
         // Closed: nothing is left to bring back, and nothing out of sight for a service to close.

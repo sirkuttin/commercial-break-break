@@ -39,6 +39,7 @@ class PickerActivity : Activity() {
     private lateinit var root: FrameLayout
     private var menu: View? = null // a service's sheet (see showMenu)
     private var menuTile: Tile? = null // whose it is
+    private var hintLine: View? = null // the line under the tiles, hidden while a sheet is up
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -157,6 +158,9 @@ class PickerActivity : Activity() {
         val report = Look.button(this, "Report a problem", primary = false) { ReportActivity.open(this) }
             .apply { id = View.generateViewId() }
         val buttons = listOf(choose, check, controller, report)
+        // The ends of the row stay put (Right from the last button found the nearest tile up there).
+        report.nextFocusRightId = report.id
+        choose.nextFocusLeftId = choose.id
 
         val shown = ServiceChoice.tvChosen(this)
         // Gaps that keep four tiles inside the safe area; fewer get more room.
@@ -179,6 +183,7 @@ class PickerActivity : Activity() {
         }
         // The remote's line; with a controller, the same with its buttons (see ButtonHints.PICKER_LINE).
         val hint = ButtonHints.pickerLine(PickerHintLine(this))
+        hintLine = hint
         val slot = FrameLayout(this)
         updateSlot = slot
 
@@ -236,30 +241,29 @@ class PickerActivity : Activity() {
         )
         val sheet = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
             background = Look.rounded(Look.SHEET, Look.dpf(context, 14f), dp(1), Color.rgb(0x44, 0x44, 0x44))
             elevation = dp(16).toFloat()
             addView(Look.text(context, tile.name, 18f, bold = true).apply { setPadding(dp(4), dp(2), dp(4), dp(2)) })
             for (option in options) {
-                addView(option, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
+                addView(option, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)).apply { topMargin = dp(6) })
             }
         }
         val overlay = FrameLayout(this).apply {
             isClickable = true // touches don't reach the tiles behind
             addView(sheet, FrameLayout.LayoutParams(dp(SHEET_WIDTH), FrameLayout.LayoutParams.WRAP_CONTENT))
         }
-        // Beside the tile: to its right if there is room inside the safe area, else to its left.
+        // Under the tile, over the line of hints (hidden meanwhile) and above the buttons, lined up
+        // with the tile inside the safe area: beside it, it covered the next tiles and cut the line.
         val at = IntArray(2).also { card.getLocationInWindow(it) }
         val from = IntArray(2).also { root.getLocationInWindow(it) }
         val left = at[0] - from[0]
-        val top = at[1] - from[1]
+        val bottom = at[1] - from[1] + (card.height * card.scaleY).toInt()
         val side = dp(Look.SAFE_SIDE)
-        val x = when {
-            left + card.width + dp(16) + dp(SHEET_WIDTH) <= root.width - side -> left + card.width + dp(16)
-            left - dp(16) - dp(SHEET_WIDTH) >= side -> left - dp(16) - dp(SHEET_WIDTH)
-            else -> root.width - side - dp(SHEET_WIDTH)
-        }
-        (sheet.layoutParams as FrameLayout.LayoutParams).setMargins(x, top.coerceAtLeast(dp(Look.SAFE_TOP)), 0, 0)
+        val x = left.coerceIn(side, (root.width - side - dp(SHEET_WIDTH)).coerceAtLeast(side))
+        val y = (bottom + dp(6)).coerceAtMost(root.height - dp(SHEET_HEIGHT) - dp(8))
+        (sheet.layoutParams as FrameLayout.LayoutParams).setMargins(x, y, 0, 0)
+        hintLine?.visibility = View.INVISIBLE
         content.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         root.addView(overlay, root.indexOfChild(hints))
         menu = overlay
@@ -272,6 +276,7 @@ class PickerActivity : Activity() {
         val overlay = menu ?: return
         menu = null
         root.removeView(overlay)
+        hintLine?.visibility = View.VISIBLE
         content.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         if (setup == null) {
             hints.setScreen(ButtonHints.pickerScreen())
@@ -310,14 +315,17 @@ class PickerActivity : Activity() {
         val frame = FrameLayout(context).apply {
             setPadding(dp(RING), dp(RING), dp(RING), dp(RING))
             addView(picture, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            // A service added since the user last chose: "New" until the picker is left.
-            if (tile.id in newTiles) addView(Look.newBadge(context), Look.newBadgeParams(context).apply {
-                leftMargin += dp(RING); bottomMargin += dp(RING)
-            })
         }
         addView(frame, LinearLayout.LayoutParams(dp(tileWidth + 2 * RING), dp(tileWidth * 9 / 16 + 2 * RING)))
-        addView(Look.text(context, tile.name, 18f).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) },
-            params(top = 0).apply { marginStart = dp(RING) })
+        // The name, and for a service added since the user last chose "New" beside it until the
+        // picker is left (on the picture it covered part of Prime Video's logo).
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(Look.text(context, tile.name, 18f).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) })
+            if (tile.id in newTiles) addView(Look.newBadge(context), LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
+        }, params(top = 0).apply { marginStart = dp(RING) })
         val ring = Look.rounded(Color.TRANSPARENT, Look.dpf(context, 13f), dp(4), Color.WHITE)
         setOnFocusChangeListener { v, on ->
             frame.background = if (on) ring else null
@@ -473,5 +481,6 @@ class PickerActivity : Activity() {
         const val TILE_WIDTH = 200
         const val RING = 6 // dp: the focus ring (4) and its gap to the picture (2)
         const val SHEET_WIDTH = 300
+        const val SHEET_HEIGHT = 182 // dp, about: its name and three 40 dp options, between the tiles and the buttons
     }
 }
