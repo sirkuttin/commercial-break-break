@@ -303,6 +303,14 @@ object Mods {
             summary = "In the live guide, the categories move at once; the channels load where you stop.",
             tvAssets = listOf("pluto-categories.js"),
         ),
+        // pluto-guide.js: Pluto's idle timer no longer hides the live guide, and Back in
+        // full-screen live TV brings the guide back on the category you left.
+        Mod(
+            id = "pluto.keepGuide", services = setOf("pluto"), phone = false, group = Group.LOOK,
+            title = "Keep the live guide open",
+            summary = "The live guide stays until you leave it; Back from full-screen live TV opens it again.",
+            tvAssets = listOf("pluto-guide.js"),
+        ),
 
         // Playback.
         Mod(

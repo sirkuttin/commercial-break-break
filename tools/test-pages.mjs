@@ -444,6 +444,52 @@ test("pluto-categories: keys outside the category list are Pluto's", async () =>
   same(plutoKeys, ["ArrowDown"]);
 });
 
+// ---- pluto-guide.js ----------------------------------------------------------------------------
+
+test("pluto-guide: Pluto's idle timer doesn't hide the guide while it is shown, and runs once it isn't", async () => {
+  const p = await newPage({ url: PLUTO_TV, html: PLUTO_CATEGORIES });
+  p.run(script("pluto-guide.js"), { "pluto.keepGuide": {} });
+  // Pluto's focus manager restarts its debounced hide from a focus-changed listener.
+  const hides = [];
+  p.eval("(log) => { const callOnFocusChangedHandlers = () => setTimeout(() => log.push('hide'), 12500); callOnFocusChangedHandlers(); }")(hides);
+  await p.clock.advance(13000);
+  same(hides, []);
+  same(p.acted(), ["pluto.keepGuide"]);
+  // Other timers are Pluto's as before.
+  p.eval("(log) => setTimeout(() => log.push('other'), 12500)")(hides);
+  await p.clock.advance(13000);
+  same(hides, ["other"]);
+  // With the guide gone (full-screen live TV), the hide goes ahead.
+  p.document.querySelector('[data-fcsid="epg-category-list"]').remove();
+  p.eval("(log) => { const callOnFocusChangedHandlers = () => setTimeout(() => log.push('hide'), 12500); callOnFocusChangedHandlers(); }")(hides);
+  await p.clock.advance(13000);
+  same(hides, ["other", "hide"]);
+});
+
+test("pluto-guide: Back in full-screen live TV that doesn't bring the guide back is sent again", async () => {
+  const p = await newPage({ url: PLUTO_TV, html: '<div id="root"><div data-testid="videoPlayer"></div><div data-testid="live-overlay-controls"></div></div>' });
+  const sent = [];
+  p.document.addEventListener("keydown", (e) => { if (!e.isTrusted) sent.push(e.keyCode); });
+  p.run(script("pluto-guide.js"), { "pluto.keepGuide": {} });
+  const { KeyboardEvent } = await import(new URL(`./page-tests/fake-dom.mjs?page=${fresh}`, import.meta.url));
+  p.document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true, cancelable: true, isTrusted: true }));
+  await p.clock.advance(800);
+  same(sent, [27]);
+  await p.clock.advance(3000);
+  same(sent, [27, 27, 27]);
+});
+
+test("pluto-guide: Back elsewhere (the guide shown) is left to Pluto", async () => {
+  const p = await newPage({ url: PLUTO_TV, html: PLUTO_CATEGORIES + '<div data-testid="videoPlayer"></div>' });
+  const sent = [];
+  p.document.addEventListener("keydown", (e) => { if (!e.isTrusted) sent.push(e.keyCode); });
+  p.run(script("pluto-guide.js"), { "pluto.keepGuide": {} });
+  const { KeyboardEvent } = await import(new URL(`./page-tests/fake-dom.mjs?page=${fresh}`, import.meta.url));
+  p.document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true, cancelable: true, isTrusted: true }));
+  await p.clock.advance(3000);
+  same(sent, []);
+});
+
 test("pluto-welcome: the watch ends after a minute", async () => {
   const p = await newPage({ url: PLUTO_TV, html: fixture("pluto-home.html") });
   p.run(script("pluto-welcome.js"), { "pluto.skipWelcome": {} });
