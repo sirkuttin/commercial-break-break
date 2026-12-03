@@ -130,10 +130,10 @@ data class Service(
                 // No menu key: Back steps out (player, then row, then the top chips) to the side menu.
                 // Sent straight as Escape, so holding Y never leaves the app the way holding Back does.
                 menuKey = KeyEvent.KEYCODE_ESCAPE,
-                // One Back leaves its player and Left and Right seek 10 s (tubi-tv.js); Back at the top
+                // One Back leaves its player (tubi-tv.js); Left and Right seek 10 s (seek-keys.js); Back at the top
                 // leaves to the picker rather than asking to exit (exit-dialog.js). Its welcome screen
                 // skip (tubi.js) is a mod (tubi.guestSkip).
-                pageAssets = listOf("tubi-tv.js", "exit-dialog.js"),
+                pageAssets = listOf("tubi-tv.js", "seek-keys.js", "exit-dialog.js"),
                 // Tubi's mobile site only offers "Play in the App"; its desktop site plays in the page,
                 // and tubi-phone.css narrows its margins to fit a phone.
                 phone = Phone(url = "https://tubitv.com/", pageAssets = listOf("widevine-web.js", "tubi-phone.css"), desktopSite = true, domains = listOf("tubitv.com", "tubi.io", "tubi.video")),
@@ -150,8 +150,8 @@ data class Service(
                 backKey = KeyEvent.KEYCODE_ESCAPE,
                 // Opens search with the sidebar menu (youtube-keys.js gives it the keyCode YouTube expects).
                 menuKey = KeyEvent.KEYCODE_SEARCH,
-                // Ad removal, SponsorBlock and the chapters shortcut are mods (see Mods).
-                pageAssets = listOf("youtube-media.js", "youtube-keys.js", "viewport.js"),
+                // Left and Right seek 10 s (seek-keys.js). Ad removal, SponsorBlock and the chapters shortcut are mods (see Mods).
+                pageAssets = listOf("youtube-media.js", "youtube-keys.js", "seek-keys.js", "viewport.js"),
                 // youtube-media.js answers the TV app's Cobalt-style video capability queries from these.
                 videoDecoders = true,
                 // Its chapter list is otherwise eleven presses away, through the video's description.

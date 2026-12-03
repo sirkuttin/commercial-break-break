@@ -1159,18 +1159,20 @@ test("tubi-tv: Back elsewhere (a title page, the live guide, a trailer) is Tubi'
   }
 });
 
-// The player's own keys: Left, Right, Rewind and Fast forward seek 10 s (the page's own stay while its controls show).
+// ---- seek-keys.js ------------------------------------------------------------------------------
+
+// Left, Right, Rewind and Fast forward seek 10 s in a player (the page's own stay while its controls show).
 const TUBI_PLAYER = "https://ott-firetv-hyb.tubitv.com/ott/player/100012345";
 
 async function tubiPlayer(url, { duration = 3000, controls = false } = {}) {
   const html = '<video src="blob:x"></video>' + (controls ? '<span id="left">00:10</span><span id="right">-49:50</span>' : "");
   const p = await newPage({ url, html });
+  p.window.innerWidth = 200;
   p.window.innerHeight = 50;
-  p.window.history = { length: 3, back() {} };
   const video = p.document.querySelector("video");
   video.duration = duration;
   video.currentTime = 100;
-  p.run(script("tubi-tv.js"));
+  p.run(script("seek-keys.js"));
   let page = 0;
   p.window.addEventListener("keydown", () => page++);
   const key = (keyCode, repeat = false, type = "keydown") => {
@@ -1183,7 +1185,7 @@ async function tubiPlayer(url, { duration = 3000, controls = false } = {}) {
   return { p, video, key, note, pageKeys: () => page };
 }
 
-test("tubi-tv: Right and Left seek 10 seconds, shown as a note, and the video jumps a moment later", async () => {
+test("seek-keys: Right and Left seek 10 seconds, shown as a note, and the video jumps a moment later", async () => {
   const { p, video, key, note, pageKeys } = await tubiPlayer(TUBI_PLAYER);
   key(39);
   assert.equal(video.currentTime, 100, "not at once");
@@ -1197,7 +1199,7 @@ test("tubi-tv: Right and Left seek 10 seconds, shown as a note, and the video ju
   assert.equal(pageKeys(), 0, "Tubi's own scan never starts");
 });
 
-test("tubi-tv: Rewind and Fast forward seek 10 seconds as Left and Right do, with Tubi's controls shown too", async () => {
+test("seek-keys: Rewind and Fast forward seek 10 seconds as Left and Right do, with Tubi's controls shown too", async () => {
   const { p, video, key } = await tubiPlayer(TUBI_PLAYER, { controls: true });
   key(228);
   await p.clock.advance(600);
@@ -1207,7 +1209,7 @@ test("tubi-tv: Rewind and Fast forward seek 10 seconds as Left and Right do, wit
   assert.equal(video.currentTime, 100);
 });
 
-test("tubi-tv: a held key steps on, 30 s once held a while, and its keyup is Tubi's no more than its keydown", async () => {
+test("seek-keys: a held key steps on, 30 s once held a while, and its keyup is Tubi's no more than its keydown", async () => {
   const { p, video, key } = await tubiPlayer(TUBI_PLAYER);
   key(39);
   for (let i = 0; i < 8; i++) {
@@ -1220,7 +1222,7 @@ test("tubi-tv: a held key steps on, 30 s once held a while, and its keyup is Tub
   assert.equal(video.currentTime, 100 + 10 + 5 * 10 + 3 * 30);
 });
 
-test("tubi-tv: a seek stays inside the film", async () => {
+test("seek-keys: a seek stays inside the film", async () => {
   const { p, video, key } = await tubiPlayer(TUBI_PLAYER, { duration: 105 });
   key(39);
   await p.clock.advance(600);
@@ -1231,7 +1233,7 @@ test("tubi-tv: a seek stays inside the film", async () => {
   assert.equal(video.currentTime, 0);
 });
 
-test("tubi-tv: Tubi's own arrows move along its controls while they are shown", async () => {
+test("seek-keys: Tubi's own arrows move along its controls while they are shown", async () => {
   const { video, key, pageKeys } = await tubiPlayer(TUBI_PLAYER, { controls: true });
   key(39);
   key(37);
@@ -1239,21 +1241,32 @@ test("tubi-tv: Tubi's own arrows move along its controls while they are shown", 
   assert.equal(video.currentTime, 100);
 });
 
-test("tubi-tv: a live channel, a video not ready and other pages keep Tubi's keys", async () => {
-  const live = await tubiPlayer("https://ott-firetv-hyb.tubitv.com/ott/live/400000179");
-  live.key(39);
-  const infinite = await tubiPlayer(TUBI_PLAYER, { duration: Infinity });
-  infinite.key(39);
-  const early = await tubiPlayer(TUBI_PLAYER);
-  early.video.readyState = 0;
-  early.key(39);
-  const title = await tubiPlayer("https://ott-firetv-hyb.tubitv.com/ott/video/100012345");
-  title.key(39);
-  for (const t of [live, infinite, early, title]) {
+test("seek-keys: live TV, a video not ready, a muted or small one (a preview) and a splash keep the page's keys", async () => {
+  const cases = {
+    live: (v) => { v.duration = Infinity; },
+    early: (v) => { v.readyState = 0; },
+    muted: (v) => { v.muted = true; },
+    splash: (v) => { v.currentTime = 0; },
+  };
+  for (const [name, change] of Object.entries(cases)) {
+    const t = await tubiPlayer(TUBI_PLAYER);
+    change(t.video);
+    t.key(39);
     await t.p.clock.advance(600);
-    assert.equal(t.pageKeys(), 1);
-    assert.equal(t.video.currentTime, 100);
+    assert.equal(t.pageKeys(), 1, name);
+    assert.equal(t.video.currentTime, name === "splash" ? 0 : 100, name);
   }
+  const small = await tubiPlayer(TUBI_PLAYER);
+  small.p.window.innerWidth = 400;
+  small.key(39);
+  assert.equal(small.pageKeys(), 1, "a video not filling the screen");
+});
+
+test("seek-keys: YouTube's player seeks the same way", async () => {
+  const { p, video, key } = await tubiPlayer("https://www.youtube.com/tv#/watch?v=aqz-KE-bpKQ");
+  key(39);
+  await p.clock.advance(600);
+  assert.equal(video.currentTime, 110);
 });
 
 // ---- exit-dialog.js ----------------------------------------------------------------------------
