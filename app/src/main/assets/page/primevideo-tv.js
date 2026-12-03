@@ -101,10 +101,12 @@ const mark = (el) => {
   if (el) el.setAttribute("data-cb2-focus", "");
 };
 
-const focusOn = (el) => {
+// [block]: how it is scrolled into view: to the middle for the D-pad's moves, as little as it takes
+// for the focus the page puts itself (so it doesn't scroll the page's banner away on arrival).
+const focusOn = (el, block = "center") => {
   if (!el.matches("a[href],button,input,select,textarea,summary,[tabindex]")) el.setAttribute("tabindex", "-1");
   el.focus({ preventScroll: true });
-  el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+  el.scrollIntoView({ block, inline: "nearest", behavior: "instant" });
   mark(el);
 };
 
@@ -669,6 +671,16 @@ window.addEventListener("keydown", (e) => {
   if (dialog && dialogKey(e, dialog)) return;
   if (!video && (e.key === "Enter" || e.key === " ")) {
     const target = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+    // OK on a title page with the focus nowhere presses its Play or Resume.
+    const play = !target && DETAIL.test(location.pathname) ? playButton() : null;
+    if (play) {
+      heldUp = true;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      focusOn(play, "nearest");
+      if (!e.repeat && purchaseAllowed(play, e)) play.click();
+      return;
+    }
     if (target && !typing(target) && !purchaseAllowed(target, e)) {
       heldUp = true;
       e.preventDefault();
@@ -810,6 +822,7 @@ document.addEventListener("focusin", (e) => {
   const el = e.target instanceof Element ? e.target : null;
 
   mark(el?.tagName === "IFRAME" ? null : el);
+  lastFocusAt = Date.now();
   if (el) holdBanner(el);
   if (armed && armed.el !== el) { armed = null; hideNote(); }
 }, true);
@@ -817,8 +830,9 @@ document.addEventListener("focusin", (e) => {
 // A title page opens with the focus on its Play or Resume button, so OK plays at once (the site
 // leaves the focus nowhere). Once per page, and not if the user has already moved the focus.
 // Closing the player (Back) comes back to it too.
+const DETAIL = /^\/(region\/[^/]+\/)?detail\//;
 let startedOn = null, autoFocused = null, watching = false;
-let lastPage = null, pageSince = Date.now();
+let lastPage = null, pageSince = Date.now(), lastFocusAt = 0;
 
 // What had the focus on each page (by its address), to come back to after Back: its link, else
 // its test id and words (the site draws a page anew, so not the element itself).
@@ -885,6 +899,8 @@ const focusPlay = () => {
   if (page !== lastPage) {
     lastPage = page;
     pageSince = Date.now();
+    startedOn = null;
+    autoFocused = null;
   }
   const active = document.activeElement;
   const nowhere = !active || active === document.body || active === document.documentElement;
@@ -894,11 +910,11 @@ const focusPlay = () => {
     const play = playButton();
     if (play && play !== autoFocused) {
       autoFocused = play;
-      focusOn(play);
+      focusOn(play, "nearest");
     }
     return;
   }
-  if (!/^\/(region\/[^/]+\/)?detail\//.test(page)) {
+  if (!DETAIL.test(page)) {
     // Other pages (home, search results, after Back): whenever the focus is nowhere once they are
     // drawn (the site redraws, and Back comes to a page with none), it goes back to the item that
     // had it on this page, else the first one, so it can always be seen. Not a field (that would
@@ -907,23 +923,30 @@ const focusPlay = () => {
     if (active?.matches?.(BANNER_LINK)) {
       const card = active.closest("li, [data-testid=top-hero-card]");
       const button = card?.querySelector("[data-testid=play], [data-testid=details-cta]");
-      if (button) focusOn(button);
+      if (button) focusOn(button, "nearest");
       return;
     }
     if (!nowhere || Date.now() - pageSince < 1500) return;
-    const el = recall() || first();
-    if (el && !typing(el)) focusOn(el);
+    const was = recall();
+    // The banner's own button is still loading (a spinner for some seconds): give it a moment, else
+    // the first rail's card got the focus and the page scrolled away from the banner.
+    if (!was && document.querySelector(HERO) && !playButton() && Date.now() - pageSince < 3500) return;
+    const el = was || first();
+    if (el && !typing(el)) focusOn(el, "nearest");
     return;
   }
   if (startedOn === page) {
     // Back to a title page: the item that had the focus.
     if (nowhere && Date.now() - pageSince >= 1500) {
       const el = recall();
-      if (el) focusOn(el);
+      if (el) focusOn(el, "nearest");
     }
     return;
   }
-  if (!nowhere && document.contains(active) && visible(active)) {
+  // The focus is the user's if it was put on something since this page came (not one left over
+  // from the page before it, which the site's router hasn't removed yet: that left the title page
+  // with no Play focused, and only a D-pad press to pick it).
+  if (!nowhere && lastFocusAt >= pageSince && document.contains(active) && visible(active)) {
     startedOn = page;
     return;
   }
@@ -932,7 +955,7 @@ const focusPlay = () => {
   if (play) {
     startedOn = page;
     autoFocused = play;
-    focusOn(play);
+    focusOn(play, "nearest");
   }
 };
 setInterval(focusPlay, 500);

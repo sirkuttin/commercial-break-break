@@ -1679,6 +1679,131 @@ test("primevideo-tv: a frame in the page that doesn't have the focus doesn't tak
   await p.clock.advance(2500);
   assert.equal(p.document.activeElement?.tagName, "A", "with the focus it picks its first item as any page");
 });
+// ---- primevideo-tv.js: moving the focus ---------------------------------------------------------
+
+// The home page: the header, the banner (with its arrows and sound button, which the page turns by itself), two rails.
+const PRIME_HOME =
+  '<div id="pv-navigation-bar" data-box="0,0,1280,60"><a id="home" href="/" data-box="20,10,60,40">Home</a><a id="movies" href="/m" data-box="100,10,60,40">Movies</a></div>' +
+  '<div data-testid="top-hero" data-box="0,80,1280,300">' +
+  '<button id="larrow" data-testid="left-arrow" aria-label="Move back to title number 1" data-box="0,200,40,60"></button>' +
+  '<a id="play" data-testid="play" href="/detail/H" data-box="60,280,150,50">Watch now</a>' +
+  '<button id="watchlist" aria-label="Add to Watchlist" data-box="220,280,50,50"></button>' +
+  '<button id="mute" aria-label="Unmute" data-box="1200,100,40,40"></button>' +
+  '<button id="rarrow" data-testid="right-arrow" aria-label="Move forward to title number 2" data-box="1240,200,40,60"></button>' +
+  "</div>" +
+  '<a id="c1" href="/detail/1" data-box="60,400,200,120">One</a><a id="c2" href="/detail/2" data-box="300,400,200,120">Two</a><a id="c3" href="/detail/3" data-box="540,400,200,120">Three</a>' +
+  '<a id="d1" href="/detail/4" data-box="60,560,200,120">Four</a><a id="d2" href="/detail/5" data-box="300,560,200,120">Five</a>';
+
+async function primeHomeFocus(start) {
+  const t = await primeTvPage(PRIME_HOME);
+  t.p.document.querySelector(`#${start}`).focus();
+  const at = () => t.p.document.activeElement?.id;
+  const go = (...keys) => keys.forEach((k) => t.press(k));
+  return { ...t, at, go };
+}
+
+test("primevideo-tv: Right and Left stay in the row, and stop at its ends", async () => {
+  const { go, at } = await primeHomeFocus("c1");
+  go("ArrowLeft");
+  assert.equal(at(), "c1", "no further left");
+  go("ArrowRight", "ArrowRight");
+  assert.equal(at(), "c3");
+  go("ArrowRight", "ArrowRight", "ArrowRight");
+  assert.equal(at(), "c3", "the row's end: not the row below, nor the banner's arrow");
+});
+
+test("primevideo-tv: Up and Down go to what is above and below", async () => {
+  const { go, at } = await primeHomeFocus("c1");
+  go("ArrowDown");
+  assert.equal(at(), "d1");
+  go("ArrowUp", "ArrowUp");
+  assert.equal(at(), "play", "the banner's Watch now");
+  go("ArrowUp");
+  assert.equal(at(), "movies", "the header, above the banner");
+  go("ArrowDown");
+  assert.equal(at(), "play");
+});
+
+test("primevideo-tv: from the end of a short row Down takes the nearest below", async () => {
+  const { go, at } = await primeHomeFocus("c3");
+  go("ArrowDown");
+  assert.equal(at(), "d2");
+});
+
+test("primevideo-tv: the banner's arrows and sound button are not in the way", async () => {
+  const { go, at } = await primeHomeFocus("play");
+  go("ArrowLeft");
+  assert.equal(at(), "play", "not the banner's back arrow");
+  go("ArrowRight");
+  assert.equal(at(), "watchlist");
+  go("ArrowRight", "ArrowRight");
+  assert.equal(at(), "watchlist", "not the forward arrow or the sound button");
+  go("ArrowDown");
+  assert.equal(at(), "c1", "the first rail, not the banner's other controls");
+});
+
+test("primevideo-tv: the header's Left and Right stay in it", async () => {
+  const { go, at } = await primeHomeFocus("movies");
+  go("ArrowRight");
+  assert.equal(at(), "movies");
+  go("ArrowLeft", "ArrowLeft");
+  assert.equal(at(), "home");
+});
+
+// ---- primevideo-tv.js: a title page's Play -------------------------------------------------------
+
+const PRIME_TITLE = '<a id="resume" data-testid="dp-atf-play-button" aria-disabled="false" href="/gp/video/detail/x/ref=play" data-box="44,490,372,62"><span>Resume S1 E8</span></a><button id="trailer" data-box="44,300,100,60">Trailer</button>';
+
+test("primevideo-tv: a title page puts the focus on Play even if the page before still had one, and again on the way back", async () => {
+  const t = await primeTvPage('<a id="card" href="/detail/X" data-box="60,400,200,120">Card</a>');
+  const { p } = t;
+  p.document.querySelector("#card").focus();
+  await p.clock.advance(600);
+  // The site's router: the title page is drawn, the address changes, the old focus is still there for a moment.
+  p.window.location.pathname = "/detail/X";
+  const dom = await import(new URL(`./page-tests/fake-dom.mjs?page=${fresh}`, import.meta.url));
+  dom.parseInto(p.document.body, PRIME_TITLE);
+  await p.clock.advance(600);
+  assert.equal(p.document.activeElement.id, "resume", "Play has the focus");
+  // Back to the home page, and in again.
+  p.window.location.pathname = "/";
+  p.document.querySelector("#resume").remove();
+  p.document.querySelector("#trailer").remove();
+  p.document.activeElement = null;
+  await p.clock.advance(2500);
+  p.window.location.pathname = "/detail/X";
+  dom.parseInto(p.document.body, PRIME_TITLE);
+  p.document.activeElement = p.document.querySelector("#card");
+  await p.clock.advance(600);
+  assert.equal(p.document.activeElement.id, "resume", "the second visit too");
+});
+
+test("primevideo-tv: the user's own focus on a title page is left where it is", async () => {
+  const t = await primeTvPage("");
+  const { p } = t;
+  p.window.location.pathname = "/detail/X";
+  const dom = await import(new URL(`./page-tests/fake-dom.mjs?page=${fresh}`, import.meta.url));
+  dom.parseInto(p.document.body, PRIME_TITLE.replace("data-testid", "data-x"));
+  await p.clock.advance(600);
+  const trailer = p.document.querySelector("#trailer");
+  trailer.focus();
+  trailer.dispatchEvent(new dom.Event("focusin", { bubbles: true }));
+  p.document.querySelector("#resume").setAttribute("data-testid", "dp-atf-play-button");
+  await p.clock.advance(3000);
+  assert.equal(p.document.activeElement.id, "trailer");
+});
+
+test("primevideo-tv: OK on a title page with the focus nowhere presses Play", async () => {
+  const t = await primeTvPage(PRIME_TITLE);
+  const { p } = t;
+  p.window.location.pathname = "/detail/X";
+  const clicks = [];
+  p.document.querySelector("#resume").addEventListener("click", () => clicks.push("play"));
+  const ok = t.press("Enter");
+  same(clicks, ["play"]);
+  assert.equal(ok.defaultPrevented, true);
+  assert.equal(p.document.activeElement.id, "resume");
+});
 // ---- Run ---------------------------------------------------------------------------------------
 
 const only = process.argv[2];
