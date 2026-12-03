@@ -406,6 +406,22 @@ const hideBar = () => {
   mark(null);
 };
 
+// Previews: the muted trailers that start by themselves in the home page's banner and behind a title
+// page's buttons. They cost the TV a lot (about 36% of the browser's CPU, against 6% without) and
+// the title page's trailer mode hid its details. Only the player's own video plays: a muted video
+// that is on the page but not in the player is paused, and told to play, it doesn't.
+const isPreview = (v) => v.isConnected && v.muted && !v.closest(PLAYER);
+const playVideo = HTMLMediaElement.prototype.play;
+HTMLMediaElement.prototype.play = function () {
+  if (this instanceof HTMLVideoElement && isPreview(this)) return Promise.resolve();
+  return playVideo.apply(this, arguments);
+};
+const stopPreviews = () => {
+  for (const v of document.querySelectorAll("video")) {
+    if (!v.paused && isPreview(v)) v.pause();
+  }
+};
+
 let pauseNote = null;
 const syncPauseNote = () => {
   const v = player();
@@ -875,6 +891,7 @@ const focusPlay = () => {
   // A frame in the page that doesn't have the focus leaves it where it is (it took the focus back from the page's tab).
   if (inFrame && !document.hasFocus()) return;
   syncPauseNote();
+  stopPreviews();
   // A dialog has the focus on its button, so that it can be seen and OK presses it.
   const dialog = openDialog();
   if (dialog) {

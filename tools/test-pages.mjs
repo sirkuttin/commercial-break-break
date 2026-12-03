@@ -1804,6 +1804,39 @@ test("primevideo-tv: OK on a title page with the focus nowhere presses Play", as
   assert.equal(ok.defaultPrevented, true);
   assert.equal(p.document.activeElement.id, "resume");
 });
+// ---- primevideo-tv.js: previews -----------------------------------------------------------------
+
+test("primevideo-tv: muted previews on the page don't play; the player's video and unmuted ones do", async () => {
+  const t = await primeTvPage('<div id="hero"><video id="preview"></video></div><div id="dv-web-player" data-box="0,0,1280,720"><video id="main"></video></div><video id="loud"></video>');
+  const { p } = t;
+  const preview = p.document.querySelector("#preview");
+  preview.muted = true;
+  await preview.play();
+  assert.equal(preview.paused, true, "a muted preview outside the player is not started");
+  // The player's own video, even if it starts muted, and a video that isn't muted.
+  const main = p.document.querySelector("#main");
+  main.muted = true;
+  await main.play();
+  assert.equal(main.paused, false);
+  const loud = p.document.querySelector("#loud");
+  await loud.play();
+  assert.equal(loud.paused, false);
+  // One that plays already when the script gets to it is stopped by the next tick.
+  p.document.querySelector("#preview").muted = false;
+  await preview.play();
+  preview.muted = true;
+  await p.clock.advance(600);
+  assert.equal(preview.paused, true);
+  assert.equal(main.paused, false, "and the player's keeps playing");
+});
+
+test("primevideo-tv: a video made apart from the page plays (the player may start it before it is added)", async () => {
+  const t = await primeTvPage("");
+  const video = t.p.document.createElement("video");
+  video.muted = true;
+  await video.play();
+  assert.equal(video.paused, false);
+});
 // ---- Run ---------------------------------------------------------------------------------------
 
 const only = process.argv[2];
