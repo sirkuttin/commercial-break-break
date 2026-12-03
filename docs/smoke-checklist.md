@@ -36,7 +36,7 @@ The release app only updates from the published release, so until the candidate 
 - [ ] **Tubi:** play a movie 30 s: starts without an ad; Back.
 - [ ] **Paramount+:** play an episode under a minute: opens in the app's player (TV boxes with hardware Widevine), no ad break; **Home** puts it in picture-in-picture; open Paramount+ CB² again: full screen; Back closes it to the title's page.
 - [ ] Live TV in Pluto plays in Pluto's own player.
-- [ ] **Remote, same in every service:** in a playing video Left and Right jump 10 s (the target shown; held, they step on), Rewind and Fast forward the same, Up shows the controls, Volume only changes the system volume; Back at the top of Tubi, Pluto TV and Paramount+ leaves to the picker in one press (no 'exit?' question). In the HD player Back hides the controls first, then closes.
+- [ ] **Remote, each service as itself:** the same remote button means the same intent in every service, and the service answers it as it does itself: in a playing Tubi video Left and Right seek as Tubi does, Up shows the controls, Volume only changes the system volume; Back at the top of Tubi, Pluto TV and Paramount+ leaves to the picker in one press (no 'exit?' question). Each of Stop, Next, Previous and Play/pause pressed once leaves the TV's CPU normal (no key loop; `adb logcat` shows at most two `MediaSessionService ... Sending KeyEvent` lines per press). In the HD player Back hides the controls first, then closes.
 
 **Controller (3 min)**
 

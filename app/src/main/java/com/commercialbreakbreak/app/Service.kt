@@ -59,10 +59,10 @@ data class Service(
     /** TV: further origins whose pages get [pageAssets] (the service's sign-in pages on another domain). */
     val otherOrigins: List<String> = emptyList(),
     /**
-     * TV: false keeps the service as it was before the shared TV rules of 0.9.4 (see [MediaKeys]): the
-     * media keys go to the page as they are, the screen stays on for the whole visit, and an
-     * "error cache missed" page is left alone. (A media key is still always taken by the screen: left
-     * to Android it loops.)
+     * TV: false keeps the service as it was before 0.9.4's two rules for every TV service: the screen
+     * stays on for the whole visit rather than only while a video plays, and an "error cache missed"
+     * page is left alone rather than replaced by the service's home. (Not about keys: no service has
+     * rules of its own for the remote's, see [MediaKeys].)
      */
     val sharedTvRules: Boolean = true,
 ) {
@@ -137,10 +137,9 @@ data class Service(
                 // No menu key: Back steps out (player, then row, then the top chips) to the side menu.
                 // Sent straight as Escape, so holding Y never leaves the app the way holding Back does.
                 menuKey = KeyEvent.KEYCODE_ESCAPE,
-                // One Back leaves its player (tubi-tv.js); Left and Right seek 10 s (seek-keys.js); Back at the top
-                // leaves to the picker rather than asking to exit (exit-dialog.js). Its welcome screen
-                // skip (tubi.js) is a mod (tubi.guestSkip).
-                pageAssets = listOf("tubi-tv.js", "seek-keys.js", "exit-dialog.js"),
+                // One Back leaves its player (tubi-tv.js); Back at the top leaves to the picker rather than
+                // asking to exit (exit-dialog.js). Its welcome screen skip (tubi.js) is a mod (tubi.guestSkip).
+                pageAssets = listOf("tubi-tv.js", "exit-dialog.js"),
                 // Tubi's mobile site only offers "Play in the App"; its desktop site plays in the page,
                 // and tubi-phone.css narrows its margins to fit a phone.
                 phone = Phone(url = "https://tubitv.com/", pageAssets = listOf("widevine-web.js", "tubi-phone.css"), desktopSite = true, domains = listOf("tubitv.com", "tubi.io", "tubi.video")),

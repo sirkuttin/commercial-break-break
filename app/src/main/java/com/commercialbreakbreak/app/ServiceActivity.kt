@@ -71,8 +71,6 @@ abstract class ServiceActivity : Activity() {
     private var heldSelect: KeyEvent? = null
     /** A key whose press opened the chapters: the rest of that press (repeats, release) goes nowhere. */
     private var swallowed: Int? = null
-    /** What each media key being pressed does, decided at its first press (see [mediaKey]). */
-    private val mediaPlans = HashMap<Int, MediaKeys.Plan>()
     /** When each media key was last offered to the page (SystemClock.uptimeMillis), for [mediaOffered]. */
     private val mediaOfferedAt = HashMap<Int, Long>()
     /** The service's mods as its pages were set up with (see [applyMods]). */
@@ -693,7 +691,7 @@ abstract class ServiceActivity : Activity() {
      * (Not for a service without [Service.sharedTvRules]: its screen stays on.)
      */
     private fun keepScreenOn(state: String?) {
-        if (service.sharedTvRules && (state == BROWSE || state == PAUSED)) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if ((state == BROWSE || state == PAUSED) && service.sharedTvRules) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
@@ -784,34 +782,17 @@ abstract class ServiceActivity : Activity() {
 
     /**
      * A media key, always taken: Android hands one the screen leaves to the media session, which is
-     * ours (see [NowPlaying]) and would hand it back here. What it does is [MediaKeys]' rule, decided
-     * at the first press so the repeats and the release go the same way.
+     * ours (see [NowPlaying]) and would hand it back here. The page gets it as pressed, through the
+     * service's key map, and what it does with it is the service's own (see [MediaKeys]).
      */
     private fun mediaKey(event: KeyEvent): Boolean {
         val key = event.keyCode
-        val plan = if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            val chosen = if (service.sharedTvRules) MediaKeys.plan(key, nowPlaying?.latest?.state) else MediaKeys.pageOnly(key)
-            chosen?.also { mediaPlans[key] = it }
-        } else {
-            mediaPlans[key]
-        }
-        if (event.action == KeyEvent.ACTION_UP) mediaPlans.remove(key)
-        when (plan) {
-            is MediaKeys.Plan.Send -> {
-                val sent = service.keyMap[plan.keyCode] ?: plan.keyCode
-                mediaOfferedAt[sent] = SystemClock.uptimeMillis()
-                // The page changes video: the session stays up meanwhile (see NowPlaying.nextAsked).
-                if (plan.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
-                    nowPlaying?.latest?.next == true) nowPlaying?.nextAsked()
-                if (sent == key) super.dispatchKeyEvent(event) else view.dispatchKeyEvent(withKeyCode(event, sent))
-            }
-            MediaKeys.Plan.Leave -> if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                nowPlaying?.pause()
-                view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, service.backKey))
-                view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, service.backKey))
-            }
-            else -> {}
-        }
+        val sent = service.keyMap[key] ?: key
+        mediaOfferedAt[sent] = SystemClock.uptimeMillis()
+        // The page changes video: the session stays up meanwhile (see NowPlaying.nextAsked).
+        if (key == KeyEvent.KEYCODE_MEDIA_NEXT && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+            nowPlaying?.latest?.next == true) nowPlaying?.nextAsked()
+        if (sent == key) super.dispatchKeyEvent(event) else view.dispatchKeyEvent(withKeyCode(event, sent))
         return true
     }
 
