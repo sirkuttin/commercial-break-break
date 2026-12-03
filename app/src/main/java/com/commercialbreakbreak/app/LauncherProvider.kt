@@ -107,7 +107,7 @@ class LauncherProvider : ContentProvider() {
 
     companion object {
         private const val TAG = "CB2launcher"
-        private const val READ_ONLY = "Commercial Break²'s services list is read-only"
+        private const val READ_ONLY = "Commercial Break²'s lists for the launcher are read-only"
         private const val SERVICES = 1
         private const val CONTINUE = 2
 
