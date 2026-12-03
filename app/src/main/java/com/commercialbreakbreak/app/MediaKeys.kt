@@ -49,6 +49,13 @@ object MediaKeys {
 
     fun isMediaKey(keyCode: Int) = keyCode in keys
 
+    /** The app's own player: -1 for the keys that wind back (Rewind, Skip backward), 1 for those that wind on, else 0. */
+    fun seekDirection(keyCode: Int) = when (keyCode) {
+        KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> -1
+        KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> 1
+        else -> 0
+    }
+
     /**
      * What to do with the media key [keyCode] pressed while the page's video is in [state] (a
      * [NowPlaying.Report] state; null before the page reported). Null if it isn't a media key.

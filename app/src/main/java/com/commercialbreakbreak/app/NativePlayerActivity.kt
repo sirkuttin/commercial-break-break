@@ -77,7 +77,7 @@ import java.util.concurrent.Executors
  *
  * On a TV, built for a remote and a controller: OK, Play/Pause, X and Start play and pause; left and
  * right (L1, R1, the media keys) wind back and forward, held to scan; down, Menu or Y open subtitles
- * and audio; Back closes it and returns to the page. Home (or a PiP key) shrinks it into a corner.
+ * and audio; Back hides the controls while they show, else closes it and returns to the page. Home (or a PiP key) shrinks it into a corner.
  * On a phone or tablet, by touch, in landscape: a tap shows the controls (close, subtitles and audio,
  * 10 s back, play/pause, 10 s forward, a seek bar to drag); Back closes; Home goes on in a small window.
  */
@@ -901,33 +901,46 @@ class NativePlayerActivity : Activity() {
         val down = event.action == KeyEvent.ACTION_DOWN
         val press = down && event.repeatCount == 0
         // The subtitles and audio sheet, the next-episode card and the error card are ordinary focusable views.
+        // Every media key is taken here, so none goes on to the media session and back (see MediaKeys).
+        val media = MediaKeys.isMediaKey(key)
         if (sheet != null) {
             if (key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_MENU) {
                 if (press) closeSheet()
                 return true
             }
-            return super.dispatchKeyEvent(event)
+            return media || super.dispatchKeyEvent(event)
         }
         if (nextCard != null || errorCard != null) {
-            if (key == KeyEvent.KEYCODE_BACK) {
+            if (key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_MEDIA_STOP) {
                 if (press) close(NativePlayer.Ending.Done)
                 return true
             }
-            return super.dispatchKeyEvent(event)
+            if (key == KeyEvent.KEYCODE_MEDIA_NEXT && nextCard != null) {
+                if (press) playNext()
+                return true
+            }
+            return media || super.dispatchKeyEvent(event)
         }
+        val direction = MediaKeys.seekDirection(key)
         when (key) {
-            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MEDIA_STOP -> if (press) close(NativePlayer.Ending.Done)
+            // Back hides the controls first (on a TV), then leaves; Stop leaves at once.
+            KeyEvent.KEYCODE_BACK -> if (press) {
+                if (!touch && overlay.visibility == View.VISIBLE) hideOverlay() else close(NativePlayer.Ending.Done)
+            }
+            KeyEvent.KEYCODE_MEDIA_STOP -> if (press) close(NativePlayer.Ending.Done)
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE,
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> if (press) togglePlay()
             KeyEvent.KEYCODE_MEDIA_PLAY -> if (press) player?.play()
             KeyEvent.KEYCODE_MEDIA_PAUSE -> if (press) player?.pause()
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> scan(event, -1)
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> scan(event, 1)
+            KeyEvent.KEYCODE_DPAD_LEFT -> scan(event, -1)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> scan(event, 1)
+            KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+            KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> scan(event, direction)
             KeyEvent.KEYCODE_DPAD_UP -> if (press) showOverlay()
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_CAPTIONS -> if (press) openSheet()
             KeyEvent.KEYCODE_MEDIA_NEXT -> if (press && next != null) playNext()
             KeyEvent.KEYCODE_WINDOW -> if (press) enterPip()
-            else -> return super.dispatchKeyEvent(event)
+            else -> if (!media) return super.dispatchKeyEvent(event) // the other media keys (Previous, ...) do nothing here
         }
         return true
     }
@@ -1371,7 +1384,7 @@ class NativePlayerActivity : Activity() {
      * the last input (see ButtonHints.keys). Start's tap and A also play and pause, the D-pad also winds.
      */
     private fun keysTemplate(playing: Boolean) =
-        "[OK|X] ${if (playing) "Pause" else "Play"}     [◀ ▶|L1 R1] Back / forward (hold to scan)     [▼|Y] Subtitles & audio     [BACK|B] Close"
+        "[OK|X] ${if (playing) "Pause" else "Play"}     [◀ ▶|L1 R1] Back / forward (hold to scan)     [▼|Y] Subtitles & audio     [BACK|B] Hide / close"
 
     /** Once a second: the overlay's times, saving the place now and then, and the next episode near the end. */
     private val tick = object : Runnable {
