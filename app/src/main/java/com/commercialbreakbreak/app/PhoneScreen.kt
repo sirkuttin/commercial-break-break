@@ -161,7 +161,7 @@ class PhoneScreen(
         when {
             video != null -> hideVideo()
             popup.isOpen -> popup.close()
-            view.canGoBack() -> view.goBack()
+            view.canGoBack() -> SignInHistory.step(view)?.let { view.goBackOrForward(it) } ?: activity.finish()
             else -> activity.finish()
         }
     }

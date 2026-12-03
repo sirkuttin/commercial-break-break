@@ -27,6 +27,7 @@ import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -208,6 +209,18 @@ abstract class ServiceActivity : Activity() {
             // Phones: Google refusing to sign in here gets a message rather than its error page.
             override fun onPageFinished(view: WebView, url: String) {
                 if (!tv) phone.pageFinished(url)
+            }
+
+            // Back to a page that was the answer to a form (Amazon's sign-in codes) is not in the cache:
+            // Chrome's "error cache missed" page, which nothing on the screen gets out of. Loads the
+            // service's home instead, a moment later (a load started before the error page is shown
+            // is lost to it), and not if that is what failed, which would go on forever.
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (!request.isForMainFrame || !error.description.contains("CACHE_MISS", ignoreCase = true)) return
+                val failed = request.url.toString()
+                if (failed.trimEnd('/') == service.url.trimEnd('/')) return
+                Cb2Log.w(TAG, "${service.id}: ${failed.take(80)} was not in the cache, loading the home page")
+                view.postDelayed({ if (!isFinishing) view.loadUrl(service.url) }, 500)
             }
 
             // WebView hands keys the page ignored back to Android, which turns an unused Escape into
@@ -440,8 +453,8 @@ abstract class ServiceActivity : Activity() {
     /**
      * Keeps up with what the mods' page scripts report over cb2Mod (the service's own pages only):
      * that a mod acted (`{"acted": id}`, for its health), and on TVs whether the video has a
-     * SponsorBlock highlight (`{"highlight": true|false}`) and Back at the TV app's top level
-     * (`{"leave": true}`: back to the picker).
+     * SponsorBlock highlight (`{"highlight": true|false}`), Back at the TV app's top level
+     * (`{"leave": true}`: back to the picker) and Back a page (`{"back": true}`, see [pageBack]).
      */
     private fun watchMods() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
@@ -455,11 +468,27 @@ abstract class ServiceActivity : Activity() {
                 Cb2Log.i(TAG, "the page asked to leave (Back at its top level)")
                 leave()
             }
+            if (isMainFrame && tv && report.optBoolean("back") && !isFinishing) pageBack()
             // Whether R3 has a SponsorBlock highlight to jump to (youtube.js), for the controller guide.
             if (isMainFrame && report.has("highlight") && report.optBoolean("highlight") != highlight) {
                 highlight = report.optBoolean("highlight")
                 hints?.setScreen(controllerScreen())
             }
+        }
+    }
+
+    /**
+     * Back a page for a page script that has nothing of its own to close (primevideo-tv.js): past
+     * the sign-in pages once signed in, and to the picker from the first page after them (see [SignInHistory]).
+     */
+    private fun pageBack() {
+        val step = runCatching { SignInHistory.step(view) }.getOrNull()
+        if (step == null) {
+            Cb2Log.i(TAG, "${service.id}: Back at the first page, leaving")
+            leave()
+        } else {
+            Cb2Log.i(TAG, "${service.id}: Back ${-step} page(s)")
+            view.goBackOrForward(step)
         }
     }
 
