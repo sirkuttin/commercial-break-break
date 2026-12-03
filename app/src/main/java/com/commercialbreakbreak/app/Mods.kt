@@ -216,6 +216,15 @@ object Mods {
             summary = "No \"Open App\" button or Premium trial offers.",
             phoneAssets = listOf("youtube-ads.js", "youtube-prompts.js", "youtube-prompts.css"),
         ),
+        // The web player's "Open App" button (top bar) and "Get App" tab (bottom bar) are hidden
+        // (spotify-prompts.css), and Your Library, which only offers the app there, opens Liked Songs
+        // (spotify-prompts.js). Unlike ad blocking, it is not something Spotify forbids: on by default.
+        Mod(
+            id = "spotify.appPrompts", services = setOf("spotify"), tv = false, group = Group.ADS,
+            title = "Hide app prompts",
+            summary = "No \"Open App\" or \"Get App\" buttons. Your Library opens your Liked Songs.",
+            phoneAssets = listOf("spotify-prompts.js", "spotify-prompts.css"),
+        ),
         // Spotify's terms forbid blocking its ads and it closes accounts that do, so this stays off
         // until the user chooses it (Requests.kt's Spotify rules apply only while it is on).
         Mod(

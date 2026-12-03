@@ -1,0 +1,11 @@
+/* The "Open App" and "Get App" buttons of Spotify's mobile web player (the mod spotify.appPrompts,
+   phones). Both selectors were read from the player's code (mobile-web-player bundle, Dec 2026);
+   if Spotify renames them, this is the place to adjust.
+   - The top bar's button: data-testid="download-button" ("Open App"), signed out and signed in.
+   - The bottom bar's last tab: a link to /download ("Get App"). Home, Search and Your Library stay
+     (spotify-prompts.js makes Your Library work); the Premium button that replaces it for some
+     accounts is not an app prompt and stays. */
+[data-testid="download-button"],
+[data-testid="bottom-tab-navigation"] a[href$="/download"] {
+  display: none !important;
+}
