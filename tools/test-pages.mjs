@@ -1375,6 +1375,643 @@ test("paramount: live TV keeps the page's own keys", async () => {
   assert.equal(pageKeys(), 1);
 });
 
+// ---- primevideo-tv.js: the player ---------------------------------------------------------------
+
+// The site's control bar (as of 2 Dec 2026): it exists only for a second or two after a mouse moves.
+const PRIME_BAR =
+  '<div id="bar" data-box="0,0,1280,720">' +
+  '<button aria-label="Close player" data-box="26,19,41,41"></button>' +
+  '<button aria-label="Turn on subtitles" data-box="1011,19,41,41"></button>' +
+  '<button aria-label="Mute" data-box="1052,19,41,41"></button>' +
+  '<input type="range" aria-label="Volume" data-box="1056,69,32,151">' +
+  '<button aria-label="Speed: 1x" data-box="1173,19,41,41">1x</button>' +
+  '<input type="range" aria-label="Seek" data-box="87,630,1105,3">' +
+  '<button aria-label="Skip back 10 seconds" data-box="563,655,41,41"></button>' +
+  '<button aria-label="Play" data-box="613,649,54,54"></button>' +
+  '<button aria-label="Skip forward 10 seconds" data-box="677,655,41,41"></button>' +
+  "</div>";
+
+/** A Prime Video page at [url] with primevideo-tv.js (a 1280 by 720 window); [reached]: the keys the site's own handlers get. */
+async function primeTvPage(html = "", url = "https://www.primevideo.com/") {
+  const p = await newPage({ url, html });
+  p.window.innerWidth = 1280;
+  p.window.innerHeight = 720;
+  p.window.Date.now = () => p.clock.now;
+  const dom = await import(new URL(`./page-tests/fake-dom.mjs?page=${fresh}`, import.meta.url));
+  const reached = [];
+  p.document.addEventListener("keydown", (e) => reached.push(e.key));
+  p.run(script("primevideo-tv.js"));
+  const press = (key, init = {}) => {
+    const target = p.document.activeElement || p.document.body;
+    const down = new dom.KeyboardEvent("keydown", { key, ...init });
+    target.dispatchEvent(down);
+    target.dispatchEvent(new dom.KeyboardEvent("keyup", { key, ...init }));
+    return down;
+  };
+  const label = () => p.document.activeElement?.getAttribute("aria-label") ?? p.document.activeElement?.tagName ?? null;
+  const notes = () => p.document.body.children.map((c) => c.textContent).filter(Boolean);
+  return { p, dom, reached, press, label, notes };
+}
+
+/** The player: a playing video, and the site showing its bar for 1.7 s after each mouse move (and, as it does, ignoring other synthetic events). */
+async function primePlayer() {
+  const t = await primeTvPage('<div id="dv-web-player" data-box="0,0,1280,720"><video data-box="0,0,1280,720"></video></div>');
+  const { p, dom } = t;
+  const root = p.document.querySelector("#dv-web-player");
+  const video = p.document.querySelector("video");
+  video.currentTime = 100;
+  video.duration = 3000;
+  await video.play();
+  const site = { moves: 0, timer: 0, volumeKeys: 0 };
+  p.document.addEventListener("mousemove", () => {
+    site.moves++;
+    if (!root.querySelector("#bar")) dom.parseInto(root, PRIME_BAR);
+    p.clock.clear(site.timer);
+    site.timer = p.clock.setTimeout(() => root.querySelector("#bar")?.remove(), 1700);
+  }, true);
+  // The site's own Up and Down: its volume.
+  p.document.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      site.volumeKeys++;
+      video.volume = Math.max(0, video.volume - 0.1);
+    }
+  });
+  const barShown = () => Boolean(root.querySelector("#bar"));
+  const control = (label) => root.querySelector(`[aria-label="${label}"]`);
+  return { ...t, root, video, site, barShown, control };
+}
+
+test("primevideo-tv: OK in the player toggles it and shows the site's bar; a pause says so", async () => {
+  const { p, press, reached, video, barShown, notes } = await primePlayer();
+  const ok = press("Enter");
+  assert.equal(video.paused, true);
+  assert.equal(ok.defaultPrevented, true);
+  assert.ok(barShown(), "the bar is shown");
+  same(reached, [], "the key never reaches the site");
+  assert.ok(notes().some((n) => /Paused/.test(n)), "a visible pause state");
+  press("Enter");
+  assert.equal(video.paused, false);
+  assert.ok(!notes().some((n) => /Paused/.test(n)), "and it goes when playing");
+});
+
+test("primevideo-tv: Up and Down show the bar with the focus on play, and move through it; never the volume", async () => {
+  const { p, press, reached, video, barShown, label, site } = await primePlayer();
+  const up = press("ArrowUp");
+  assert.equal(up.defaultPrevented, true);
+  assert.ok(barShown());
+  await p.clock.advance(150);
+  assert.equal(label(), "Play");
+  press("ArrowUp");
+  assert.equal(label(), "Seek");
+  press("ArrowDown");
+  assert.equal(label(), "Play");
+  press("ArrowDown");
+  assert.equal(label(), "Play", "stays at the edge");
+  press("ArrowRight");
+  assert.equal(label(), "Skip forward 10 seconds");
+  press("ArrowRight");
+  assert.equal(label(), "Skip forward 10 seconds", "stays at the edge");
+  press("ArrowLeft");
+  press("ArrowLeft");
+  assert.equal(label(), "Skip back 10 seconds");
+  same(reached, []);
+  assert.equal(site.volumeKeys, 0);
+  assert.equal(video.volume, 1);
+  assert.equal(video.currentTime, 100, "arrows in the bar don't seek");
+});
+
+test("primevideo-tv: the mute button and volume slider are not in the way, and the volume is held at full", async () => {
+  const { p, press, video, control, label, root } = await primePlayer();
+  press("ArrowUp");
+  await p.clock.advance(150);
+  press("ArrowUp");
+  press("ArrowUp");
+  assert.equal(label(), "Turn on subtitles", "up past the scrub bar, to the top row");
+  press("ArrowRight");
+  assert.equal(label(), "Speed: 1x", "Mute is skipped");
+  press("ArrowLeft");
+  press("ArrowLeft");
+  assert.equal(label(), "Close player", "and the way back");
+  // The site (or its saved setting) turns the volume down or mutes: it is put back.
+  video.volume = 0.3;
+  video.dispatchEvent(new p.window.Event("volumechange"));
+  assert.equal(video.volume, 1);
+  video.muted = true;
+  video.dispatchEvent(new p.window.Event("volumechange"));
+  assert.equal(video.muted, false);
+  assert.ok(control("Mute"), "(it is hidden by the style sheet, not removed)");
+  assert.ok(root);
+});
+
+test("primevideo-tv: a muted preview outside the player keeps its mute", async () => {
+  const { p, press } = await primeTvPage('<div id="hero"><video data-box="0,0,200,100"></video></div>');
+  const preview = p.document.querySelector("video");
+  preview.muted = true;
+  preview.dispatchEvent(new p.window.Event("volumechange"));
+  assert.equal(preview.muted, true);
+  assert.ok(press);
+});
+
+test("primevideo-tv: OK presses the control with the focus, and the focus stays in the bar when the site redraws it", async () => {
+  const { p, press, control, label, video, root, dom } = await primePlayer();
+  press("ArrowUp");
+  await p.clock.advance(150);
+  const clicks = [];
+  control("Play").addEventListener("click", () => {
+    clicks.push("Play");
+    // The site swaps the button for a Pause one.
+    const old = control("Play");
+    old.setAttribute("aria-label", "Pause");
+    const fresh = old.cloneNode ? old : old;
+    fresh.remove();
+    dom.parseInto(root.querySelector("#bar"), '<button aria-label="Pause" data-box="613,649,54,54"></button>');
+  });
+  press("Enter");
+  same(clicks, ["Play"]);
+  assert.equal(video.paused, false, "the key pressed the button, it didn't toggle the video as well");
+  await p.clock.advance(300);
+  assert.equal(label(), "Pause", "the focus went to the new button");
+});
+
+test("primevideo-tv: Left and Right seek 10 seconds each, add up, and show the bar", async () => {
+  const { p, press, video, barShown, reached, notes } = await primePlayer();
+  press("ArrowRight");
+  assert.ok(barShown());
+  assert.ok(notes().some((n) => /1:50/.test(n)), "the target is shown");
+  await p.clock.advance(300);
+  assert.equal(video.currentTime, 100, "not yet");
+  press("ArrowRight");
+  press("ArrowRight");
+  await p.clock.advance(800);
+  assert.equal(video.currentTime, 130);
+  press("ArrowLeft");
+  await p.clock.advance(800);
+  assert.equal(video.currentTime, 120);
+  same(reached, []);
+});
+
+test("primevideo-tv: nothing is seeked in the first 2 seconds of playing, or in the middle of a seek", async () => {
+  const { p, press, video } = await primePlayer();
+  video._playedSeconds = 0.4;
+  press("ArrowRight");
+  await p.clock.advance(1500);
+  assert.equal(video.currentTime, 100, "too early: held back");
+  video._playedSeconds = 2.5;
+  await p.clock.advance(300);
+  assert.equal(video.currentTime, 110, "made once it can be");
+  // Still seeking (no 'seeked' yet): wait.
+  video.seeking = true;
+  press("ArrowRight");
+  await p.clock.advance(1500);
+  assert.equal(video.currentTime, 110);
+  video.seeking = false;
+  await p.clock.advance(300);
+  assert.equal(video.currentTime, 120);
+  // Not enough data yet.
+  video.readyState = 1;
+  press("ArrowLeft");
+  await p.clock.advance(1500);
+  assert.equal(video.currentTime, 120);
+  video.readyState = 4;
+  await p.clock.advance(300);
+  assert.equal(video.currentTime, 110);
+});
+
+test("primevideo-tv: a seek that can't be made is dropped after a while", async () => {
+  const { p, press, video } = await primePlayer();
+  video.readyState = 1;
+  press("ArrowRight");
+  await p.clock.advance(15000);
+  video.readyState = 4;
+  await p.clock.advance(2000);
+  assert.equal(video.currentTime, 100);
+});
+
+test("primevideo-tv: the bar hides 5 seconds after the last key, the mouse kept moving until then", async () => {
+  const { p, press, barShown, site } = await primePlayer();
+  press("ArrowUp");
+  await p.clock.advance(4500);
+  assert.ok(barShown(), "still shown");
+  assert.ok(site.moves >= 4, `the mouse keeps moving (${site.moves})`);
+  press("ArrowRight"); // any key keeps it
+  await p.clock.advance(4500);
+  assert.ok(barShown());
+  await p.clock.advance(3000);
+  assert.ok(!barShown(), "gone");
+  const moves = site.moves;
+  await p.clock.advance(3000);
+  assert.equal(site.moves, moves, "and the mouse stays still");
+});
+
+test("primevideo-tv: Back hides the bar at once; the next Back is the site's (it closes the player)", async () => {
+  const { p, press, reached, root, barShown, label } = await primePlayer();
+  press("ArrowUp");
+  await p.clock.advance(150);
+  assert.equal(label(), "Play");
+  const back = press("Escape");
+  assert.equal(back.defaultPrevented, true);
+  same(reached, []);
+  assert.equal(root.querySelector("#bar").style.getPropertyValue("visibility"), "hidden");
+  assert.notEqual(label(), "Play", "the focus is gone with it");
+  await p.clock.advance(2000);
+  assert.ok(!barShown());
+  press("Escape");
+  same(reached, ["Escape"]);
+});
+
+test("primevideo-tv: Back with a seek being added up cancels the seek", async () => {
+  const { p, press, reached, video, notes } = await primePlayer();
+  press("ArrowRight");
+  press("Escape");
+  await p.clock.advance(2000);
+  assert.equal(video.currentTime, 100);
+  same(reached, []);
+  assert.ok(!notes().some((n) => /1:50/.test(n)));
+});
+
+test("primevideo-tv: a Skip intro button shown without the bar is pressed by OK", async () => {
+  const { p, press, video, dom, root } = await primePlayer();
+  dom.parseInto(root, '<button id="skip" data-box="1000,500,200,60">Skip Intro</button>');
+  const clicks = [];
+  p.document.querySelector("#skip").addEventListener("click", () => clicks.push("skip"));
+  press("Enter");
+  same(clicks, ["skip"]);
+  assert.equal(video.paused, false, "the video plays on");
+});
+// ---- primevideo-tv.js: dialogs and errors -------------------------------------------------------
+
+// The player's error layer ("Video Unavailable", 2 Dec 2026): no role, its help link and an OK button.
+const PRIME_ERROR =
+  '<div id="err" data-box="0,0,1280,720"><div data-box="96,263,439,191">' +
+  '<div tabindex="0" data-box="96,263,439,43"><h2 data-box="96,263,439,43">Video Unavailable</h2></div>' +
+  '<a href="https://www.primevideo.com/help?nodeId=X" data-box="96,345,300,20">www.primevideo.com/help?nodeId=X</a>' +
+  '<button data-box="96,421,40,26">OK</button></div></div>';
+
+test("primevideo-tv: the error layer gets the focus on its OK button; OK presses it, never the video", async () => {
+  const { p, press, reached, video, dom, root, label } = await primePlayer();
+  dom.parseInto(root, PRIME_ERROR);
+  const clicks = [];
+  p.document.querySelector("button").addEventListener("click", () => clicks.push("OK"));
+  await p.clock.advance(600);
+  assert.equal(p.document.activeElement.textContent, "OK", "the button that dismisses it has the focus, not its help link");
+  assert.ok(p.document.activeElement.hasAttribute("data-cb2-focus"), "and a ring");
+  const ok = press("Enter");
+  same(clicks, ["OK"]);
+  assert.equal(ok.defaultPrevented, true);
+  assert.equal(video.paused, false, "the video isn't toggled");
+  same(reached, []);
+  assert.ok(label);
+});
+
+test("primevideo-tv: Back dismisses the error layer (it presses its OK), and the site doesn't see it", async () => {
+  const { p, press, reached, dom, root } = await primePlayer();
+  dom.parseInto(root, PRIME_ERROR);
+  const clicks = [];
+  p.document.querySelector("button").addEventListener("click", () => clicks.push("OK"));
+  const back = press("Escape");
+  same(clicks, ["OK"]);
+  assert.equal(back.defaultPrevented, true);
+  same(reached, []);
+});
+
+test("primevideo-tv: no key goes to the video behind an error: arrows move between its buttons, the volume is left alone", async () => {
+  const { p, press, reached, video, dom, root, site } = await primePlayer();
+  dom.parseInto(root, PRIME_ERROR);
+  await p.clock.advance(600);
+  press("ArrowUp");
+  assert.match(p.document.activeElement.textContent, /help/, "Up: its link");
+  press("ArrowDown");
+  assert.equal(p.document.activeElement.textContent, "OK");
+  press("ArrowRight");
+  press("ArrowLeft");
+  press(" ");
+  assert.equal(p.document.activeElement.textContent, "OK");
+  press("MediaPlayPause", { keyCode: 179 });
+  same(reached, []);
+  assert.equal(site.volumeKeys, 0);
+  assert.equal(video.paused, false);
+  assert.equal(video.currentTime, 100);
+});
+
+test("primevideo-tv: with the error gone the player's keys are back", async () => {
+  const { p, press, video, dom, root } = await primePlayer();
+  dom.parseInto(root, PRIME_ERROR);
+  await p.clock.advance(600);
+  root.querySelector("#err").remove();
+  p.document.activeElement = null;
+  press("Enter");
+  assert.equal(video.paused, true);
+});
+
+test("primevideo-tv: a dialog (sign-in prompt, a confirmation) takes OK and Back too", async () => {
+  const t = await primeTvPage(
+    '<div id="a-page" data-box="0,0,1280,720"><a href="/x" data-box="10,10,100,40">Link behind</a>' +
+    '<div role="dialog" aria-modal="true" data-box="300,200,600,300"><p>Sign in to continue</p>' +
+    '<button id="signin" data-box="320,400,120,40">Sign in</button><button id="cancel" data-box="460,400,120,40">Cancel</button></div></div>');
+  const { p, press, reached } = t;
+  const clicks = [];
+  for (const b of p.document.querySelectorAll("button")) b.addEventListener("click", () => clicks.push(b.id));
+  await p.clock.advance(1600);
+  assert.equal(p.document.activeElement.id, "signin", "the first button has the focus");
+  press("ArrowRight");
+  assert.equal(p.document.activeElement.id, "cancel");
+  press("ArrowLeft");
+  press("ArrowLeft");
+  assert.equal(p.document.activeElement.id, "signin", "the focus stays in the dialog, not the link behind");
+  press("Enter");
+  press("Escape");
+  same(clicks, ["signin", "cancel"]);
+  same(reached, []);
+});
+
+test("primevideo-tv: a pop-up that doesn't have the screen (a banner) is not a dialog", async () => {
+  const t = await primeTvPage(
+    '<div id="a-page" data-box="0,0,1280,720"><a href="/x" data-box="10,10,100,40">Link</a>' +
+    '<div role="dialog" data-box="0,680,1280,40"><button data-box="1100,685,100,30">Accept</button></div></div>');
+  await t.p.clock.advance(1600);
+  assert.notEqual(t.p.document.activeElement?.textContent, "Accept");
+});
+
+test("primevideo-tv: Back closes a notice over the player (bandwidth, standard definition); OK still toggles the video", async () => {
+  const { p, press, reached, video, dom, root } = await primePlayer();
+  dom.parseInto(root, '<div role="alert" data-box="640,370,614,350"><span data-box="660,380,500,60">Your device\'s available bandwidth is too low</span>' +
+    '<button aria-label="Close" data-box="1200,380,30,30"></button><button data-box="680,600,200,40">Don\'t show again</button></div>');
+  const clicks = [];
+  p.document.querySelector("[aria-label=Close]").addEventListener("click", () => clicks.push("close"));
+  press("Escape");
+  same(clicks, ["close"]);
+  press("Enter");
+  assert.equal(video.paused, true, "OK is the video's");
+  same(reached, []);
+});
+// ---- primevideo-tv.js: Back ---------------------------------------------------------------------
+
+const backs = (p) => p.posted.cb2Mod.filter((m) => JSON.parse(m).back).length;
+
+/** The home page with the header's search button and box (open, with its text field) and a card. */
+const PRIME_SEARCH =
+  '<div id="pv-navigation-bar" data-box="0,0,1280,90"><button data-testid="pv-nav-search-dropdown-trigger" aria-label="Search Prime Video" data-box="1080,12,39,37"></button>' +
+  '<div data-testid="pv-nav-search-dropdown-content" data-box="275,49,747,124"><input type="search" data-box="300,60,600,50"></div></div>' +
+  '<a href="/detail/1" data-box="66,300,400,200">A card</a>';
+
+function primeSearchPage(t) {
+  const trigger = t.p.document.querySelector("[data-testid=pv-nav-search-dropdown-trigger]");
+  const box = t.p.document.querySelector("[data-testid=pv-nav-search-dropdown-content]");
+  // The site: its button toggles the box.
+  trigger.addEventListener("click", () => (box.hasAttribute("aria-hidden") ? box.removeAttribute("aria-hidden") : box.setAttribute("aria-hidden", "true")));
+  return { trigger, box, field: t.p.document.querySelector("input") };
+}
+
+test("primevideo-tv: Back in the search box with text closes it and puts the focus on its button, in one press", async () => {
+  const t = await primeTvPage(PRIME_SEARCH);
+  const { trigger, box, field } = primeSearchPage(t);
+  field.value = "dx";
+  field.focus();
+  t.press("Escape");
+  await t.p.clock.advance(400);
+  assert.ok(box.hasAttribute("aria-hidden"), "closed");
+  assert.equal(t.p.document.activeElement, trigger, "the focus is on the search button, not on a card behind it");
+  assert.equal(backs(t.p), 0, "and Back hasn't left the page");
+  // The next Back is the page's: up a level, or out.
+  t.press("Escape");
+  assert.equal(backs(t.p), 1);
+});
+
+test("primevideo-tv: Back with the search box open and nothing typed closes it too", async () => {
+  const t = await primeTvPage(PRIME_SEARCH);
+  const { trigger, box, field } = primeSearchPage(t);
+  field.focus();
+  t.press("Escape");
+  await t.p.clock.advance(400);
+  assert.ok(box.hasAttribute("aria-hidden"));
+  assert.equal(t.p.document.activeElement, trigger);
+  assert.equal(backs(t.p), 0);
+});
+
+test("primevideo-tv: a search box the site closed itself on Back is not toggled open again", async () => {
+  const t = await primeTvPage(PRIME_SEARCH);
+  const { trigger, box, field } = primeSearchPage(t);
+  field.focus();
+  // The site closes it on Escape, and takes the key.
+  t.p.document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      box.setAttribute("aria-hidden", "true");
+      field.blur();
+      e.preventDefault();
+    }
+  });
+  t.press("Escape");
+  await t.p.clock.advance(400);
+  assert.ok(box.hasAttribute("aria-hidden"), "still closed");
+  assert.equal(t.p.document.activeElement, trigger);
+});
+
+test("primevideo-tv: Back that the page only blurs the focus on doesn't move the focus", async () => {
+  const t = await primeTvPage('<a id="one" href="/detail/1" data-box="66,300,400,200">One</a><a id="two" href="/detail/2" data-box="500,300,400,200">Two</a>');
+  const { p } = t;
+  p.document.querySelector("#two").focus();
+  // The site takes Escape (closing a menu, say) and drops the focus.
+  p.document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      p.document.activeElement.blur();
+      e.preventDefault();
+    }
+  });
+  t.press("Escape");
+  await p.clock.advance(1000);
+  assert.equal(p.document.activeElement?.id, "two");
+  assert.equal(backs(p), 0);
+});
+
+test("primevideo-tv: Back on the page posts back once, and a frame leaves it to the page", async () => {
+  const t = await primeTvPage('<a id="one" href="/detail/1" data-box="66,300,400,200">One</a>');
+  t.p.document.querySelector("#one").focus();
+  t.press("Escape");
+  assert.equal(backs(t.p), 1);
+  // A frame of the page that has the focus: the page's script gets the message, the app only hears the page.
+  const p = await newPage({ url: "https://www.primevideo.com/gp/video/salp/i", html: '<a href="/x" data-box="0,0,100,40">Shop</a>', top: false });
+  const sent = [];
+  p.window.top.postMessage = (m, origin) => sent.push([m, origin]);
+  p.window.innerWidth = 1280;
+  p.window.innerHeight = 720;
+  p.run(script("primevideo-tv.js"));
+  p.document.querySelector("a").focus();
+  p.window.dispatchEvent(new p.window.KeyboardEvent("keydown", { key: "Escape" }));
+  same(sent, [["cb2:back", "https://www.primevideo.com"]]);
+  same(p.posted.cb2Mod, []);
+});
+
+test("primevideo-tv: a frame in the page that doesn't have the focus doesn't take it", async () => {
+  const p = await newPage({ url: "https://www.primevideo.com/gp/video/salp/i", html: '<a href="/x" data-box="0,0,100,40">Shop</a>', top: false });
+  p.window.innerWidth = 1280;
+  p.window.innerHeight = 720;
+  p.window.Date.now = () => p.clock.now;
+  p.run(script("primevideo-tv.js"));
+  p.document._focused = false;
+  await p.clock.advance(5000);
+  assert.equal(p.document.activeElement, null);
+  p.document._focused = true;
+  await p.clock.advance(2500);
+  assert.equal(p.document.activeElement?.tagName, "A", "with the focus it picks its first item as any page");
+});
+// ---- primevideo-tv.js: moving the focus ---------------------------------------------------------
+
+// The home page: the header, the banner (with its arrows and sound button, which the page turns by itself), two rails.
+const PRIME_HOME =
+  '<div id="pv-navigation-bar" data-box="0,0,1280,60"><a id="home" href="/" data-box="20,10,60,40">Home</a><a id="movies" href="/m" data-box="100,10,60,40">Movies</a></div>' +
+  '<div data-testid="top-hero" data-box="0,80,1280,300">' +
+  '<button id="larrow" data-testid="left-arrow" aria-label="Move back to title number 1" data-box="0,200,40,60"></button>' +
+  '<a id="play" data-testid="play" href="/detail/H" data-box="60,280,150,50">Watch now</a>' +
+  '<button id="watchlist" aria-label="Add to Watchlist" data-box="220,280,50,50"></button>' +
+  '<button id="mute" aria-label="Unmute" data-box="1200,100,40,40"></button>' +
+  '<button id="rarrow" data-testid="right-arrow" aria-label="Move forward to title number 2" data-box="1240,200,40,60"></button>' +
+  "</div>" +
+  '<a id="c1" href="/detail/1" data-box="60,400,200,120">One</a><a id="c2" href="/detail/2" data-box="300,400,200,120">Two</a><a id="c3" href="/detail/3" data-box="540,400,200,120">Three</a>' +
+  '<a id="d1" href="/detail/4" data-box="60,560,200,120">Four</a><a id="d2" href="/detail/5" data-box="300,560,200,120">Five</a>';
+
+async function primeHomeFocus(start) {
+  const t = await primeTvPage(PRIME_HOME);
+  t.p.document.querySelector(`#${start}`).focus();
+  const at = () => t.p.document.activeElement?.id;
+  const go = (...keys) => keys.forEach((k) => t.press(k));
+  return { ...t, at, go };
+}
+
+test("primevideo-tv: Right and Left stay in the row, and stop at its ends", async () => {
+  const { go, at } = await primeHomeFocus("c1");
+  go("ArrowLeft");
+  assert.equal(at(), "c1", "no further left");
+  go("ArrowRight", "ArrowRight");
+  assert.equal(at(), "c3");
+  go("ArrowRight", "ArrowRight", "ArrowRight");
+  assert.equal(at(), "c3", "the row's end: not the row below, nor the banner's arrow");
+});
+
+test("primevideo-tv: Up and Down go to what is above and below", async () => {
+  const { go, at } = await primeHomeFocus("c1");
+  go("ArrowDown");
+  assert.equal(at(), "d1");
+  go("ArrowUp", "ArrowUp");
+  assert.equal(at(), "play", "the banner's Watch now");
+  go("ArrowUp");
+  assert.equal(at(), "movies", "the header, above the banner");
+  go("ArrowDown");
+  assert.equal(at(), "play");
+});
+
+test("primevideo-tv: from the end of a short row Down takes the nearest below", async () => {
+  const { go, at } = await primeHomeFocus("c3");
+  go("ArrowDown");
+  assert.equal(at(), "d2");
+});
+
+test("primevideo-tv: the banner's arrows and sound button are not in the way", async () => {
+  const { go, at } = await primeHomeFocus("play");
+  go("ArrowLeft");
+  assert.equal(at(), "play", "not the banner's back arrow");
+  go("ArrowRight");
+  assert.equal(at(), "watchlist");
+  go("ArrowRight", "ArrowRight");
+  assert.equal(at(), "watchlist", "not the forward arrow or the sound button");
+  go("ArrowDown");
+  assert.equal(at(), "c1", "the first rail, not the banner's other controls");
+});
+
+test("primevideo-tv: the header's Left and Right stay in it", async () => {
+  const { go, at } = await primeHomeFocus("movies");
+  go("ArrowRight");
+  assert.equal(at(), "movies");
+  go("ArrowLeft", "ArrowLeft");
+  assert.equal(at(), "home");
+});
+
+// ---- primevideo-tv.js: a title page's Play -------------------------------------------------------
+
+const PRIME_TITLE = '<a id="resume" data-testid="dp-atf-play-button" aria-disabled="false" href="/gp/video/detail/x/ref=play" data-box="44,490,372,62"><span>Resume S1 E8</span></a><button id="trailer" data-box="44,300,100,60">Trailer</button>';
+
+test("primevideo-tv: a title page puts the focus on Play even if the page before still had one, and again on the way back", async () => {
+  const t = await primeTvPage('<a id="card" href="/detail/X" data-box="60,400,200,120">Card</a>');
+  const { p } = t;
+  p.document.querySelector("#card").focus();
+  await p.clock.advance(600);
+  // The site's router: the title page is drawn, the address changes, the old focus is still there for a moment.
+  p.window.location.pathname = "/detail/X";
+  const dom = await import(new URL(`./page-tests/fake-dom.mjs?page=${fresh}`, import.meta.url));
+  dom.parseInto(p.document.body, PRIME_TITLE);
+  await p.clock.advance(600);
+  assert.equal(p.document.activeElement.id, "resume", "Play has the focus");
+  // Back to the home page, and in again.
+  p.window.location.pathname = "/";
+  p.document.querySelector("#resume").remove();
+  p.document.querySelector("#trailer").remove();
+  p.document.activeElement = null;
+  await p.clock.advance(2500);
+  p.window.location.pathname = "/detail/X";
+  dom.parseInto(p.document.body, PRIME_TITLE);
+  p.document.activeElement = p.document.querySelector("#card");
+  await p.clock.advance(600);
+  assert.equal(p.document.activeElement.id, "resume", "the second visit too");
+});
+
+test("primevideo-tv: the user's own focus on a title page is left where it is", async () => {
+  const t = await primeTvPage("");
+  const { p } = t;
+  p.window.location.pathname = "/detail/X";
+  const dom = await import(new URL(`./page-tests/fake-dom.mjs?page=${fresh}`, import.meta.url));
+  dom.parseInto(p.document.body, PRIME_TITLE.replace("data-testid", "data-x"));
+  await p.clock.advance(600);
+  const trailer = p.document.querySelector("#trailer");
+  trailer.focus();
+  trailer.dispatchEvent(new dom.Event("focusin", { bubbles: true }));
+  p.document.querySelector("#resume").setAttribute("data-testid", "dp-atf-play-button");
+  await p.clock.advance(3000);
+  assert.equal(p.document.activeElement.id, "trailer");
+});
+
+test("primevideo-tv: OK on a title page with the focus nowhere presses Play", async () => {
+  const t = await primeTvPage(PRIME_TITLE);
+  const { p } = t;
+  p.window.location.pathname = "/detail/X";
+  const clicks = [];
+  p.document.querySelector("#resume").addEventListener("click", () => clicks.push("play"));
+  const ok = t.press("Enter");
+  same(clicks, ["play"]);
+  assert.equal(ok.defaultPrevented, true);
+  assert.equal(p.document.activeElement.id, "resume");
+});
+// ---- primevideo-tv.js: previews -----------------------------------------------------------------
+
+test("primevideo-tv: muted previews on the page don't play; the player's video and unmuted ones do", async () => {
+  const t = await primeTvPage('<div id="hero"><video id="preview"></video></div><div id="dv-web-player" data-box="0,0,1280,720"><video id="main"></video></div><video id="loud"></video>');
+  const { p } = t;
+  const preview = p.document.querySelector("#preview");
+  preview.muted = true;
+  await preview.play();
+  assert.equal(preview.paused, true, "a muted preview outside the player is not started");
+  // The player's own video, even if it starts muted, and a video that isn't muted.
+  const main = p.document.querySelector("#main");
+  main.muted = true;
+  await main.play();
+  assert.equal(main.paused, false);
+  const loud = p.document.querySelector("#loud");
+  await loud.play();
+  assert.equal(loud.paused, false);
+  // One that plays already when the script gets to it is stopped by the next tick.
+  p.document.querySelector("#preview").muted = false;
+  await preview.play();
+  preview.muted = true;
+  await p.clock.advance(600);
+  assert.equal(preview.paused, true);
+  assert.equal(main.paused, false, "and the player's keeps playing");
+});
+
+test("primevideo-tv: a video made apart from the page plays (the player may start it before it is added)", async () => {
+  const t = await primeTvPage("");
+  const video = t.p.document.createElement("video");
+  video.muted = true;
+  await video.play();
+  assert.equal(video.paused, false);
+});
 // ---- Run ---------------------------------------------------------------------------------------
 
 const only = process.argv[2];

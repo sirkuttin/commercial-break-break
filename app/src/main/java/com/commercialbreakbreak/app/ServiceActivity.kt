@@ -120,7 +120,7 @@ abstract class ServiceActivity : Activity() {
         super.onCreate(savedInstanceState)
         tv = Device.isTv(this)
         if (tv) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            keepScreenOn(null)
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             Device.hidePhoneIcons(this)
         }
@@ -637,6 +637,15 @@ abstract class ServiceActivity : Activity() {
     }
 
     /**
+     * The TV's screen stays on while a video plays (and until the page has said what it is doing);
+     * browsing, or a video left paused, lets it go to the screensaver as the system's settings say.
+     */
+    private fun keepScreenOn(state: String?) {
+        if (state == BROWSE || state == PAUSED) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /**
      * Keeps up with what playback.js reports: each start or resume of a video, so the hints keep out
      * of its first seconds, and whether a video fills the screen and plays, which decides the hints'
      * buttons. (The app's audio can't tell: WebView keeps its audio stream running through pauses.)
@@ -650,6 +659,7 @@ abstract class ServiceActivity : Activity() {
                 PLAY -> hints?.playbackStarted()
                 PLAYING, PAUSED, LIVE, BROWSE -> if (isMainFrame && state != playerState) {
                     playerState = state
+                    if (tv) keepScreenOn(state)
                     hints?.setScreen(controllerScreen())
                 }
                 // What the page's videos were like at a change of state ("log paused; 1 video(s); ...").

@@ -40,6 +40,23 @@ export class KeyboardEvent extends Event {
   }
 }
 
+export class MouseEvent extends Event {
+  constructor(type, init = {}) {
+    super(type, init);
+    this.clientX = init.clientX ?? 0;
+    this.clientY = init.clientY ?? 0;
+    this.movementX = init.movementX ?? 0;
+    this.movementY = init.movementY ?? 0;
+  }
+}
+
+export class PointerEvent extends MouseEvent {
+  constructor(type, init = {}) {
+    super(type, init);
+    this.pointerType = init.pointerType ?? "";
+  }
+}
+
 export class MessageEvent extends Event {
   constructor(type, init = {}) {
     super(type, init);
@@ -234,12 +251,14 @@ export class Element extends Node {
     return null;
   }
   // Every element not hidden (by a hidden attribute on it or an ancestor) and in the document has
-  // the same box: enough for scripts that only check that something is shown.
+  // the same box, 200 by 50 at the top left: enough for scripts that only check that something is
+  // shown. A data-box="left,top,width,height" attribute gives it a place, for those that look at where.
   getBoundingClientRect() {
     let shown = this.isConnected;
     for (let el = this; el instanceof Element; el = el.parentNode) if (el.hasAttribute("hidden")) shown = false;
-    const [width, height] = shown ? [200, 50] : [0, 0];
-    return { x: 0, y: 0, left: 0, top: 0, width, height, right: width, bottom: height };
+    const box = this.getAttribute("data-box");
+    const [left, top, width, height] = !shown ? [0, 0, 0, 0] : box ? box.split(",").map(Number) : [0, 0, 200, 50];
+    return { x: left, y: top, left, top, width, height, right: left + width, bottom: top + height };
   }
   click() {
     this.dispatchEvent(new Event("click", { bubbles: true, cancelable: true }));
@@ -247,9 +266,17 @@ export class Element extends Node {
   focus() {
     if (this.ownerDocument) this.ownerDocument.activeElement = this;
   }
+  blur() {
+    if (this.ownerDocument?.activeElement === this) this.ownerDocument.activeElement = null;
+  }
+  scrollIntoView() {}
 }
 
 export class HTMLElement extends Element {
+  /** An input's or button's type attribute. */
+  get type() {
+    return this.getAttribute("type") ?? "";
+  }
   /** The style attribute as a declaration list (see StyleDeclaration). */
   get style() {
     return new StyleDeclaration(this);
@@ -320,6 +347,8 @@ export class HTMLMediaElement extends HTMLElement {
     this.readyState = 4; // HAVE_ENOUGH_DATA
     this.srcObject = null;
     this._played = 0;
+    this._playedSeconds = 10;
+    this.seeking = false;
   }
   static HAVE_FUTURE_DATA = 3;
   get currentSrc() {
@@ -328,9 +357,9 @@ export class HTMLMediaElement extends HTMLElement {
   get poster() {
     return this.getAttribute("poster") ?? "";
   }
-  /** Played at all (its TimeRanges' length is all scripts check). */
+  /** Played at all (its TimeRanges' length), and for how long (one range from 0, _playedSeconds long). */
   get played() {
-    return { length: this._played };
+    return { length: this._played, start: () => 0, end: () => this._playedSeconds };
   }
   play() {
     if (this.paused) {
@@ -359,6 +388,7 @@ export class Document extends Node {
     this.readyState = "complete";
     this.title = "";
     this.activeElement = null;
+    this.adoptedStyleSheets = [];
     this.defaultView = null;
     this._visibility = "visible";
     this._focused = true;
@@ -387,6 +417,19 @@ export class Document extends Node {
   getElementById(id) {
     return this.querySelector(`#${id}`);
   }
+  /** The element drawn at the point: the last one in the document whose box has it (later and deeper is on top). */
+  elementFromPoint(x, y) {
+    let hit = null;
+    for (const el of this.body._descendants()) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && x >= r.left && x < r.right && y >= r.top && y < r.bottom) hit = el;
+    }
+    return hit;
+  }
+}
+
+export class CSSStyleSheet {
+  replaceSync() {}
 }
 
 export class Navigator {}
@@ -394,30 +437,62 @@ export class Navigator {}
 // ---- Selectors ---------------------------------------------------------------------------------
 
 function compile(selector) {
-  const parts = selector.split(",").map((s) => s.trim());
-  const tests = parts.map((part) => {
-    const re = /^([a-zA-Z][a-zA-Z0-9-]*|\*)?((?:\[[^\]]+\]|#[\w-]+|\.[\w-]+)*)$/;
-    const m = re.exec(part);
-    if (!m) throw new Error(`fake DOM: unsupported selector "${part}"`);
-    const tag = m[1] && m[1] !== "*" ? m[1].toUpperCase() : null;
-    const checks = [];
-    for (const [, attr, id, cls] of m[2].matchAll(/\[([^\]]+)\]|#([\w-]+)|\.([\w-]+)/g)) {
-      if (id) checks.push((el) => el.id === id);
-      else if (cls) checks.push((el) => el.classList.contains(cls));
-      else {
-        const a = /^\s*([\w-]+)\s*(?:(\*?=)\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?\s*$/.exec(attr);
-        if (!a) throw new Error(`fake DOM: unsupported attribute selector "[${attr}]"`);
-        const [, name, op, v1, v2, v3] = a;
-        const value = v1 ?? v2 ?? v3;
-        const matches = op === "*=" ? (v) => v.includes(value) : (v) => v === value;
-        checks.push((el) => el.hasAttribute(name) && (value === undefined || matches(el.getAttribute(name))));
-      }
-    }
-    return (el) => el instanceof Element && (!tag || el.tagName === tag) && checks.every((c) => c(el));
-  });
+  const tests = selector.split(",").map((s) => s.trim()).map(compileComplex);
   return (el) => tests.some((t) => t(el));
 }
 
+/** A selector of compounds with descendant combinators (a b c). */
+function compileComplex(part) {
+  const compounds = [];
+  let depth = 0, current = "";
+  for (const ch of part) {
+    if (ch === "[" || ch === "(") depth++;
+    if (ch === "]" || ch === ")") depth--;
+    if (/\s/.test(ch) && depth === 0) {
+      if (current) compounds.push(current);
+      current = "";
+    } else current += ch;
+  }
+  if (current) compounds.push(current);
+  const tests = compounds.map(compileCompound);
+  const last = tests.pop();
+  return (el) => {
+    if (!last(el)) return false;
+    // The rest must match ancestors, in order, from the nearest.
+    let node = el.parentNode;
+    for (let i = tests.length - 1; i >= 0; i--) {
+      while (node instanceof Element && !tests[i](node)) node = node.parentNode;
+      if (!(node instanceof Element)) return false;
+      node = node.parentNode;
+    }
+    return true;
+  };
+}
+
+function compileCompound(part) {
+  const re = /^([a-zA-Z][a-zA-Z0-9-]*|\*)?((?:\[[^\]]+\]|#[\w-]+|\.[\w-]+|:not\((?:[^()]|\([^()]*\))*\))*)$/;
+  const m = re.exec(part);
+  if (!m) throw new Error(`fake DOM: unsupported selector "${part}"`);
+  const tag = m[1] && m[1] !== "*" ? m[1].toUpperCase() : null;
+  const checks = [];
+  for (const [, attr, id, cls, not] of m[2].matchAll(/\[([^\]]+)\]|#([\w-]+)|\.([\w-]+)|:not\(((?:[^()]|\([^()]*\))*)\)/g)) {
+    if (id) checks.push((el) => el.id === id);
+    else if (cls) checks.push((el) => el.classList.contains(cls));
+    else if (not !== undefined) {
+      const inner = compileCompound(not.trim());
+      checks.push((el) => !inner(el));
+    } else {
+      const a = /^\s*([\w-]+)\s*(?:(\*?=)\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+))(\s+i)?)?\s*$/.exec(attr);
+      if (!a) throw new Error(`fake DOM: unsupported attribute selector "[${attr}]"`);
+      const [, name, op, v1, v2, v3, fold] = a;
+      const value = v1 ?? v2 ?? v3;
+      const norm = (v) => (fold ? v.toLowerCase() : v);
+      const matches = op === "*=" ? (v) => norm(v).includes(norm(value)) : (v) => norm(v) === norm(value);
+      checks.push((el) => el.hasAttribute(name) && (value === undefined || matches(el.getAttribute(name))));
+    }
+  }
+  return (el) => el instanceof Element && (!tag || el.tagName === tag) && checks.every((c) => c(el));
+}
 // ---- HTML fixtures -----------------------------------------------------------------------------
 
 const VOID = new Set(["area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
@@ -591,7 +666,10 @@ export function page({ url = "https://example.com/", html = "", top = true } = {
     Text,
     Event,
     KeyboardEvent,
+    MouseEvent,
+    PointerEvent,
     MessageEvent,
+    CSSStyleSheet,
     EventTarget,
     MutationObserver,
     Response,
@@ -623,6 +701,7 @@ export function page({ url = "https://example.com/", html = "", top = true } = {
   window.top = top ? window : {};
   window.parent = window.top;
   window._target = windowTarget;
+  window.scrollBy = () => {};
   window.addEventListener = windowTarget.addEventListener.bind(windowTarget);
   window.removeEventListener = windowTarget.removeEventListener.bind(windowTarget);
   window.dispatchEvent = windowTarget.dispatchEvent.bind(windowTarget);

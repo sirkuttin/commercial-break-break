@@ -34,15 +34,37 @@ object SignInHistory {
         }
     }
 
+    private fun samePage(a: String, b: String) = a.substringBefore('#') == b.substringBefore('#')
+
+    private fun isPrimePage(url: String): Boolean {
+        val host = host(url).lowercase()
+        return AMAZON_HOST.containsMatchIn(host) || host == "primevideo.com" || host.endsWith(".primevideo.com")
+    }
+
+    /**
+     * The entry Back goes to from [current]: the one before it, but on Prime Video's own pages not
+     * one of the same page (its Explore & Shop tab is a frame whose own pages are history entries of
+     * the same address, which Back went through without anything changing on screen).
+     */
+    private fun previousPage(urls: List<String>, current: Int): Int? {
+        val here = urls[current]
+        if (!isPrimePage(here)) return current - 1
+        return (current - 1 downTo 0).firstOrNull { !samePage(urls[it], here) }
+    }
+
     /**
      * How many entries back Back goes, from the page at [current] in a history of [urls]: one, except
-     * past sign-in pages (see above). Null at the top of the history: nowhere to go back to.
+     * past sign-in pages and entries of the same page (see above). Null at the top of the history:
+     * nowhere to go back to.
      */
     fun step(urls: List<String>, current: Int): Int? {
         if (current <= 0) return null
-        if (current >= urls.size || isSignIn(urls[current])) return -1
-        val lastSignIn = (current - 1 downTo 0).firstOrNull { isSignIn(urls[it]) } ?: return -1
-        return (lastSignIn + 1 - current).takeIf { it < 0 }
+        if (current >= urls.size) return -1
+        val previous = previousPage(urls, current) ?: return null
+        if (isSignIn(urls[current])) return previous - current
+        val lastSignIn = (previous downTo 0).firstOrNull { isSignIn(urls[it]) } ?: return previous - current
+        val top = lastSignIn + 1
+        return if (top >= current || (isPrimePage(urls[current]) && samePage(urls[top], urls[current]))) null else top - current
     }
 
     /** [step] for [web]'s history (on the main thread). */
