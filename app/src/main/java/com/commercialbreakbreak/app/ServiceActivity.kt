@@ -691,7 +691,7 @@ abstract class ServiceActivity : Activity() {
      * (Not for a service without [Service.sharedTvRules]: its screen stays on.)
      */
     private fun keepScreenOn(state: String?) {
-        if (service.sharedTvRules && (state == BROWSE || state == PAUSED)) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if ((state == BROWSE || state == PAUSED) && service.sharedTvRules) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
