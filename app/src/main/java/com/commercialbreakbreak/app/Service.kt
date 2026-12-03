@@ -58,6 +58,13 @@ data class Service(
     val desktopWindows: Boolean = false,
     /** TV: further origins whose pages get [pageAssets] (the service's sign-in pages on another domain). */
     val otherOrigins: List<String> = emptyList(),
+    /**
+     * TV: false keeps the service as it was before the shared TV rules of 0.9.4 (see [MediaKeys]): the
+     * media keys go to the page as they are, the screen stays on for the whole visit, and an
+     * "error cache missed" page is left alone. (A media key is still always taken by the screen: left
+     * to Android it loops.)
+     */
+    val sharedTvRules: Boolean = true,
 ) {
     /** The scheme and host of [url]: the pages [pageAssets] apply to. */
     val origin: String get() = url.substringBefore("://") + "://" + url.substringAfter("://").substringBefore("/")
@@ -150,8 +157,10 @@ data class Service(
                 backKey = KeyEvent.KEYCODE_ESCAPE,
                 // Opens search with the sidebar menu (youtube-keys.js gives it the keyCode YouTube expects).
                 menuKey = KeyEvent.KEYCODE_SEARCH,
-                // Left and Right seek 10 s (seek-keys.js). Ad removal, SponsorBlock and the chapters shortcut are mods (see Mods).
-                pageAssets = listOf("youtube-media.js", "youtube-keys.js", "seek-keys.js", "viewport.js"),
+                // Ad removal, SponsorBlock and the chapters shortcut are mods (see Mods).
+                pageAssets = listOf("youtube-media.js", "youtube-keys.js", "viewport.js"),
+                // Keeps its own key, screen and error-page handling rather than the other services' shared rules.
+                sharedTvRules = false,
                 // youtube-media.js answers the TV app's Cobalt-style video capability queries from these.
                 videoDecoders = true,
                 // Its chapter list is otherwise eleven presses away, through the video's description.

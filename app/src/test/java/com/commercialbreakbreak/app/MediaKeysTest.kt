@@ -89,6 +89,25 @@ class MediaKeysTest {
         assertEquals(toggle, MediaKeys.plan(KeyEvent.KEYCODE_HEADSETHOOK, Report.PLAYING))
     }
     @Test
+    fun aServiceWithoutTheSharedRulesGetsEveryMediaKeyAsItIs() {
+        for (code in listOf(
+            KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP,
+            KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD, KeyEvent.KEYCODE_HEADSETHOOK,
+        )) {
+            assertEquals("$code", Plan.Send(code), MediaKeys.pageOnly(code))
+        }
+        assertNull(MediaKeys.pageOnly(KeyEvent.KEYCODE_VOLUME_UP))
+        assertNull(MediaKeys.pageOnly(KeyEvent.KEYCODE_DPAD_LEFT))
+    }
+
+    @Test
+    fun onlyYouTubeKeepsItsOwnRules() {
+        assertFalse(Service.byId("youtube")!!.sharedTvRules)
+        for (id in listOf("tubi", "pluto", "paramount", "primevideo")) assertTrue(id, Service.byId(id)!!.sharedTvRules)
+        assertFalse("seek-keys.js" in Service.byId("youtube")!!.pageAssets)
+    }
+
+    @Test
     fun theAppsOwnPlayerWindsWithRewindAndFastForwardAndTheirSkipKeys() {
         assertEquals(-1, MediaKeys.seekDirection(KeyEvent.KEYCODE_MEDIA_REWIND))
         assertEquals(-1, MediaKeys.seekDirection(KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD))

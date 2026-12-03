@@ -56,6 +56,9 @@ object MediaKeys {
         else -> 0
     }
 
+    /** For a service without [Service.sharedTvRules]: the page gets every media key as it is, and nothing else happens. */
+    fun pageOnly(keyCode: Int): Plan? = if (isMediaKey(keyCode)) Plan.Send(keyCode) else null
+
     /**
      * What to do with the media key [keyCode] pressed while the page's video is in [state] (a
      * [NowPlaying.Report] state; null before the page reported). Null if it isn't a media key.

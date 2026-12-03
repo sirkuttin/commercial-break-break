@@ -221,7 +221,7 @@ abstract class ServiceActivity : Activity() {
             // service's home instead, a moment later (a load started before the error page is shown
             // is lost to it), and not if that is what failed, which would go on forever.
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (!request.isForMainFrame || !error.description.contains("CACHE_MISS", ignoreCase = true)) return
+                if (!service.sharedTvRules || !request.isForMainFrame || !error.description.contains("CACHE_MISS", ignoreCase = true)) return
                 val failed = request.url.toString()
                 if (failed.trimEnd('/') == service.url.trimEnd('/')) return
                 Cb2Log.w(TAG, "${service.id}: ${failed.take(80)} was not in the cache, loading the home page")
@@ -690,9 +690,10 @@ abstract class ServiceActivity : Activity() {
     /**
      * The TV's screen stays on while a video plays (and until the page has said what it is doing);
      * browsing, or a video left paused, lets it go to the screensaver as the system's settings say.
+     * (Not for a service without [Service.sharedTvRules]: its screen stays on.)
      */
     private fun keepScreenOn(state: String?) {
-        if (state == BROWSE || state == PAUSED) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (service.sharedTvRules && (state == BROWSE || state == PAUSED)) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
@@ -789,7 +790,8 @@ abstract class ServiceActivity : Activity() {
     private fun mediaKey(event: KeyEvent): Boolean {
         val key = event.keyCode
         val plan = if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            MediaKeys.plan(key, nowPlaying?.latest?.state)?.also { mediaPlans[key] = it }
+            val chosen = if (service.sharedTvRules) MediaKeys.plan(key, nowPlaying?.latest?.state) else MediaKeys.pageOnly(key)
+            chosen?.also { mediaPlans[key] = it }
         } else {
             mediaPlans[key]
         }

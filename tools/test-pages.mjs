@@ -1308,13 +1308,6 @@ test("seek-keys: live TV, a video not ready, a muted or small one (a preview) an
   assert.equal(small.pageKeys(), 1, "a video not filling the screen");
 });
 
-test("seek-keys: YouTube's player seeks the same way", async () => {
-  const { p, video, key } = await tubiPlayer("https://www.youtube.com/tv#/watch?v=aqz-KE-bpKQ");
-  key(39);
-  await p.clock.advance(600);
-  assert.equal(video.currentTime, 110);
-});
-
 // ---- exit-dialog.js ----------------------------------------------------------------------------
 
 /** Tubi's page with exit-dialog.js, recording the Back that reaches the page. */
