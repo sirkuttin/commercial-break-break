@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -367,6 +368,9 @@ class PickerActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (!replaying) note(event)
+        // A service leaves on the first Back, so the rest of a held Back (its repeats, its release)
+        // arrives here: it must not close the setup or a sheet, or take the picker away again.
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && pressedBefore(event.downTime, focusedAt)) return true
         // The system's own key for a D-pad push the hat already made (see Gamepad.duplicate).
         if (!replaying && gamepad.duplicate(event)) return true
         if (!replaying && hints.onKey(event)) return true
@@ -424,8 +428,11 @@ class PickerActivity : Activity() {
         return gamepad.onMotion(event) || super.dispatchGenericMotionEvent(event)
     }
 
+    private var focusedAt = 0L // uptime when the window last took the focus (see dispatchKeyEvent)
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) focusedAt = SystemClock.uptimeMillis()
         // Once the window can take keys, a tile is focused (and shows it), however the picker opened;
         // only when nothing usable has the focus, so a button that opened a dialog keeps it.
         if (hasFocus && currentFocus?.let { usable(it) } != true && setup == null && menu == null) focusLast()
@@ -471,6 +478,12 @@ class PickerActivity : Activity() {
     companion object {
         /** Which of [centers] (the bottom buttons' middles) is nearest [x] (a tile's middle); the first on a tie. */
         fun nearest(x: Int, centers: List<Int>): Int = centers.indices.minBy { abs(centers[it] - x) }
+
+        /**
+         * True if a key pressed at [downTime] (the same for its repeats and its release) went down
+         * before the window took the focus at [focusedAt]: it belongs to the screen the picker came over.
+         */
+        fun pressedBefore(downTime: Long, focusedAt: Long): Boolean = downTime < focusedAt
 
         private const val TAG = "CB2picker"
         /** Input events logged per opening (see note). */
