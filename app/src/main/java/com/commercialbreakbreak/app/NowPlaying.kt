@@ -199,12 +199,27 @@ class NowPlaying(
         /** Whether a "none" now would be held, rather than leave playback. */
         fun holding(at: Long) = !front || at < shownAt + GRACE_MS
 
+        /** Until when the page is changing video at the session's own request (see [changing]). */
+        private var changingUntil = Long.MIN_VALUE / 2
+
+        /**
+         * Next was asked at [at]: the page unloads the video and loads the next, and reports "none" in
+         * between. The session shows that as the next video loading (buffering) instead of ending: a
+         * session that goes inactive and comes back is what Android's TV system took for the end of
+         * what its small window played, and closed the screen 3.5 s later (seen on the Shield, after
+         * the screen had been in the window and brought back full screen).
+         */
+        fun changing(at: Long) {
+            changingUntil = at + CHANGING_MS
+        }
+
         /** What the session shows at [at], and the time its position is from; null: nothing (inactive). */
         fun showing(at: Long): Pair<Report, Long>? {
             if (away) return null
             val now = latest
             if (now != null && now.active) return now to latestAt
             val kept = last ?: return null
+            if (at < changingUntil) return kept.copy(state = Report.BUFFERING) to at
             if (!holding(at)) {
                 last = null
                 return null
@@ -216,6 +231,9 @@ class NowPlaying(
         companion object {
             /** After the screen comes back, how long the page has to say what plays before a "none" counts. */
             const val GRACE_MS = 3_000L
+
+            /** How long after Next the session shows the next video loading, whatever the page reports (see [changing]). */
+            const val CHANGING_MS = 8_000L
 
             /** [report] (from [reportAt]) paused at [stoppedAt]: a playing position counted on to then. */
             fun paused(report: Report, reportAt: Long, stoppedAt: Long): Report {
@@ -414,6 +432,7 @@ class NowPlaying(
         override fun onPause() = command("pause")
         override fun onSkipToNext() {
             if (hold.showing(SystemClock.elapsedRealtime())?.first?.next != true) return
+            nextAsked()
             command("next")
             bringBack()
         }
@@ -436,6 +455,17 @@ class NowPlaying(
 
     /** Pauses what the page plays. */
     fun pause() = command("pause")
+
+    /**
+     * Next was asked of the page (the session's button, or the remote's key sent to it): the session
+     * stays up while the page changes video (see [Hold.changing]), and is shown again at once, then
+     * at the end of the wait, should the page say nothing.
+     */
+    fun nextAsked() {
+        hold.changing(SystemClock.elapsedRealtime())
+        show()
+        handler.postDelayed({ show() }, Hold.CHANGING_MS + 100)
+    }
 
     private fun command(action: String, position: Double = 0.0) {
         runCatching { page?.postMessage(JSONObject().put("action", action).put("position", position).toString()) }

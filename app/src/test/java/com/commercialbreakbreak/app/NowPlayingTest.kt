@@ -98,6 +98,38 @@ class NowPlayingTest {
     }
 
     @Test
+    fun nextKeepsTheSessionUpWhileThePageChangesVideo() {
+        val hold = NowPlaying.Hold()
+        hold.report(short, 1_000)
+        hold.report(none, 20_000)
+        // Next at 20 s: the page unloads the video and says "none" until the next one loads. The session
+        // shows the next video loading instead of going inactive (the TV system closed the screen after
+        // a session that went inactive and came back).
+        hold.changing(19_900)
+        val (loading, _) = hold.showing(20_100)!!
+        assertEquals(NowPlaying.Report.BUFFERING, loading.state)
+        assertEquals("Earthquakes", loading.title)
+        // The next video plays: the page's own report counts again.
+        val next = short.copy(title = "Aftershocks", position = 0.5)
+        hold.report(next, 22_000)
+        assertEquals("Aftershocks", hold.showing(22_000)!!.first.title)
+        // Should the page never say, the wait ends and the session with it.
+        val other = NowPlaying.Hold()
+        other.report(short, 1_000)
+        other.report(none, 20_000)
+        other.changing(19_900)
+        assertNull(other.showing(19_900 + NowPlaying.Hold.CHANGING_MS + 1))
+    }
+
+    @Test
+    fun withoutNextAPageThatLeavesPlaybackEndsTheSession() {
+        val hold = NowPlaying.Hold()
+        hold.report(short, 1_000)
+        hold.report(none, 20_000)
+        assertNull(hold.showing(20_100))
+    }
+
+    @Test
     fun backInFrontThePageHasAMomentToSayWhatPlays() {
         val hold = NowPlaying.Hold()
         hold.report(short, 1_000)

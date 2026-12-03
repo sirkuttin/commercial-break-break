@@ -747,6 +747,9 @@ abstract class ServiceActivity : Activity() {
             is MediaKeys.Plan.Send -> {
                 val sent = service.keyMap[plan.keyCode] ?: plan.keyCode
                 mediaOfferedAt[sent] = SystemClock.uptimeMillis()
+                // The page changes video: the session stays up meanwhile (see NowPlaying.nextAsked).
+                if (plan.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+                    nowPlaying?.latest?.next == true) nowPlaying?.nextAsked()
                 if (sent == key) super.dispatchKeyEvent(event) else view.dispatchKeyEvent(withKeyCode(event, sent))
             }
             MediaKeys.Plan.Leave -> if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
