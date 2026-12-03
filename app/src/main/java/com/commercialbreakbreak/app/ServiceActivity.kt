@@ -564,6 +564,13 @@ abstract class ServiceActivity : Activity() {
         }
         val held = heldMenu ?: return true // the end of a press that opened the Settings screen
         heldMenu = null
+        // WebView gives pages no key for Menu at all, so Prime Video's page (which opens its player's
+        // Settings on it, as Amazon's TV app does) is sent Info instead.
+        if (service.id == "primevideo") {
+            view.dispatchKeyEvent(withKeyCode(held, KeyEvent.KEYCODE_INFO))
+            view.dispatchKeyEvent(withKeyCode(event, KeyEvent.KEYCODE_INFO))
+            return true
+        }
         super.dispatchKeyEvent(held)
         super.dispatchKeyEvent(event)
         return true
