@@ -78,6 +78,12 @@ class NowPlaying(
         /** The video's size in px (0 if unknown): the small window's shape. */
         val width: Int = 0,
         val height: Int = 0,
+        /**
+         * The service's own id for the title (a YouTube video's id), and the address of the service's
+         * page that opens it again: null where a page can't be opened again (see [ContinueWatching]).
+         */
+        val item: String? = null,
+        val link: String? = null,
     ) {
         val live: Boolean get() = duration < 0
         val active: Boolean get() = state != NONE
@@ -123,6 +129,8 @@ class NowPlaying(
                     video = json.optBoolean("video"),
                     width = json.optInt("width").coerceAtLeast(0),
                     height = json.optInt("height").coerceAtLeast(0),
+                    item = if (json.isNull("item")) null else json.optString("item").takeIf { it.isNotEmpty() && it.length <= 100 },
+                    link = if (json.isNull("link")) null else json.optString("link").takeIf { it.startsWith("https://") && it.length < 2000 },
                 )
             }.getOrNull()
         }
@@ -271,6 +279,10 @@ class NowPlaying(
                 val now = message.data?.let { Report.parse(it) } ?: return@addWebMessageListener
                 page = reply
                 hold.report(now, SystemClock.elapsedRealtime())
+                // Continue watching: what is on screen. A screen out of sight has ended its video (see
+                // [screenGone]); the page's last words as it is paused there add nothing.
+                if (!hold.away) tracker?.onReport(now, System.currentTimeMillis())
+                resumeIfAsked(now)
                 // One CB² video at a time: the app's player, small or out of sight, closes for it, and
                 // so does another service's screen in picture-in-picture.
                 if (now.state == Report.PLAYING) {
@@ -287,6 +299,51 @@ class NowPlaying(
 
     /** Told after each report from the page (the screen's picture-in-picture follows what plays). */
     var changed: (() -> Unit)? = null
+
+    /** Keeps the launcher's Continue watching list up to date with what the page plays (see [ContinueWatching]). */
+    var tracker: ContinueWatching.Tracker? = null
+
+    /** A title the page was asked to open and seek in (see [resume]). */
+    private class Resume(val item: String, val positionMs: Long)
+
+    private var resume: Resume? = null
+
+    /** Told when [resume] has been carried out, or given up. */
+    var resumed: (() -> Unit)? = null
+
+    /**
+     * The screen was opened on [item] at [positionMs] (the launcher's Continue watching): once the page
+     * plays that title, it seeks to the place and plays. Gives up after [RESUME_MS], or when the page
+     * plays something else for good. A start that is shorter than the place (a Tubi ad before the
+     * title) waits for the title.
+     */
+    fun resume(item: String, positionMs: Long) {
+        resume = Resume(item, positionMs)
+        handler.removeCallbacks(resumeTimeout)
+        handler.postDelayed(resumeTimeout, RESUME_MS)
+    }
+
+    private val resumeTimeout = Runnable { if (resume != null) giveUpResume("took too long") }
+
+    private fun resumeIfAsked(now: Report) {
+        val wanted = resume ?: return
+        if (!now.active || now.item != wanted.item) return
+        if (!now.live && wanted.positionMs > 0) {
+            // A clip shorter than the place is an ad before the title.
+            if (now.duration * 1000 <= wanted.positionMs) return
+            if (now.position * 1000 < wanted.positionMs - RESUME_SLACK_MS) command("seek", wanted.positionMs / 1000.0)
+        }
+        if (now.state != Report.PLAYING) command("play")
+        Cb2Log.i(TAG, "now playing: $serviceId resumed ${now.item} at ${wanted.positionMs / 1000} s")
+        giveUpResume(null)
+    }
+
+    private fun giveUpResume(why: String?) {
+        resume = null
+        handler.removeCallbacks(resumeTimeout)
+        if (why != null) Cb2Log.i(TAG, "now playing: $serviceId didn't resume: $why")
+        resumed?.invoke()
+    }
 
     /** What the page reported last (null before it has): what plays, for picture-in-picture. */
     val latest: Report? get() = hold.latest
@@ -313,6 +370,7 @@ class NowPlaying(
     fun screenGone(why: String) {
         val wasShowing = session?.isActive == true
         hold.gone(SystemClock.elapsedRealtime())
+        tracker?.stop()
         if (hold.latest?.state == Report.PLAYING || hold.latest?.state == Report.BUFFERING) {
             Cb2Log.i(TAG, "now playing: $serviceId out of sight ($why), stopping its video")
         }
@@ -352,6 +410,7 @@ class NowPlaying(
     fun release() {
         if (released) return
         released = true
+        tracker?.stop()
         handler.removeCallbacksAndMessages(null)
         session?.run {
             isActive = false
@@ -535,6 +594,10 @@ class NowPlaying(
         /** How long Play's wish to play lasts, should the screen come back late. */
         private const val PLAY_ASKED_MS = 10_000L
         private const val BRING_BACK_CHECK_MS = 3_000L
+        /** How long a screen opened on a title waits for the page to play it (a YouTube profile choice comes first). */
+        private const val RESUME_MS = 180_000L
+        /** Closer than this to the place, the page's own resume has done it. */
+        private const val RESUME_SLACK_MS = 5_000L
 
         private val artworkLoader = Executors.newSingleThreadExecutor()
     }

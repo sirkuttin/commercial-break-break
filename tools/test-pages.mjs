@@ -848,6 +848,52 @@ test("now-playing: a live channel has no position or length, and no next", async
   assert.equal(now.artist, "Pluto TV");
 });
 
+test("now-playing: what opens the title again, where the page has an address of its own", async () => {
+  // YouTube: the video's id, opened by the TV interface from ?v=. A Short loops: nothing to come back to.
+  const yt = await nowPlayingPage("https://www.youtube.com/tv#/watch?v=aqz-KE-bpKQ", "YouTube",
+    '<div class="html5-video-player"><video src="https://example.com/v.mp4"></video></div>');
+  yt.video.parentNode.getVideoData = () => ({ video_id: "aqz-KE-bpKQ", title: "Big Buck Bunny", author: "Blender" });
+  await yt.video.play();
+  assert.equal(yt.last().item, "aqz-KE-bpKQ");
+  assert.equal(yt.last().link, "https://www.youtube.com/tv?v=aqz-KE-bpKQ");
+  const short = await nowPlayingPage("https://www.youtube.com/tv#/shorts/abcDEF12345", "YouTube",
+    '<div class="html5-video-player"><video src="https://example.com/v.mp4"></video></div>');
+  await short.video.play();
+  assert.equal(short.last().item, undefined);
+  assert.equal(short.last().link, undefined);
+  // Tubi: only its player page, by the title's id.
+  const tubi = await nowPlayingPage("https://ott-firetv-hyb.tubitv.com/ott/player/100066346?detailPlay=true", "Tubi");
+  await tubi.video.play();
+  assert.equal(tubi.last().item, "100066346");
+  assert.equal(tubi.last().link, "https://ott-firetv-hyb.tubitv.com/ott/player/100066346");
+  const tubiTitle = await nowPlayingPage("https://ott-firetv-hyb.tubitv.com/video/100066346/a-movie", "Tubi");
+  await tubiTitle.video.play();
+  assert.equal(tubiTitle.last().item, undefined);
+  // Prime Video: the title's page (the player is drawn over it), told to play at once; its name without "Prime Video: ".
+  const prime = await nowPlayingPage("https://www.primevideo.com/detail/0ILGJ4D4ZYPGJCCG2VNGX3LCR3?ref_=atv_plr_detail_play", "Prime Video");
+  prime.p.document.title = "Prime Video: Hotel Transylvania: Transformania";
+  await prime.video.play();
+  assert.equal(prime.last().item, "0ILGJ4D4ZYPGJCCG2VNGX3LCR3");
+  assert.equal(prime.last().link, "https://www.primevideo.com/detail/0ILGJ4D4ZYPGJCCG2VNGX3LCR3?autoplay=1");
+  assert.equal(prime.last().title, "Hotel Transylvania: Transformania");
+  // Pluto TV's and Paramount+'s pages never change their address: nothing to open again.
+  const pluto = await nowPlayingPage("https://app-lgwebos.pluto.tv/", "Pluto TV");
+  await pluto.video.play();
+  assert.equal(pluto.last().item, undefined);
+  assert.equal(pluto.last().link, undefined);
+});
+
+test("now-playing: YouTube opens a video inside the page that is open (the launcher's Continue watching)", async () => {
+  const { p } = await nowPlayingPage("https://www.youtube.com/tv#/", "YouTube",
+    '<div class="html5-video-player"><video src="https://example.com/v.mp4"></video></div>');
+  assert.equal(p.window.__cb2OpenVideo("aqz-KE-bpKQ"), false, "no command resolver yet: the app loads the page instead");
+  const commands = [];
+  p.window._yttv = { app: { instance: { resolveCommand: (command) => commands.push(command) } } };
+  assert.equal(p.window.__cb2OpenVideo("aqz-KE-bpKQ"), true);
+  same(commands, [{ watchEndpoint: { videoId: "aqz-KE-bpKQ" } }]);
+  assert.equal(p.window.__cb2OpenVideo("not an id!"), false);
+});
+
 test("now-playing: the position goes about once a second while playing", async () => {
   const { p, video } = await nowPlayingPage("https://ott-firetv-hyb.tubitv.com/", "Tubi");
   // The page's clock is the fake one.

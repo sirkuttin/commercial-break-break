@@ -12,11 +12,14 @@ import android.net.Uri
 /**
  * The TV services and the user's choice of them, for the Commercial Break launcher (contract 1, see
  * docs/development.md, For launchers): `content://com.commercialbreakbreak.app.launcher/services`,
- * one row per TV service in the picker's order ([tiles]), with the columns [COLUMNS].
+ * one row per TV service in the picker's order ([tiles]), with the columns [COLUMNS]. Since
+ * contract 2 also `.../continue`: what was watched, newest first ([ContinueWatching]), with the
+ * columns [CONTINUE_COLUMNS].
  *
  * Exported without a permission: the launcher is signed with another key, so a signature permission
  * can't let it in, and nothing here is private (which services exist, which are ticked, whether the
- * first-run question was answered). Read-only: inserting, updating and deleting throw, so no other app
+ * first-run question was answered), except that Continue watching's titles say what was watched
+ * (see docs/development.md, Continue watching, Privacy). Read-only: inserting, updating and deleting throw, so no other app
  * can change the choice. Each query reads the picker's preferences (in memory after the first read)
  * and the activities' labels, nothing more, so it is cheap, and safe on a phone too, where it lists
  * the same TV services with the TV choice (no phone screen sets it, so there they are all ticked and
@@ -31,7 +34,14 @@ class LauncherProvider : ContentProvider() {
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? {
         val context = context ?: return null
-        if (matcher(context).match(uri) != SERVICES) return null
+        return when (matcher(context).match(uri)) {
+            SERVICES -> services(context)
+            CONTINUE -> continueWatching(context)
+            else -> null
+        }
+    }
+
+    private fun services(context: Context): Cursor {
         val chosen = ServiceChoice.tvChosen(context).map { it.id }.toSet()
         val setUp = if (ServiceChoice.tvFirstRun(context)) 0 else 1
         // Every column, whatever projection was asked for: the contract has five, and a launcher
@@ -52,6 +62,24 @@ class LauncherProvider : ContentProvider() {
         return cursor
     }
 
+    /**
+     * What was watched, newest first ([ContinueWatching.listed]), with the columns [CONTINUE_COLUMNS]
+     * (contract 2). A title with no screen to open it (a service CB² has no tile for) is left out.
+     */
+    private fun continueWatching(context: Context): Cursor {
+        val rows = ContinueWatching.listed(ContinueWatching.store(context).load())
+        val cursor = MatrixCursor(CONTINUE_COLUMNS, rows.size)
+        for (item in rows) {
+            val intent = ContinueWatching.intentUri(context, item) ?: continue
+            cursor.addRow(arrayOf<Any?>(
+                item.id, item.service, item.title, item.picture, item.positionMs, item.durationMs,
+                if (item.live) 1 else 0, item.lastWatched, intent,
+            ))
+        }
+        cursor.setNotificationUri(context.contentResolver, continueUri(context))
+        return cursor
+    }
+
     /** The activity's label as the launcher shows it ("Tubi CB²"); its name if that can't be read. */
     private fun label(context: Context, component: ComponentName, tile: Tile): String =
         try {
@@ -63,7 +91,11 @@ class LauncherProvider : ContentProvider() {
 
     override fun getType(uri: Uri): String? {
         val context = context ?: return null
-        return if (matcher(context).match(uri) == SERVICES) "vnd.android.cursor.dir/vnd.${context.packageName}.service" else null
+        return when (matcher(context).match(uri)) {
+            SERVICES -> "vnd.android.cursor.dir/vnd.${context.packageName}.service"
+            CONTINUE -> "vnd.android.cursor.dir/vnd.${context.packageName}.continue"
+            else -> null
+        }
     }
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? = throw UnsupportedOperationException(READ_ONLY)
@@ -77,9 +109,13 @@ class LauncherProvider : ContentProvider() {
         private const val TAG = "CB2launcher"
         private const val READ_ONLY = "Commercial Break²'s services list is read-only"
         private const val SERVICES = 1
+        private const val CONTINUE = 2
 
         /** The rows' columns, in this order (contract 1). */
         val COLUMNS = arrayOf("id", "component", "label", "chosen", "set_up")
+
+        /** The Continue watching rows' columns, in this order (contract 2). */
+        val CONTINUE_COLUMNS = arrayOf("id", "service", "title", "picture", "position_ms", "duration_ms", "live", "last_watched", "intent")
 
         /**
          * This build's authority: `com.commercialbreakbreak.app.launcher` (the manifest's
@@ -90,7 +126,12 @@ class LauncherProvider : ContentProvider() {
 
         fun servicesUri(context: Context): Uri = Uri.parse("content://${authority(context)}/services")
 
-        private fun matcher(context: Context) = UriMatcher(UriMatcher.NO_MATCH).apply { addURI(authority(context), "services", SERVICES) }
+        fun continueUri(context: Context): Uri = Uri.parse("content://${authority(context)}/continue")
+
+        private fun matcher(context: Context) = UriMatcher(UriMatcher.NO_MATCH).apply {
+            addURI(authority(context), "services", SERVICES)
+            addURI(authority(context), "continue", CONTINUE)
+        }
 
         /** The choice changed: a launcher observing the services list reads it again. */
         fun changed(context: Context) {

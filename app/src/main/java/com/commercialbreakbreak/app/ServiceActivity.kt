@@ -287,6 +287,8 @@ abstract class ServiceActivity : Activity() {
             watchPlayback()
             nowPlaying = NowPlaying(this, service.id, view, pageOrigins()) { mediaOffered(it) }.apply {
                 changed = { pipFollow() }
+                tracker = ContinueWatching.tracker(applicationContext, service.id, serviceName())
+                resumed = { resumeDone() }
             }
             pipSupported = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
             watchPip()
@@ -314,7 +316,56 @@ abstract class ServiceActivity : Activity() {
         // home. A screen rebuilt for a mod (see applyMods) returns to the page it showed.
         val page = savedInstanceState?.getString(PAGE) ?: intent.dataString
         view.loadUrl(page?.takeIf { it.startsWith(service.url) } ?: service.url)
+        if (savedInstanceState == null) startResume(intent)
         if (savedInstanceState?.getBoolean(APPLIED) == true) showApplied()
+    }
+
+    /**
+     * The launcher's Continue watching opened this screen on a title (see [ContinueWatching.intentUri]:
+     * the title's page as the data, its id and place as extras): once the page plays it, it seeks to the
+     * place and plays (see [NowPlaying.resume]). The page may not play on its own until a key is pressed
+     * (see Service.autoplay), so that is allowed until it has played.
+     */
+    private fun startResume(intent: Intent) {
+        val item = intent.getStringExtra(ContinueWatching.EXTRA_ITEM) ?: return
+        if (!tv) return
+        val position = intent.getLongExtra(ContinueWatching.EXTRA_RESUME_MS, 0).coerceAtLeast(0)
+        Cb2Log.i(TAG, "${service.id}: opened on $item at ${position / 1000} s")
+        if (view.settings.mediaPlaybackRequiresUserGesture) {
+            view.settings.mediaPlaybackRequiresUserGesture = false
+            gestureRestore = true
+        }
+        nowPlaying?.resume(item, position)
+    }
+
+    /** The page has played the title it was opened on (or the wait is over): playing needs a key press again, as the service wants. */
+    private fun resumeDone() {
+        if (!gestureRestore) return
+        gestureRestore = false
+        view.settings.mediaPlaybackRequiresUserGesture = !service.autoplay
+    }
+
+    /** True while [startResume] has let the page play without a key press. */
+    private var gestureRestore = false
+
+    /**
+     * The screen is open already and is opened on a title (the launcher's Continue watching again): the
+     * title's page replaces the page, or, for YouTube, which starts over at its account screen when
+     * its page is loaded again, is opened inside the page that is there (see now-playing.js's
+     * __cb2OpenVideo), the page loaded only if that can't.
+     */
+    private fun openTitle(intent: Intent) {
+        val item = intent.getStringExtra(ContinueWatching.EXTRA_ITEM) ?: return
+        val link = intent.dataString?.takeIf { it.startsWith(service.url) } ?: return
+        startResume(intent)
+        if (nowPlaying?.latest?.item == item) return
+        if (service.id == "youtube") {
+            view.evaluateJavascript("window.__cb2OpenVideo ? window.__cb2OpenVideo(${JSONObject.quote(item)}) : false") { done ->
+                if (done != "true" && !isDestroyed) view.loadUrl(link)
+            }
+        } else {
+            view.loadUrl(link)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -918,6 +969,7 @@ abstract class ServiceActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (inPip || isInPictureInPictureMode) backToFullScreen()
+        if (tv && ::view.isInitialized && ::service.isInitialized) openTitle(intent)
     }
 
     private fun backToFullScreen() {

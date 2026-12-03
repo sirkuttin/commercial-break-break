@@ -298,6 +298,22 @@ function commandResolver() {
   return null;
 }
 
+// The launcher's Continue watching, on a YouTube screen that is open already (ServiceActivity.openTitle):
+// the video opens inside the page that is there, as its own links do. Loading the page again would
+// start YouTube over at its account screen. False where the page has no command resolver yet.
+if (youtube) {
+  window.__cb2OpenVideo = (id) => {
+    const resolver = commandResolver();
+    if (!resolver || !VIDEO_ID.test(String(id))) return false;
+    try {
+      resolver.resolveCommand({ watchEndpoint: { videoId: String(id) } });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+}
+
 function hasNext(player) {
   if (!player) return false;
   return Boolean((youTubeAutoplay(player) && commandResolver()) || typeof player.nextVideo === "function");
@@ -353,7 +369,30 @@ function absolute(url) {
 }
 
 function cleanTitle(title) {
-  return String(title || "").replace(/ [-|] YouTube$/, "").trim();
+  return String(title || "").replace(/ [-|] YouTube$/, "").replace(/^Prime Video: /, "").trim();
+}
+
+// What opens what plays again, for the launcher's Continue watching (ContinueWatching.kt): the
+// service's own id for the title, and the address of the service's page that opens it. Only for
+// services whose pages have addresses of their own: YouTube (the TV interface opens a video from
+// ?v=), Tubi (its player page, /ott/player/<id>) and Prime Video (the title's page, /detail/<asin>;
+// the player is drawn over it, so the address stays; ?autoplay=1 makes it play at once). Pluto TV's and Paramount+'s TV pages never
+// change their address, so nothing there can be opened again: no item, nothing listed. A Short
+// loops and has no place to come back to.
+function reopen(yt) {
+  if (youtube) {
+    if (!yt?.id || /\/shorts\//.test(location.hash + location.pathname)) return null;
+    return { item: yt.id, link: `https://www.youtube.com/tv?v=${encodeURIComponent(yt.id)}` };
+  }
+  if (/(^|\.)tubitv\.com$/.test(location.hostname)) {
+    const tubi = /^\/ott\/player\/(\d+)/.exec(location.pathname);
+    return tubi ? { item: tubi[1], link: `${location.origin}/ott/player/${tubi[1]}` } : null;
+  }
+  if (/(^|\.)primevideo\.com$/.test(location.hostname)) {
+    const prime = /^\/(?:[\w-]+\/)?detail\/([A-Za-z0-9]{8,})/.exec(location.pathname);
+    return prime ? { item: prime[1], link: `${location.origin}/detail/${prime[1]}?autoplay=1` } : null;
+  }
+  return null;
 }
 
 // A page title that is only the service's own name ("YouTube on TV", "YouTube", "Tubi") isn't the
@@ -388,6 +427,7 @@ function state() {
     video: m instanceof HTMLVideoElement,
     width: m.videoWidth || 0,
     height: m.videoHeight || 0,
+    ...reopen(yt),
   };
 }
 

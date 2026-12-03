@@ -49,9 +49,10 @@
 
         <!-- The agreement with the Commercial Break launcher this version keeps (docs/development.md,
              For launchers): the "tv" meta-data on the TV services, the services list
-             (LauncherProvider), the setup screen (LauncherSetupActivity) and SettingsEntry. An
-             integer; changing any of them means raising it, with the launcher. -->
-        <meta-data android:name="com.commercialbreakbreak.contract" android:value="1" />
+             (LauncherProvider), the setup screen (LauncherSetupActivity) and SettingsEntry, and
+             since 2 the Continue watching list (LauncherProvider's /continue, ContinueWatching).
+             An integer; changing any of them means raising it, with the launcher. -->
+        <meta-data android:name="com.commercialbreakbreak.contract" android:value="2" />
 
         <!-- The app's only home-screen tile: launchers like Projectivy show one tile per app, so the
              services are picked inside the app. singleTask so returning to it never stacks pickers. -->
@@ -317,8 +318,11 @@
         </activity>
 
         <!-- The services and the user's choice of them, read-only, for the launcher (contract 1,
-             LauncherProvider): content://com.commercialbreakbreak.app.launcher/services. Exported
-             with no permission: the launcher has another signing key, and nothing in it is private.
+             LauncherProvider): content://com.commercialbreakbreak.app.launcher/services, and since
+             contract 2 what was watched, .../continue (titles, pictures and places only).
+             Exported with no permission: the launcher has another signing key, and nothing in the
+             services list is private; the titles in .../continue say what was watched (titles,
+             pictures and places only, see docs/development.md, Continue watching, Privacy).
              The newUser build's authority ends .test.launcher (two apps can't share one). -->
         <provider
             android:name=".LauncherProvider"
