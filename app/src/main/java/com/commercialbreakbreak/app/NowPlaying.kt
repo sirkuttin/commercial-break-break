@@ -47,19 +47,20 @@ import java.util.concurrent.Executors
  * phones) does.
  *
  * Media keys: while the service's screen has the focus, the remote's and controller's media keys go
- * to the screen first and on to the page, as before, and never reach the session. Should Android
- * hand one to the session meanwhile (a key the page didn't take, sent on as a fallback), it goes
- * back through the screen's own key handling ([mediaKey]), so the page gets it exactly as a key
- * from the remote. With the screen out of sight (another app or the launcher in front), the
- * session's usual handling applies: play/pause, play, pause and next act on the page.
+ * to the screen, which offers them to the page and takes them all ([MediaKeys]), so Android has no
+ * key left to hand to the session. WebView still passes one the page ignored on to the session: that
+ * is ignored here ([offered]), and never sent back through the screen, as it once was, where a key
+ * the page ignored came round again without end. Any other media key (a headset's button) and every
+ * one with the screen out of sight (another app or the launcher in front) gets the session's usual
+ * handling: play/pause, play, pause and next act on the page.
  */
 class NowPlaying(
     private val activity: Activity,
     private val serviceId: String,
     view: WebView,
     origins: Set<String>,
-    /** The screen's key handling, for a media key handed to the session while it has the focus. */
-    private val mediaKey: (KeyEvent) -> Boolean,
+    /** Whether the screen offered the page this media key just now (see [MediaKeys]). */
+    private val offered: (Int) -> Boolean,
 ) {
     /** What now-playing.js reports. Times in seconds; -1 for a live stream's position and duration. */
     data class Report(
@@ -420,12 +421,10 @@ class NowPlaying(
         override fun onSeekTo(pos: Long) = command("seek", pos / 1000.0)
 
         override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
-            // With the service's screen in front, the page takes media keys as it always has.
-            if (activity.hasWindowFocus() && !activity.isFinishing) {
-                val key = keyEvent(mediaButtonIntent) ?: return super.onMediaButtonEvent(mediaButtonIntent)
-                mediaKey(key)
-                return true
-            }
+            // A key the screen just offered the page, which WebView passes on to Android when the page
+            // leaves it: the page has had it, so it is not acted on again (and never sent back to the screen).
+            val key = keyEvent(mediaButtonIntent)
+            if (key != null && activity.hasWindowFocus() && !activity.isFinishing && offered(key.keyCode)) return true
             return super.onMediaButtonEvent(mediaButtonIntent)
         }
     }
@@ -434,6 +433,9 @@ class NowPlaying(
     private fun keyEvent(intent: Intent): KeyEvent? =
         if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
         else intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT)
+
+    /** Pauses what the page plays. */
+    fun pause() = command("pause")
 
     private fun command(action: String, position: Double = 0.0) {
         runCatching { page?.postMessage(JSONObject().put("action", action).put("position", position).toString()) }
