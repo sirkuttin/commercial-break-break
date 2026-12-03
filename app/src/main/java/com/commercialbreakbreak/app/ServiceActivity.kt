@@ -17,6 +17,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -70,6 +71,10 @@ abstract class ServiceActivity : Activity() {
     private var heldSelect: KeyEvent? = null
     /** A key whose press opened the chapters: the rest of that press (repeats, release) goes nowhere. */
     private var swallowed: Int? = null
+    /** What each media key being pressed does, decided at its first press (see [mediaKey]). */
+    private val mediaPlans = HashMap<Int, MediaKeys.Plan>()
+    /** When each media key was last offered to the page (SystemClock.uptimeMillis), for [mediaOffered]. */
+    private val mediaOfferedAt = HashMap<Int, Long>()
     /** The service's mods as its pages were set up with (see [applyMods]). */
     private lateinit var mods: Mods.State
     private lateinit var requests: Requests
@@ -280,7 +285,7 @@ abstract class ServiceActivity : Activity() {
             }
             this.hints = hints
             watchPlayback()
-            nowPlaying = NowPlaying(this, service.id, view, pageOrigins()) { dispatchKeyEvent(it) }.apply {
+            nowPlaying = NowPlaying(this, service.id, view, pageOrigins()) { mediaOffered(it) }.apply {
                 changed = { pipFollow() }
             }
             pipSupported = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
@@ -715,6 +720,38 @@ abstract class ServiceActivity : Activity() {
         chapterPage?.postMessage(OPEN_CHAPTERS)
     }
 
+    /**
+     * A media key, always taken: Android hands one the screen leaves to the media session, which is
+     * ours (see [NowPlaying]) and would hand it back here. What it does is [MediaKeys]' rule, decided
+     * at the first press so the repeats and the release go the same way.
+     */
+    private fun mediaKey(event: KeyEvent): Boolean {
+        val key = event.keyCode
+        val plan = if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            MediaKeys.plan(key, nowPlaying?.latest?.state)?.also { mediaPlans[key] = it }
+        } else {
+            mediaPlans[key]
+        }
+        if (event.action == KeyEvent.ACTION_UP) mediaPlans.remove(key)
+        when (plan) {
+            is MediaKeys.Plan.Send -> {
+                val sent = service.keyMap[plan.keyCode] ?: plan.keyCode
+                mediaOfferedAt[sent] = SystemClock.uptimeMillis()
+                if (sent == key) super.dispatchKeyEvent(event) else view.dispatchKeyEvent(withKeyCode(event, sent))
+            }
+            MediaKeys.Plan.Leave -> if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                nowPlaying?.pause()
+                view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, service.backKey))
+                view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, service.backKey))
+            }
+            else -> {}
+        }
+        return true
+    }
+
+    /** True if [keyCode] went to the page a moment ago (see [NowPlaying]: the session ignores what WebView hands back). */
+    private fun mediaOffered(keyCode: Int) = SystemClock.uptimeMillis() - (mediaOfferedAt[keyCode] ?: Long.MIN_VALUE / 2) < MEDIA_OFFERED_MS
+
     /** Sends a key made from controller input through the usual handling, as the remote's. */
     private fun replay(event: KeyEvent) {
         replaying = true
@@ -764,6 +801,7 @@ abstract class ServiceActivity : Activity() {
             replay(it)
             return true
         }
+        if (MediaKeys.isMediaKey(event.keyCode)) return mediaKey(event)
         service.keyMap[event.keyCode]?.let {
             view.dispatchKeyEvent(withKeyCode(event, it))
             return true
@@ -1138,5 +1176,7 @@ abstract class ServiceActivity : Activity() {
         // Mods the app itself carries out here (see Mods).
         const val BACKGROUND_PLAY = "phone.backgroundPlay"
         const val TV_CHAPTERS = "youtube.tvChapters"
+        /** How long after a media key went to the page the session still takes its return from WebView for it. */
+        const val MEDIA_OFFERED_MS = 1_000L
     }
 }
