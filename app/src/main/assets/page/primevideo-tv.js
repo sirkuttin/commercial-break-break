@@ -3,9 +3,10 @@
 // spatial navigation), OK presses it, and Back (sent as Escape) closes the player or a dialog, or
 // else goes back a page (never to the sign-in pages once signed in; see "goBack"). A focused field takes Left and Right for its text; Up and Down leave it.
 // The header is reached only by Up from the top row, a title page starts on its Play button, and
-// buttons that spend money ask for a second OK (see "Purchase safety"). In the player OK and
-// play/pause toggle the video, Left and Right seek, and Up and Down bring up the site's control
-// bar, which the arrows then move through; the volume is the TV's alone (see "In the player").
+// buttons that spend money ask for a second OK (see "Purchase safety"). The player's keys are
+// Amazon's own TV app's: OK and play/pause toggle the video, Left and Right skip 10 seconds, Up
+// brings up the site's control bar on its X-Ray button and Down hides it, and the arrows then move
+// through the bar; the volume is the TV's alone (see "In the player").
 // A dialog or an error on top (Video Unavailable) takes OK and Back (see "A dialog on top").
 
 const FOCUSABLE = [
@@ -284,16 +285,20 @@ const holdBanner = (el) => {
 // together when pressed quickly; its Up and Down changed its own volume (on top of the TV's); and
 // its control bar (title, close, subtitles and audio, speed, episodes, X-Ray, the scrub bar and
 // its buttons) shows only for a mouse that moves, which a remote never does. Here:
-// - A key moves a mouse over the player (showBar), and the focus goes into the bar: Up and Down
-//   show it with the focus on its play button, the arrows then move between its controls, OK
-//   presses the one with the focus and Back hides it. It hides itself 5 seconds after the last key.
+// - A key moves a mouse over the player (showBar), which is what shows the bar. As in Amazon's TV
+//   app, any key brings it up and it fades 5 seconds after the last: Up with the focus on its
+//   X-Ray button ("In scene", else the play button), Down hides it (from its bottom row), and with
+//   the focus in it the arrows move between its controls, OK presses the one with the focus and
+//   Back hides it.
 // - Play/pause and OK toggle the video and show the bar (a Skip intro or Next episode button that is
 //   shown without the bar is pressed by OK instead). A paused video says so on screen.
-// - Left and Right (with the focus not in the bar) seek 10 seconds back and forward; presses add up
+// - Left and Right (with the focus not in the bar) skip 10 seconds back and forward; presses add up
 //   (three Rights are 30 seconds) and the seek is made once they stop, with the target shown at the
-//   bottom. Holding one scans faster: 30-second steps after a moment, then 60. Rewind and
+//   bottom. Held, they scan faster: 30-second steps after a moment, then 60. Rewind and
 //   fast-forward do the same. Nothing is seeked before the video has played for 2 seconds, or while
 //   it is still seeking: a seek too early made the player stall.
+// - A short Menu press (the app sends it as Info, see ServiceActivity.menuKey) opens the site's
+//   Settings (Subtitles, Audio, Speed) and puts the focus on its first item.
 // - Up and Down are never the site's, and its volume is held at full, its slider and mute button
 //   hidden: the volume is the TV's alone.
 // - Back while a seek is still being added up cancels it, and with the bar shown hides it; otherwise
@@ -334,24 +339,59 @@ const lowestCommon = (els) => {
   while (node && !els.every((el) => node.contains(el))) node = node.parentElement;
   return node || null;
 };
-let barUntil = 0, barTimer = 0, barTicks = 0, barFocus = false, barGone = null;
+let barUntil = 0, barTimer = 0, barTicks = 0, barPending = null, barGone = null;
 const barActive = () => barOpen() || Date.now() < barUntil;
 const focusBar = (el) => {
   el.focus({ preventScroll: true });
   mark(el);
 };
-// The focus's first place when the bar comes up: its play (or pause) button.
-const focusPlayControl = () => {
+// The focus's first place when the bar comes up: its X-Ray button ("In scene"; Up is X-Ray's key in
+// Amazon's app), else its play (or pause) button.
+const XRAY = /^(in scene|x-?ray)\b/i;
+const focusFirstControl = () => {
   const controls = barControls();
-  const play = controls.find((el) => /^(play|pause)\b/i.test(el.getAttribute("aria-label") || "")) || controls.find((el) => el.type !== "range");
-  if (play) focusBar(play);
-  return Boolean(play);
+  const first = controls.find((el) => XRAY.test(label(el))) ||
+    controls.find((el) => /^(play|pause)\b/i.test(el.getAttribute("aria-label") || "")) || controls.find((el) => el.type !== "range");
+  if (first) focusBar(first);
+  return Boolean(first);
+};
+// A menu or panel that pressing the bar's Settings (Subtitles, Audio, Speed, Video Quality) or
+// X-Ray button opened, by its first control: it keeps the bar up, and Back closes it before the bar.
+const OPTIONS = /^(settings|more options|options)$/i;
+let panel = null;
+const panelOpen = () => Boolean(panel && panel.isConnected && visible(panel));
+// Once the site has drawn it (a moment after the press), the focus goes to its first item.
+const watchPanel = (before) => {
+  let tries = 0;
+  const look = () => {
+    const item = barControls().find((el) => !before.has(el));
+    if (item) {
+      panel = item;
+      if (!barControls().includes(document.activeElement) || before.has(document.activeElement)) focusBar(item);
+    } else if (++tries < 30) {
+      setTimeout(look, 100);
+    }
+  };
+  setTimeout(look, 100);
+};
+// Menu: the bar's Settings pressed. Else the subtitles or audio control, if the bar has one, just focused.
+const openOptions = () => {
+  const controls = barControls();
+  const options = controls.find((el) => OPTIONS.test(el.getAttribute("aria-label") || ""));
+  if (options) {
+    pressControl(options);
+    return true;
+  }
+  const audio = controls.find((el) => /subtitle|caption|audio/i.test(el.getAttribute("aria-label") || ""));
+  if (audio) focusBar(audio);
+  return Boolean(audio);
 };
 // Presses a control. The site redraws some of them as it is (Play becomes Pause), which drops the
 // focus: it goes to the control now nearest to where it was.
 const pressControl = (el) => {
   const was = el.getBoundingClientRect();
   const ax = was.left + was.width / 2, ay = was.top + was.height / 2;
+  if (OPTIONS.test(el.getAttribute("aria-label") || "") || XRAY.test(label(el))) watchPanel(new Set(barControls()));
   el.click();
   setTimeout(() => {
     if (!barOpen() || barControls().includes(document.activeElement)) return;
@@ -369,18 +409,20 @@ const unhideBar = () => {
   barGone = null;
 };
 const barTick = () => {
+  if (panelOpen()) barUntil = Date.now() + 5000;
   if (!player() || Date.now() >= barUntil) {
     hideBar();
     return;
   }
   if (++barTicks % 10 === 0) moveMouse();
-  if (barFocus && barOpen() && focusPlayControl()) barFocus = false;
+  if (barPending && barOpen() && barPending()) barPending = null;
 };
-// Shows the bar (or keeps it) for another 5 seconds; [focus]: with its play button focused as soon as it is there.
-const showBar = (focus = false) => {
+// Shows the bar (or keeps it) for another 5 seconds; [then]: what to do as soon as it is there (it
+// returns true when done).
+const showBar = (then = null) => {
   unhideBar();
   barUntil = Date.now() + 5000;
-  if (focus) barFocus = true;
+  if (then) barPending = then;
   if (Date.now() - lastMove > 400) moveMouse();
   if (!barTimer) {
     barTicks = 0;
@@ -392,7 +434,8 @@ const hideBar = () => {
   clearInterval(barTimer);
   barTimer = 0;
   barUntil = 0;
-  barFocus = false;
+  barPending = null;
+  panel = null;
   lastMove = -Infinity;
   const controls = barControls().filter((el) => !SKIP.test(label(el)));
   const root = controls.length ? lowestCommon([...controls, ...document.querySelectorAll(`${PLAYER} input[type=range]`)]) : null;
@@ -523,6 +566,8 @@ const playerKey = (e, video) => {
     } else if (noticeClose()) {
       noticeClose().click();
       eat();
+    } else if (panelOpen()) {
+      // The site's: it closes the menu or panel.
     } else if (barActive()) {
       hideBar();
       eat();
@@ -530,15 +575,32 @@ const playerKey = (e, video) => {
     // Otherwise the site's: it closes the player.
     return;
   }
+  if (e.key === "ContextMenu" || e.key === "Info") {
+    eat();
+    if (!e.repeat) {
+      if (barOpen()) {
+        showBar();
+        openOptions();
+      } else {
+        showBar(openOptions);
+      }
+    }
+    return;
+  }
   const dir = KEYS[e.key];
   if (dir === "up" || dir === "down") {
     eat();
     if (!barOpen()) {
-      showBar(true);
+      // Up: the bar on its X-Ray button; Down only brings the bar up, like any key.
+      showBar(dir === "up" ? focusFirstControl : null);
+      return;
+    }
+    if (dir === "down" && (!inBar || (active.getBoundingClientRect().bottom > window.innerHeight * 0.85 && !nearest(active, dir, false, null, barControls())))) {
+      hideBar();
       return;
     }
     showBar();
-    if (!inBar) focusPlayControl();
+    if (!inBar) focusFirstControl();
     else {
       const to = nearest(active, dir, false, null, barControls());
       if (to) focusBar(to);

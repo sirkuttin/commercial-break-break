@@ -1321,6 +1321,8 @@ const PRIME_BAR =
   '<button aria-label="Mute" data-box="1052,19,41,41"></button>' +
   '<input type="range" aria-label="Volume" data-box="1056,69,32,151">' +
   '<button aria-label="Speed: 1x" data-box="1173,19,41,41">1x</button>' +
+  '<button aria-label="Settings" data-box="1214,19,41,41"></button>' +
+  '<button role="button" data-box="26,565,120,45">In scene</button>' +
   '<input type="range" aria-label="Seek" data-box="87,630,1105,3">' +
   '<button aria-label="Skip back 10 seconds" data-box="563,655,41,41"></button>' +
   '<button aria-label="Play" data-box="613,649,54,54"></button>' +
@@ -1374,7 +1376,8 @@ async function primePlayer() {
   });
   const barShown = () => Boolean(root.querySelector("#bar"));
   const control = (label) => root.querySelector(`[aria-label="${label}"]`);
-  return { ...t, root, video, site, barShown, control };
+  const named = () => p.document.activeElement?.getAttribute("aria-label") || p.document.activeElement?.textContent;
+  return { ...t, root, video, site, barShown, control, named };
 }
 
 test("primevideo-tv: OK in the player toggles it and shows the site's bar; a pause says so", async () => {
@@ -1390,19 +1393,21 @@ test("primevideo-tv: OK in the player toggles it and shows the site's bar; a pau
   assert.ok(!notes().some((n) => /Paused/.test(n)), "and it goes when playing");
 });
 
-test("primevideo-tv: Up and Down show the bar with the focus on play, and move through it; never the volume", async () => {
-  const { p, press, reached, video, barShown, label, site } = await primePlayer();
+test("primevideo-tv: Up brings up the bar on its X-Ray button and the arrows move through it; never the volume", async () => {
+  const { p, press, reached, video, barShown, label, named, site } = await primePlayer();
   const up = press("ArrowUp");
   assert.equal(up.defaultPrevented, true);
   assert.ok(barShown());
   await p.clock.advance(150);
-  assert.equal(label(), "Play");
+  assert.equal(named(), "In scene");
   press("ArrowUp");
+  assert.equal(label(), "Close player", "up to the top row");
+  press("ArrowDown");
+  assert.equal(named(), "In scene");
+  press("ArrowDown");
   assert.equal(label(), "Seek");
   press("ArrowDown");
   assert.equal(label(), "Play");
-  press("ArrowDown");
-  assert.equal(label(), "Play", "stays at the edge");
   press("ArrowRight");
   assert.equal(label(), "Skip forward 10 seconds");
   press("ArrowRight");
@@ -1410,10 +1415,42 @@ test("primevideo-tv: Up and Down show the bar with the focus on play, and move t
   press("ArrowLeft");
   press("ArrowLeft");
   assert.equal(label(), "Skip back 10 seconds");
+  assert.ok(barShown(), "and the bar is still up");
   same(reached, []);
   assert.equal(site.volumeKeys, 0);
   assert.equal(video.volume, 1);
   assert.equal(video.currentTime, 100, "arrows in the bar don't seek");
+});
+
+test("primevideo-tv: Up with no X-Ray button in the bar puts the focus on play", async () => {
+  const { p, press, root, label } = await primePlayer();
+  press("ArrowDown");
+  root.querySelector("#bar").children.find((c) => c.textContent === "In scene").remove();
+  press("ArrowUp");
+  assert.equal(label(), "Play");
+});
+
+test("primevideo-tv: Down hides the bar from its bottom row, or when the focus isn't in it; from a hidden bar it only shows it", async () => {
+  const { p, press, reached, root, barShown, label, site } = await primePlayer();
+  const hidden = () => root.querySelector("#bar")?.style.getPropertyValue("visibility") === "hidden";
+  const down = press("ArrowDown");
+  assert.equal(down.defaultPrevented, true);
+  assert.ok(barShown(), "any arrow brings the bar up");
+  assert.ok(!["Play", "Pause"].includes(label()), "with the focus where it was");
+  press("ArrowDown");
+  assert.ok(hidden(), "and Down again hides it");
+  await p.clock.advance(2600);
+  assert.ok(!barShown());
+  press("ArrowUp");
+  await p.clock.advance(150);
+  press("ArrowDown");
+  press("ArrowDown");
+  assert.equal(label(), "Play");
+  press("ArrowDown");
+  assert.ok(hidden(), "Down from the bottom row hides it");
+  assert.notEqual(label(), "Play", "the focus goes with it");
+  same(reached, []);
+  assert.equal(site.volumeKeys, 0);
 });
 
 test("primevideo-tv: the mute button and volume slider are not in the way, and the volume is held at full", async () => {
@@ -1421,8 +1458,9 @@ test("primevideo-tv: the mute button and volume slider are not in the way, and t
   press("ArrowUp");
   await p.clock.advance(150);
   press("ArrowUp");
-  press("ArrowUp");
-  assert.equal(label(), "Turn on subtitles", "up past the scrub bar, to the top row");
+  assert.equal(label(), "Close player", "up from X-Ray, to the top row");
+  press("ArrowRight");
+  assert.equal(label(), "Turn on subtitles");
   press("ArrowRight");
   assert.equal(label(), "Speed: 1x", "Mute is skipped");
   press("ArrowLeft");
@@ -1439,6 +1477,7 @@ test("primevideo-tv: the mute button and volume slider are not in the way, and t
   assert.ok(root);
 });
 
+
 test("primevideo-tv: a muted preview outside the player keeps its mute", async () => {
   const { p, press } = await primeTvPage('<div id="hero"><video data-box="0,0,200,100"></video></div>');
   const preview = p.document.querySelector("video");
@@ -1452,6 +1491,8 @@ test("primevideo-tv: OK presses the control with the focus, and the focus stays 
   const { p, press, control, label, video, root, dom } = await primePlayer();
   press("ArrowUp");
   await p.clock.advance(150);
+  press("ArrowDown");
+  press("ArrowDown");
   const clicks = [];
   control("Play").addEventListener("click", () => {
     clicks.push("Play");
@@ -1543,6 +1584,8 @@ test("primevideo-tv: Back hides the bar at once; the next Back is the site's (it
   const { p, press, reached, root, barShown, label } = await primePlayer();
   press("ArrowUp");
   await p.clock.advance(150);
+  press("ArrowDown");
+  press("ArrowDown");
   assert.equal(label(), "Play");
   const back = press("Escape");
   assert.equal(back.defaultPrevented, true);
@@ -1563,6 +1606,118 @@ test("primevideo-tv: Back with a seek being added up cancels the seek", async ()
   assert.equal(video.currentTime, 100);
   same(reached, []);
   assert.ok(!notes().some((n) => /1:50/.test(n)));
+});
+
+test("primevideo-tv: Menu opens the bar's Settings and focuses its first item; the bar stays up while it is open, and Back closes it first", async () => {
+  const { p, press, reached, root, dom, video, barShown, label } = await primePlayer();
+  // The site's Settings: a menu that closes on Escape.
+  p.document.addEventListener("click", (e) => {
+    if (e.target.getAttribute?.("aria-label") !== "Settings" || root.querySelector("#menu")) return;
+    dom.parseInto(root.querySelector("#bar"),
+      '<div id="menu" data-box="966,69,288,252"><button aria-label="Subtitles" data-box="975,126,271,34"></button>' +
+      '<button aria-label="Audio" data-box="975,167,271,34"></button></div>');
+  }, true);
+  p.document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !root.querySelector("#menu")) return;
+    root.querySelector('[aria-label="Settings"]').focus();
+    root.querySelector("#menu").remove();
+  });
+  const menu = press("Info");
+  assert.equal(menu.defaultPrevented, true);
+  await p.clock.advance(400);
+  assert.ok(root.querySelector("#menu"), "Settings was pressed");
+  assert.equal(label(), "Subtitles");
+  press("ArrowDown");
+  assert.equal(label(), "Audio");
+  await p.clock.advance(12000);
+  assert.ok(barShown(), "the bar stays while the menu is open");
+  assert.equal(label(), "Audio");
+  press("Escape");
+  same(reached, ["Escape"], "Back is the site's: it closes the menu");
+  assert.ok(!root.querySelector("#menu"));
+  assert.ok(barShown());
+  press("Escape");
+  same(reached, ["Escape"], "then the bar goes first");
+  await p.clock.advance(2600);
+  press("Escape");
+  same(reached, ["Escape", "Escape"], "and then the player");
+  assert.equal(video.paused, false);
+});
+
+test("primevideo-tv: OK on X-Ray opens its panel with the focus on its first control; Back closes it before the bar", async () => {
+  const { p, press, reached, root, dom, barShown, named } = await primePlayer();
+  p.document.addEventListener("click", (e) => {
+    if (e.target.textContent !== "In scene" || root.querySelector("#xray")) return;
+    dom.parseInto(root, '<div id="xray" data-box="900,0,380,720"><button aria-label="Close X-Ray" data-box="1200,10,60,60"></button></div>');
+  }, true);
+  p.document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !root.querySelector("#xray")) return;
+    p.document.activeElement.blur();
+    root.querySelector("#xray").remove();
+  });
+  press("ArrowUp");
+  await p.clock.advance(150);
+  assert.equal(named(), "In scene");
+  press("Enter");
+  await p.clock.advance(400);
+  assert.equal(named(), "Close X-Ray");
+  await p.clock.advance(8000);
+  assert.ok(barShown(), "the bar stays while the panel is open");
+  press("Escape");
+  same(reached, ["Escape"], "the site's Back closes the panel");
+  press("Escape");
+  same(reached, ["Escape"], "then the bar goes");
+  assert.equal(root.querySelector("#bar").style.getPropertyValue("visibility"), "hidden");
+});
+
+test("primevideo-tv: Menu with no Settings button focuses the subtitles control; a held Menu key's repeats do nothing", async () => {
+  const { p, press, root, named, label } = await primePlayer();
+  press("ArrowDown");
+  const bar = root.querySelector("#bar");
+  bar.children.find((c) => c.getAttribute("aria-label") === "Settings").remove();
+  press("ContextMenu");
+  assert.equal(label(), "Turn on subtitles");
+  press("ArrowDown");
+  assert.equal(named(), "Seek");
+  press("ContextMenu", { repeat: true });
+  assert.equal(named(), "Seek", "a repeat is ignored");
+});
+
+test("primevideo-tv: held Left and Right scan on, 30 seconds a step after five repeats and 60 after twenty, the target shown", async () => {
+  const { p, press, video, notes } = await primePlayer();
+  const shown = () => notes().find((n) => /[⏪⏩]/.test(n));
+  press("ArrowRight");
+  for (let i = 0; i < 5; i++) press("ArrowRight", { repeat: true });
+  assert.match(shown(), /2:40/, "ten seconds for each of the first six");
+  press("ArrowRight", { repeat: true });
+  assert.match(shown(), /3:10/, "then 30 seconds");
+  for (let i = 0; i < 14; i++) press("ArrowRight", { repeat: true });
+  assert.match(shown(), /10:10/);
+  press("ArrowRight", { repeat: true });
+  assert.match(shown(), /11:10/, "and 60 seconds from the 21st");
+  await p.clock.advance(800);
+  assert.equal(video.currentTime, 670);
+  press("ArrowLeft");
+  press("ArrowLeft", { repeat: true });
+  await p.clock.advance(800);
+  assert.equal(video.currentTime, 650, "a new press starts at 10 seconds again");
+});
+
+test("primevideo-tv: Play/pause, rewind and fast-forward keys toggle and skip 10 seconds, with the bar shown", async () => {
+  const { p, press, video, barShown, reached } = await primePlayer();
+  press("MediaPlayPause");
+  assert.equal(video.paused, true);
+  assert.ok(barShown());
+  press("MediaPlayPause");
+  assert.equal(video.paused, false);
+  press("MediaFastForward");
+  await p.clock.advance(800);
+  assert.equal(video.currentTime, 110);
+  press("MediaRewind");
+  press("MediaRewind");
+  await p.clock.advance(800);
+  assert.equal(video.currentTime, 90);
+  same(reached, []);
 });
 
 test("primevideo-tv: a Skip intro button shown without the bar is pressed by OK", async () => {

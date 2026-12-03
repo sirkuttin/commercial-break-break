@@ -37,6 +37,7 @@ export class KeyboardEvent extends Event {
     super(type, { bubbles: true, cancelable: true, ...init });
     this.key = init.key ?? "";
     this.keyCode = init.keyCode ?? 0;
+    this.repeat = Boolean(init.repeat);
   }
 }
 
