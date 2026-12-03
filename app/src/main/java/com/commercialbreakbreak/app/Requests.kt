@@ -28,6 +28,15 @@ class Requests(
     /** The service's ads mod is on (a service without one has no ad rules but the core ones). */
     private val adsOn: Boolean get() = Mods.byId(ADS_MOD.format(service.id)) == null || mods.on(ADS_MOD.format(service.id))
 
+    /** The path of the page the service is on now, for [isLivePage]. */
+    @Volatile private var pagePath: String? = null
+
+    fun pageChanged(url: String) {
+        pagePath = Uri.parse(url).path
+    }
+
+    private val onLivePage: Boolean get() = isLivePage(service.id, pagePath)
+
     private fun blockedAd(url: Uri): WebResourceResponse {
         Cb2Log.i(TAG, "blocked ${url.toString().take(120)}")
         acted(ADS_MOD.format(service.id))
@@ -42,7 +51,7 @@ class Requests(
         if (service.onPhone) return interceptPhone(request)
         val url = request.url
         val host = url.host ?: return null
-        if (adsOn && isAd(service.id, false, host, url.path)) return blockedAd(url)
+        if (adsOn && isAd(service.id, false, host, url.path, onLivePage)) return blockedAd(url)
         if (request.method != "GET") return null
         val path = url.path ?: return null
         return when {
@@ -66,7 +75,7 @@ class Requests(
     private fun interceptPhone(request: WebResourceRequest): WebResourceResponse? {
         val url = request.url
         val host = url.host ?: return null
-        if (adsOn && isAd(service.id, true, host, url.path)) return blockedAd(url)
+        if (adsOn && isAd(service.id, true, host, url.path, onLivePage)) return blockedAd(url)
         val path = url.path ?: return null
         if (request.method != "GET") return null
         return when {
@@ -218,15 +227,22 @@ class Requests(
 
         /**
          * True for one of [serviceId]'s ad requests, blocked while its ads mod is on: the TV apps'
-         * hosts, or on a phone ([onPhone]) the website's hosts and paths (see RequestsTest).
+         * hosts, or on a phone ([onPhone]) the website's hosts and paths (see RequestsTest). On a
+         * live channel's page ([onLivePage]) the hosts that carry its stream are never blocked.
          */
-        internal fun isAd(serviceId: String, onPhone: Boolean, host: String, path: String?): Boolean =
-            if (!onPhone) {
+        internal fun isAd(serviceId: String, onPhone: Boolean, host: String, path: String?, onLivePage: Boolean = false): Boolean =
+            if (onLivePage && LIVE_STREAM_HOSTS[serviceId]?.contains(host) == true) {
+                false
+            } else if (!onPhone) {
                 BLOCKLIST.any { it.matches(host) }
             } else {
                 PHONE_BLOCKLISTS[serviceId].orEmpty().any { it.matches(host) } ||
                     (path != null && PHONE_BLOCKED_PATHS[serviceId].orEmpty().any { it.matches(host, path) })
             }
+
+        /** True for a page of a service's live TV (a channel's player, or the guide with its live picture). */
+        internal fun isLivePage(serviceId: String, path: String?): Boolean =
+            serviceId == "tubi" && path != null && TUBI_LIVE_PAGE.containsMatchIn(path)
 
         /** True for a Pluto movie's or episode's manifest (not a live channel's): its ads are cut out (PlutoAds). */
         internal fun isPlutoTitle(onPhone: Boolean, host: String, path: String): Boolean =
@@ -238,6 +254,14 @@ class Requests(
 
         // On-demand titles only; live channels use .../stitch/dash/channel/...
         private val PLUTO_EPISODE = Regex("^/apps-api/playout/[^/]+/stitch/dash/episode/")
+
+        // /ott/live/<id> and /mode/live on TV, /live/<id> on the website.
+        private val TUBI_LIVE_PAGE = Regex("^/(?:(?:ott|mode)/)?live(?:/|$)")
+
+        // Hosts that serve a live channel's stream as well as ad videos (Tubi's ark.tubi.video): a
+        // live stream's ads are part of it, and blocking its segments ended the stream ("problem
+        // with live TV stream playback").
+        private val LIVE_STREAM_HOSTS = mapOf("tubi" to setOf("ark.tubi.video"))
 
         // Recomputed for the new body, or no longer true of it.
         private val DROPPED_HEADERS = setOf("content-length", "content-encoding", "transfer-encoding", "content-type")

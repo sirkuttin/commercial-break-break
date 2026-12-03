@@ -200,6 +200,11 @@ abstract class ServiceActivity : Activity() {
                 if (url == "about:blank" && !isFinishing) leave()
             }
 
+            // Also called for the page's own navigations (a single-page app's route changes).
+            override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                requests.pageChanged(url)
+            }
+
             // Phones: Google refusing to sign in here gets a message rather than its error page.
             override fun onPageFinished(view: WebView, url: String) {
                 if (!tv) phone.pageFinished(url)

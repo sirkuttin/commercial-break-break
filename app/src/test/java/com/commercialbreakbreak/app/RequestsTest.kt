@@ -28,6 +28,30 @@ class RequestsTest {
     }
 
     @Test
+    fun tubisLiveStreamIsNeverBlocked() {
+        // Its segments come from the host that serves the ad videos; blocking them ended the stream.
+        assertFalse(Requests.isAd("tubi", false, "ark.tubi.video", "/v2/1/2/hls/3", onLivePage = true))
+        assertFalse(Requests.isAd("tubi", true, "ark.tubi.video", "/v2/1/2/hls/3", onLivePage = true))
+        // Everything else of the ads stays blocked there, and the ad videos elsewhere.
+        assertTrue(Requests.isAd("tubi", false, "rainmaker.production-public.tubi.io", "/", onLivePage = true))
+        assertTrue(Requests.isAd("tubi", false, "imasdk.googleapis.com", "/pal/sdkloader/pal.js", onLivePage = true))
+        assertTrue(Requests.isAd("tubi", false, "ark.tubi.video", "/v2/1/2/hls/3", onLivePage = false))
+    }
+
+    @Test
+    fun tubisLivePages() {
+        assertTrue(Requests.isLivePage("tubi", "/ott/live/400000179"))
+        assertTrue(Requests.isLivePage("tubi", "/mode/live"))
+        assertTrue(Requests.isLivePage("tubi", "/live/400000179"))
+        assertFalse(Requests.isLivePage("tubi", "/ott/player/100012345"))
+        assertFalse(Requests.isLivePage("tubi", "/ott/video/100012345"))
+        assertFalse(Requests.isLivePage("tubi", "/ott/livestock/1"))
+        assertFalse(Requests.isLivePage("tubi", "/"))
+        assertFalse(Requests.isLivePage("tubi", null))
+        assertFalse(Requests.isLivePage("pluto", "/live-tv/abc"))
+    }
+
+    @Test
     fun wildcardsMatchTheDomainAndItsSubdomainsOnly() {
         assertTrue(tv("doubleclick.net"))
         assertTrue(tv("securepubads.g.doubleclick.net"))
