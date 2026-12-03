@@ -46,8 +46,8 @@ android {
         applicationId = "com.commercialbreakbreak.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.9.3"
+        versionCode = 14
+        versionName = "0.9.4"
         // No ABI filter or per-ABI split: without GeckoView the app has no native code, so one APK
         // runs on every TV, 64-bit (Shield) and 32-bit ARM (onn 4K Pro) alike.
 
