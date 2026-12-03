@@ -4,7 +4,9 @@
 // else goes back a page (never to the sign-in pages once signed in; see "goBack"). A focused field takes Left and Right for its text; Up and Down leave it.
 // The header is reached only by Up from the top row, a title page starts on its Play button, and
 // buttons that spend money ask for a second OK (see "Purchase safety"). In the player OK and
-// play/pause toggle the video and Left and Right seek (see "In the player").
+// play/pause toggle the video, Left and Right seek, and Up and Down bring up the site's control
+// bar, which the arrows then move through; the volume is the TV's alone (see "In the player").
+// A dialog or an error on top (Video Unavailable) takes OK and Back (see "A dialog on top").
 
 const FOCUSABLE = [
   "a[href]", "button", "input:not([type=hidden])", "select", "textarea", "summary",
@@ -26,7 +28,9 @@ const style = () => {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(
     "[data-cb2-focus] { outline: 4px solid #fff !important; outline-offset: 2px !important; " +
-      "box-shadow: 0 0 0 7px rgba(26,152,255,.9) !important; border-radius: 6px; }",
+      "box-shadow: 0 0 0 7px rgba(26,152,255,.9) !important; border-radius: 6px; }" +
+      // The volume is the TV's: the player's own slider and mute button are gone (see "In the player").
+      "#dv-web-player input[aria-label*=volume i], #dv-web-player button[aria-label*=mute i] { display: none !important; }",
   );
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 };
@@ -35,7 +39,8 @@ else document.addEventListener("DOMContentLoaded", style, { once: true });
 
 const visible = (el) => {
   const r = el.getBoundingClientRect();
-  if (r.width < 4 || r.height < 4) return null;
+  // (The player's scrub bar is a slider a few pixels high.)
+  if (r.width < 4 || r.height < (el.type === "range" ? 1 : 4)) return null;
   if (r.bottom < -window.innerHeight || r.top > 2 * window.innerHeight) return null;
   if (el.disabled || el.closest("[aria-hidden=true],[inert]")) return null;
   // Hidden by an ancestor too (a closed menu's items keep their size).
@@ -101,47 +106,65 @@ const focusOn = (el) => {
   mark(el);
 };
 
-// The candidate nearest [from] in [dir]: mostly in that direction, ranked by distance along it plus
-// twice the sideways offset, so the next item in a row beats one in the row below.
+// Where the focus goes from [a] (a box) in [dir], of [items] ({ el, r }): the nearest one ahead in
+// that direction and in the same row (Left, Right) or column (Up, Down), i.e. one whose box overlaps
+// [a]'s across it. Left and Right stay put at the end of a row: there is no jumping to the row below
+// or above. Up and Down with nothing in their column take the nearest above or below, preferring
+// the one that is least off to the side. Null if there is none.
+const pick = (a, dir, items) => {
+  const flat = dir === "left" || dir === "right";
+  const [lo, hi] = flat ? ["top", "bottom"] : ["left", "right"];
+  let band = null, bandScore = Infinity, loose = null, looseScore = Infinity;
+  for (const { el, r } of items) {
+    const along = dir === "left" ? a.left - r.right : dir === "right" ? r.left - a.right : dir === "up" ? a.top - r.bottom : r.top - a.bottom;
+    if (along < -8) continue; // behind it, or on top of it
+    const overlap = Math.min(a[hi], r[hi]) - Math.max(a[lo], r[lo]);
+    const smaller = Math.min(a[hi] - a[lo], r[hi] - r[lo]);
+    const centre = Math.abs((r[lo] + r[hi]) / 2 - (a[lo] + a[hi]) / 2);
+    const distance = Math.max(0, along) + centre / 4;
+    if (overlap >= smaller * 0.3) {
+      if (distance < bandScore) { bandScore = distance; band = el; }
+    } else if (!flat) {
+      const side = -overlap;
+      if (distance + 2 * side < looseScore) { looseScore = distance + 2 * side; loose = el; }
+    }
+  }
+  return band || loose;
+};
+
 const HERO = "[data-testid=top-hero], [data-testid=top-hero-wrapper]";
 // The banner's picture is a link the size of the banner: the focus on it is hardly seen, and its
-// buttons (Play, Watchlist, More details) do the same and more.
+// buttons (Play, Watchlist, More details) do the same and more. Not in the way of the focus either:
+// the banner's own arrows and page dots and sound buttons (the banner turns by itself; the focus
+// only has its Play, Watchlist and More details).
 const BANNER_LINK = "[data-testid=top-hero] [data-testid=image-link]";
+const skipped = (el) =>
+  el.matches(BANNER_LINK) ||
+  (el.matches("[data-testid=left-arrow],[data-testid=right-arrow]") && Boolean(el.closest(HERO))) ||
+  Boolean(el.closest("[data-testid=navigation-slider],[data-testid*=mute i]")) ||
+  /\b(un)?mute\b/i.test(el.getAttribute("aria-label") || "");
 const next = (from, dir) => {
   const fromHeader = inHeader(from);
   // Up from the top row: the header, if nothing of the page is above.
   if (!fromHeader && dir === "up") return nearest(from, dir, false) || nearest(from, dir, true);
-  // Down from the home page's banner: the first row, not the banner's own small controls (its
-  // page dots, its sound button) or the next banner title's buttons, which kept the focus in it.
+  // Down from the home page's banner: the first row, not the banner's own small controls or the
+  // next banner title's buttons, which kept the focus in it.
   const hero = !fromHeader && dir === "down" ? from.closest(HERO) : null;
   if (hero) return nearest(from, dir, false, hero) || nearest(from, dir, false);
   return nearest(from, dir, fromHeader);
 };
 
-const nearest = (from, dir, header, outside = null) => {
-  const a = from.getBoundingClientRect();
-  const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
-  let best = null, bestScore = Infinity;
-  for (const el of document.querySelectorAll(FOCUSABLE)) {
+const nearest = (from, dir, header, outside = null, pool = null) => {
+  const items = [];
+  for (const el of pool || document.querySelectorAll(FOCUSABLE)) {
     if (el === from || from.contains(el) || el.contains(from)) continue;
-    if ((!header && inHeader(el)) || el.matches(BANNER_LINK)) continue;
+    if ((!header && inHeader(el)) || skipped(el)) continue;
     if (outside && outside.contains(el)) continue;
     const r = visible(el);
-    if (!r) continue;
-    let along, side;
-    if (dir === "left") { along = a.left - r.right; side = Math.max(0, Math.max(r.top - a.bottom, a.top - r.bottom)); }
-    else if (dir === "right") { along = r.left - a.right; side = Math.max(0, Math.max(r.top - a.bottom, a.top - r.bottom)); }
-    else if (dir === "up") { along = a.top - r.bottom; side = Math.max(0, Math.max(r.left - a.right, a.left - r.right)); }
-    else { along = r.top - a.bottom; side = Math.max(0, Math.max(r.left - a.right, a.left - r.right)); }
-    if (along < -Math.min(a.width, a.height, r.width, r.height) / 2) continue; // behind, or overlapping too much
-    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    const centre = dir === "left" || dir === "right" ? Math.abs(cy - ay) : Math.abs(cx - ax);
-    const score = Math.max(0, along) + 2 * side + centre / 4;
-    if (score < bestScore) { bestScore = score; best = el; }
+    if (r) items.push({ el, r });
   }
-  return best;
+  return pick(from.getBoundingClientRect(), dir, items);
 };
-
 // The first thing to focus: the page's Play or Resume button, else the top-most visible candidate
 // near the screen's top left, outside the header.
 const first = () => {
@@ -149,11 +172,11 @@ const first = () => {
   if (play) return play;
   // A banner title with no Play button: its first button that doesn't buy ("More details").
   for (const el of document.querySelectorAll(ACTIONS)) {
-    if (visible(el) && !isPurchase(el) && !el.matches(BANNER_LINK)) return el;
+    if (visible(el) && !isPurchase(el) && !skipped(el)) return el;
   }
   let best = null, bestScore = Infinity;
   for (const el of document.querySelectorAll(FOCUSABLE)) {
-    if (inHeader(el) || el.matches(BANNER_LINK)) continue;
+    if (inHeader(el) || skipped(el)) continue;
     const r = visible(el);
     if (!r || r.bottom < 0 || r.top > window.innerHeight) continue;
     const score = r.top * 2 + r.left;
@@ -254,18 +277,157 @@ const holdBanner = (el) => {
 
 // In the player. The site's player pauses on Space but leaves the focus where it was, so Space
 // also pressed whatever button had it, and OK did nothing; its own seeks on the arrows ran
-// together when pressed quickly. Here:
-// - Play/pause and OK toggle the video (OK presses a focused Skip or Next episode button instead).
-// - Left and Right seek 10 seconds back and forward; presses add up (three Rights are 30 seconds)
-//   and the seek is made once they stop, with the target shown at the bottom. Holding one scans
-//   faster: 30-second steps after a moment, then 60. Rewind and fast-forward do the same.
-// - Back while a seek is still being added up cancels it; otherwise the player closes as usual.
+// together when pressed quickly; its Up and Down changed its own volume (on top of the TV's); and
+// its control bar (title, close, subtitles and audio, speed, episodes, X-Ray, the scrub bar and
+// its buttons) shows only for a mouse that moves, which a remote never does. Here:
+// - A key moves a mouse over the player (showBar), and the focus goes into the bar: Up and Down
+//   show it with the focus on its play button, the arrows then move between its controls, OK
+//   presses the one with the focus and Back hides it. It hides itself 5 seconds after the last key.
+// - Play/pause and OK toggle the video and show the bar (a Skip intro or Next episode button that is
+//   shown without the bar is pressed by OK instead). A paused video says so on screen.
+// - Left and Right (with the focus not in the bar) seek 10 seconds back and forward; presses add up
+//   (three Rights are 30 seconds) and the seek is made once they stop, with the target shown at the
+//   bottom. Holding one scans faster: 30-second steps after a moment, then 60. Rewind and
+//   fast-forward do the same. Nothing is seeked before the video has played for 2 seconds, or while
+//   it is still seeking: a seek too early made the player stall.
+// - Up and Down are never the site's, and its volume is held at full, its slider and mute button
+//   hidden: the volume is the TV's alone.
+// - Back while a seek is still being added up cancels it, and with the bar shown hides it; otherwise
+//   the player closes as usual.
+const PLAYER = "#dv-web-player";
+const BAR_ITEMS = "button,a[href],input,[role=button],[role=menuitem],[role=menuitemradio],[role=radio],[role=checkbox],[role=switch],[role=tab],[role=option]";
+// Not in the bar's way: the volume is the TV's, and the window and screen are the app's.
+const BAR_SKIP = /^(mute|unmute|volume|(enter|exit|leave) picture|(enter |exit )?full ?screen)/i;
 const SKIP = /\b(skip|next episode|watch credits)\b/i;
 const clock = (s) => {
   s = Math.max(0, Math.round(s));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, "0");
   return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 };
+const barControls = () => {
+  const root = document.querySelector(PLAYER);
+  if (!root) return [];
+  return [...root.querySelectorAll(BAR_ITEMS)].filter((el) => !BAR_SKIP.test(el.getAttribute("aria-label") || "") && visible(el));
+};
+// Shown: its scrub bar (the only slider of it that has a size) is.
+const barOpen = () => [...document.querySelectorAll(`${PLAYER} input[type=range]`)].some((el) => el.getBoundingClientRect().width > 100);
+const skipButton = () => barControls().find((el) => SKIP.test(label(el))) || null;
+
+// The player's mouse: the site shows its bar when the mouse moves over it, and hides it again after
+// a second or two without.
+let moves = 0, lastMove = -Infinity;
+const moveMouse = () => {
+  const x = window.innerWidth / 2 + (moves++ % 2 ? 6 : -6), y = window.innerHeight / 2;
+  const target = document.elementFromPoint?.(x, y) || document.querySelector(PLAYER);
+  if (!target) return;
+  lastMove = Date.now();
+  const init = { bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, movementX: moves % 2 ? 6 : -6, movementY: 1 };
+  target.dispatchEvent(new (window.PointerEvent || MouseEvent)("pointermove", { ...init, pointerType: "mouse", pointerId: 1, isPrimary: true }));
+  target.dispatchEvent(new MouseEvent("mousemove", init));
+};
+const lowestCommon = (els) => {
+  let node = els[0];
+  while (node && !els.every((el) => node.contains(el))) node = node.parentElement;
+  return node || null;
+};
+let barUntil = 0, barTimer = 0, barTicks = 0, barFocus = false, barGone = null;
+const barActive = () => barOpen() || Date.now() < barUntil;
+const focusBar = (el) => {
+  el.focus({ preventScroll: true });
+  mark(el);
+};
+// The focus's first place when the bar comes up: its play (or pause) button.
+const focusPlayControl = () => {
+  const controls = barControls();
+  const play = controls.find((el) => /^(play|pause)\b/i.test(el.getAttribute("aria-label") || "")) || controls.find((el) => el.type !== "range");
+  if (play) focusBar(play);
+  return Boolean(play);
+};
+// Presses a control. The site redraws some of them as it is (Play becomes Pause), which drops the
+// focus: it goes to the control now nearest to where it was.
+const pressControl = (el) => {
+  const was = el.getBoundingClientRect();
+  const ax = was.left + was.width / 2, ay = was.top + was.height / 2;
+  el.click();
+  setTimeout(() => {
+    if (!barOpen() || barControls().includes(document.activeElement)) return;
+    let best = null, bestDistance = 120;
+    for (const c of barControls()) {
+      const r = c.getBoundingClientRect();
+      const d = Math.hypot(r.left + r.width / 2 - ax, r.top + r.height / 2 - ay);
+      if (d < bestDistance) { bestDistance = d; best = c; }
+    }
+    if (best) focusBar(best);
+  }, 200);
+};
+const unhideBar = () => {
+  barGone?.style.removeProperty("visibility");
+  barGone = null;
+};
+const barTick = () => {
+  if (!player() || Date.now() >= barUntil) {
+    hideBar();
+    return;
+  }
+  if (++barTicks % 10 === 0) moveMouse();
+  if (barFocus && barOpen() && focusPlayControl()) barFocus = false;
+};
+// Shows the bar (or keeps it) for another 5 seconds; [focus]: with its play button focused as soon as it is there.
+const showBar = (focus = false) => {
+  unhideBar();
+  barUntil = Date.now() + 5000;
+  if (focus) barFocus = true;
+  if (Date.now() - lastMove > 400) moveMouse();
+  if (!barTimer) {
+    barTicks = 0;
+    barTimer = setInterval(barTick, 100);
+  }
+};
+// Hides it at once (its own timer takes a second or two), and the focus with it.
+const hideBar = () => {
+  clearInterval(barTimer);
+  barTimer = 0;
+  barUntil = 0;
+  barFocus = false;
+  lastMove = -Infinity;
+  const controls = barControls().filter((el) => !SKIP.test(label(el)));
+  const root = controls.length ? lowestCommon([...controls, ...document.querySelectorAll(`${PLAYER} input[type=range]`)]) : null;
+  if (root?.style) {
+    root.style.setProperty("visibility", "hidden", "important");
+    barGone = root;
+    const gone = root;
+    setTimeout(() => { if (barGone === gone) unhideBar(); }, 2500);
+  }
+  if (document.activeElement?.closest?.(PLAYER)) document.activeElement.blur();
+  mark(null);
+};
+
+let pauseNote = null;
+const syncPauseNote = () => {
+  const v = player();
+  const paused = Boolean(v && v.paused && !v.ended && !v.seeking && v.played.length > 0);
+  if (paused && !pauseNote) {
+    pauseNote = document.createElement("div");
+    pauseNote.textContent = "⏸  Paused";
+    pauseNote.style.cssText = "position:fixed;left:50%;top:9%;transform:translateX(-50%);z-index:2147483647;" +
+      "background:rgba(0,0,0,.75);color:#fff;font:600 34px/1.3 sans-serif;padding:12px 32px;border-radius:12px;pointer-events:none;";
+    (document.body || document.documentElement).appendChild(pauseNote);
+  } else if (!paused && pauseNote) {
+    pauseNote.remove();
+    pauseNote = null;
+  }
+};
+// The TV's volume is the only one: the player's is held at full, and unmuted.
+const pinVolume = (v) => {
+  if (v.volume !== 1) v.volume = 1;
+  if (v.muted) v.muted = false;
+};
+document.addEventListener("volumechange", (e) => {
+  const v = e.target;
+  if (v instanceof HTMLMediaElement && v.closest(PLAYER)) pinVolume(v);
+}, true);
+for (const type of ["play", "pause", "playing", "ended", "seeked"]) document.addEventListener(type, syncPauseNote, true);
+
 let seekTarget = null, seekTimer = 0, seekSteps = 0;
 let seekNote = null;
 const showSeek = (text) => {
@@ -286,6 +448,28 @@ const endSeek = () => {
   seekTarget = null;
   seekSteps = 0;
 };
+const playedSeconds = (v) => {
+  let s = 0;
+  for (let i = 0; i < v.played.length; i++) s += v.played.end(i) - v.played.start(i);
+  return s;
+};
+// The video can be seeked: it has data, isn't in the middle of a seek, and has played a little.
+const seekable = (v) => v.readyState >= 3 && !v.seeking && playedSeconds(v) >= 2;
+const commitSeek = (tries) => {
+  const v = player();
+  if (!v || seekTarget == null) {
+    endSeek();
+    hideSeek();
+    return;
+  }
+  if (!seekable(v) && tries < 40) {
+    seekTimer = setTimeout(() => commitSeek(tries + 1), 250);
+    return;
+  }
+  if (seekable(v)) v.currentTime = seekTarget;
+  endSeek();
+  setTimeout(hideSeek, 700);
+};
 const seekBy = (video, sign, repeat) => {
   seekSteps = repeat ? seekSteps + 1 : 0;
   const step = !repeat ? 10 : seekSteps > 20 ? 60 : seekSteps > 5 ? 30 : 10;
@@ -294,12 +478,7 @@ const seekBy = (video, sign, repeat) => {
   const delta = seekTarget - video.currentTime;
   showSeek(`${delta < 0 ? "⏪" : "⏩"} ${clock(seekTarget)}  (${delta < 0 ? "−" : "+"}${clock(Math.abs(delta))})`);
   clearTimeout(seekTimer);
-  seekTimer = setTimeout(() => {
-    const v = player();
-    if (v && seekTarget != null) v.currentTime = seekTarget;
-    endSeek();
-    setTimeout(hideSeek, 700);
-  }, 600);
+  seekTimer = setTimeout(() => commitSeek(0), 600);
 };
 const togglePlay = (video) => {
   if (video.paused) video.play().catch(() => {});
@@ -307,36 +486,185 @@ const togglePlay = (video) => {
 };
 const playerKey = (e, video) => {
   const active = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
-  const onSkip = active && SKIP.test(label(active)) && visible(active);
-  const hold = () => {
-    heldUp = true;
+  const inBar = Boolean(active) && barControls().includes(active);
+  const eat = () => {
     e.preventDefault();
     e.stopImmediatePropagation();
   };
-  if (e.keyCode === 179 || e.key === "MediaPlayPause" || ((e.key === "Enter" || e.key === " ") && !onSkip)) {
-    if (!e.repeat) togglePlay(video);
+  const hold = () => {
+    heldUp = true;
+    eat();
+  };
+  if (e.key === "Escape") {
+    if (seekTarget != null) {
+      endSeek();
+      hideSeek();
+      eat();
+    } else if (noticeClose()) {
+      noticeClose().click();
+      eat();
+    } else if (barActive()) {
+      hideBar();
+      eat();
+    }
+    // Otherwise the site's: it closes the player.
+    return;
+  }
+  const dir = KEYS[e.key];
+  if (dir === "up" || dir === "down") {
+    eat();
+    if (!barOpen()) {
+      showBar(true);
+      return;
+    }
+    showBar();
+    if (!inBar) focusPlayControl();
+    else {
+      const to = nearest(active, dir, false, null, barControls());
+      if (to) focusBar(to);
+    }
+    return;
+  }
+  if (e.key === "Enter" || e.key === " ") {
+    if (inBar && active.type !== "range") {
+      if (!e.repeat) pressControl(active);
+      hold();
+      showBar();
+      return;
+    }
+    const skip = !barOpen() ? skipButton() : null;
+    if (skip) {
+      if (!e.repeat) skip.click();
+      hold();
+      return;
+    }
+  }
+  if (e.keyCode === 179 || e.key === "MediaPlayPause" || e.key === "Enter" || e.key === " ") {
+    if (!e.repeat) {
+      togglePlay(video);
+      showBar();
+    }
     hold();
     return;
   }
   const sign = e.key === "ArrowRight" || e.key === "MediaFastForward" ? 1 : e.key === "ArrowLeft" || e.key === "MediaRewind" ? -1 : 0;
   if (sign) {
+    if (dir && inBar && active.type !== "range") {
+      eat();
+      showBar();
+      const to = nearest(active, dir, false, null, barControls());
+      if (to) focusBar(to);
+      return;
+    }
     seekBy(video, sign, e.repeat);
-    hold();
-    return;
-  }
-  if (e.key === "Escape" && seekTarget != null) {
-    endSeek();
-    hideSeek();
+    showBar();
     hold();
   }
-  // Everything else (Up, Down, Back) is the site player's.
+  // Everything else is the site player's.
+};
+
+// A dialog on top (of the page or the player): an error such as "Video Unavailable", a prompt. OK
+// presses its button (the one with the focus, else its first), Back dismisses it, and no key goes
+// to the video or the page behind it.
+const DIALOG = "[role=dialog],[role=alertdialog],[aria-modal=true],dialog[open]";
+const DIALOG_BUTTONS = "button,a[href],[role=button],input[type=button],input[type=submit]";
+const DISMISS = /\b(close|cancel|dismiss|ok|okay|got it|not now|no thanks|maybe later|continue|back)\b/i;
+const dialogButtons = (dialog) => [...dialog.querySelectorAll(DIALOG_BUTTONS)].filter(visible);
+// One that has the screen: a pop-up under the header or a banner at the bottom is not in the way.
+const modal = (dialog) => {
+  if (dialog.matches("[aria-modal=true],dialog[open]")) return true;
+  const r = dialog.getBoundingClientRect();
+  return r.width * r.height >= 0.25 * window.innerWidth * window.innerHeight;
+};
+// The player's own errors ("Video Unavailable", with its help link and OK button) are a layer with
+// no role: found by its heading's words, and the nearest box around it that has a button.
+const ERROR_WORDS = /\b(unavailable|problem playing|couldn.t play|can.t play|went wrong|error)\b/i;
+const errorLayer = () => {
+  const root = document.querySelector(PLAYER);
+  if (!root) return null;
+  for (const h of root.querySelectorAll("h1,h2,h3,[role=heading]")) {
+    if (!ERROR_WORDS.test(h.textContent) || !visible(h)) continue;
+    for (let n = h.parentElement; n && n !== root; n = n.parentElement) {
+      if (dialogButtons(n).length) return n;
+    }
+  }
+  return null;
+};
+const openDialog = () => {
+  for (const d of document.querySelectorAll(DIALOG)) {
+    if (visible(d) && modal(d) && dialogButtons(d).length) return d;
+  }
+  return errorLayer();
+};
+// A notice over the player (low bandwidth, standard definition) that has a close button of its own.
+const noticeClose = () => {
+  for (const alert of document.querySelectorAll(`${PLAYER} [role=alert]`)) {
+    if (!visible(alert)) continue;
+    const buttons = dialogButtons(alert);
+    const close = buttons.find((b) => /close|dismiss/i.test(b.getAttribute("aria-label") || "")) || buttons.find((b) => !label(b));
+    if (close) return close;
+  }
+  return null;
+};
+const closeButton = (dialog) => {
+  for (const el of dialog.querySelectorAll("[aria-label*=lose i],[data-testid*=close i],button[class*=close i]")) {
+    if (visible(el)) return el;
+  }
+  return null;
+};
+const primaryButton = (dialog) => {
+  const buttons = dialogButtons(dialog);
+  const close = closeButton(dialog);
+  return buttons.find((el) => el !== close && el.tagName === "BUTTON") || buttons.find((el) => el !== close) || buttons[0] || null;
+};
+const dismissButton = (dialog) => {
+  const buttons = dialogButtons(dialog);
+  return closeButton(dialog) || buttons.find((el) => DISMISS.test(label(el))) || (buttons.length === 1 ? buttons[0] : null);
+};
+// True if the key was the dialog's.
+const dialogKey = (e, dialog) => {
+  const active = document.activeElement;
+  const buttons = dialogButtons(dialog);
+  const inside = active && buttons.includes(active);
+  const eat = () => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  if (e.key === "Escape") {
+    const button = dismissButton(dialog);
+    if (!button) return false;
+    eat();
+    if (!e.repeat) button.click();
+    return true;
+  }
+  if (e.key === "Enter" || e.key === " ") {
+    const button = inside ? active : primaryButton(dialog);
+    heldUp = true;
+    eat();
+    if (button && !e.repeat && purchaseAllowed(button, e)) button.click();
+    return true;
+  }
+  const dir = KEYS[e.key];
+  if (dir) {
+    eat();
+    const to = inside ? nearest(active, dir, false, null, buttons) : buttons[0];
+    if (to) focusOn(to);
+    return true;
+  }
+  if (e.keyCode === 179 || /^Media(PlayPause|FastForward|Rewind)$/.test(e.key)) {
+    eat();
+    return true;
+  }
+  return false;
 };
 
 let backInPlayer = false;
 window.addEventListener("keydown", (e) => {
   const video = player();
-  if (e.key === "Escape") backInPlayer = Boolean(video);
+  const dialog = openDialog();
+  if (e.key === "Escape") backInPlayer = Boolean(video) && !dialog;
   if (e.key === "Enter" || e.key === " ") heldUp = false;
+  if (dialog && dialogKey(e, dialog)) return;
   if (!video && (e.key === "Enter" || e.key === " ")) {
     const target = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
     if (target && !typing(target) && !purchaseAllowed(target, e)) {
@@ -346,7 +674,7 @@ window.addEventListener("keydown", (e) => {
       return;
     }
   }
-  if (video) {
+  if (video && !dialog) {
     playerKey(e, video);
     return;
   }
@@ -472,8 +800,21 @@ const freeAction = () => {
   return fallback;
 };
 const focusPlay = () => {
-  if (player()) {
+  syncPauseNote();
+  // A dialog has the focus on its button, so that it can be seen and OK presses it.
+  const dialog = openDialog();
+  if (dialog) {
+    const active = document.activeElement;
+    if (!(active && dialog.contains(active) && visible(active))) {
+      const button = primaryButton(dialog);
+      if (button) focusOn(button);
+    }
+    return;
+  }
+  const video = player();
+  if (video) {
     watching = true;
+    pinVolume(video);
     return;
   }
   if (watching) {
