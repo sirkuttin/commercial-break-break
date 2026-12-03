@@ -36,6 +36,7 @@ The release app only updates from the published release, so until the candidate 
 - [ ] **Tubi:** play a movie 30 s: starts without an ad; Back.
 - [ ] **Paramount+:** play an episode under a minute: opens in the app's player (TV boxes with hardware Widevine), no ad break; **Home** puts it in picture-in-picture; open Paramount+ CB² again: full screen; Back closes it to the title's page.
 - [ ] Live TV in Pluto plays in Pluto's own player.
+- [ ] **Remote, same in every service:** in a playing video Left and Right jump 10 s (the target shown; held, they step on), Rewind and Fast forward the same, Up shows the controls, Volume only changes the system volume; Back at the top of Tubi, Pluto TV and Paramount+ leaves to the picker in one press (no 'exit?' question). In the HD player Back hides the controls first, then closes.
 
 **Controller (3 min)**
 

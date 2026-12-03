@@ -88,4 +88,14 @@ class MediaKeysTest {
     fun theHeadsetButtonToggles() {
         assertEquals(toggle, MediaKeys.plan(KeyEvent.KEYCODE_HEADSETHOOK, Report.PLAYING))
     }
+    @Test
+    fun theAppsOwnPlayerWindsWithRewindAndFastForwardAndTheirSkipKeys() {
+        assertEquals(-1, MediaKeys.seekDirection(KeyEvent.KEYCODE_MEDIA_REWIND))
+        assertEquals(-1, MediaKeys.seekDirection(KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD))
+        assertEquals(1, MediaKeys.seekDirection(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD))
+        assertEquals(1, MediaKeys.seekDirection(KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD))
+        for (code in listOf(KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_VOLUME_UP)) {
+            assertEquals("$code", 0, MediaKeys.seekDirection(code))
+        }
+    }
 }
