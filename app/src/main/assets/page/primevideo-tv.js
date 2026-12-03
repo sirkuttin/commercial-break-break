@@ -343,7 +343,41 @@ let barUntil = 0, barTimer = 0, barTicks = 0, barPending = null, barGone = null;
 const barActive = () => barOpen() || Date.now() < barUntil;
 const focusBar = (el) => {
   el.focus({ preventScroll: true });
+  reveal(el);
   mark(el);
+};
+// The list that scrolls (inside the player) around [el], or null.
+const scrollBox = (el) => {
+  for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+    if (box.scrollHeight > box.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(box).overflowY)) return box;
+  }
+  return null;
+};
+// Up and Down in such a list go to its previous and next control in order, also one scrolled out of
+// sight (judged by where they are, the nearest one up was a tab above the list, and back again).
+const listNeighbour = (el, dir) => {
+  const box = scrollBox(el);
+  if (!box || (dir !== "up" && dir !== "down")) return null;
+  // Every control of the list with a size, also one scrolled under the panel's header (the bar's own
+  // "is it drawn there" test leaves those out).
+  const items = [...box.querySelectorAll(BAR_ITEMS)].filter((c) => {
+    const r = c.getBoundingClientRect();
+    return r.width >= 4 && r.height >= 4 && !c.disabled && !c.contains(el) && !el.contains(c) &&
+      !c.parentElement?.closest?.(BAR_ITEMS) && !BAR_SKIP.test(c.getAttribute("aria-label") || "");
+  });
+  items.push(el);
+  items.sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
+  return items[items.indexOf(el) + (dir === "down" ? 1 : -1)] || null;
+};
+// A control in a list that scrolls inside the player (X-Ray's cast, a long Settings menu) is scrolled
+// into its list's view: focused off the list's visible part it was invisible (seen on the onn: X-Ray's
+// rows from the seventh on). Only the list scrolls, never the page.
+const reveal = (el) => {
+  const box = scrollBox(el);
+  if (!box) return;
+  const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.top < b.top) box.scrollTop -= b.top - r.top + 8;
+  else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom + 8;
 };
 // The focus's first place when the bar comes up: its X-Ray button ("In scene"; Up is X-Ray's key in
 // Amazon's app), else its play (or pause) button.
@@ -359,7 +393,19 @@ const focusFirstControl = () => {
 // X-Ray button opened, by its first control: it keeps the bar up, and Back closes it before the bar.
 const OPTIONS = /^(settings|more options|options)$/i;
 let panel = null;
-const panelOpen = () => Boolean(panel && panel.isConnected && visible(panel));
+// Also X-Ray's full panel however it was opened (its Close X-Ray button is there while it is).
+const xrayClose = () => [...document.querySelectorAll(`${PLAYER} button`)].find((el) => /^close x-?ray$/i.test(el.getAttribute("aria-label") || "") && visible(el)) || null;
+const panelOpen = () => Boolean(panel && panel.isConnected && visible(panel)) || Boolean(xrayClose());
+// The open menu's (or panel's) own box: Up and Down stay in it while the focus is there (Down from a
+// Settings menu's last item went on to the bar's Next Episode). Null for none.
+let panelBox = null;
+const xrayBox = () => xrayClose()?.closest?.("[class*=xrayVodApp]") || null;
+const panelOf = (el) => {
+  if (!panelOpen() || !el) return null;
+  if (panelBox?.isConnected && panelBox.contains(el) && panelBox !== document.querySelector(PLAYER)) return panelBox;
+  const x = xrayBox();
+  return x && x.contains(el) ? x : null;
+};
 // Once the site has drawn it (a moment after the press), the focus goes to its first item.
 const watchPanel = (before) => {
   let tries = 0;
@@ -367,6 +413,8 @@ const watchPanel = (before) => {
     const item = barControls().find((el) => !before.has(el));
     if (item) {
       panel = item;
+      const fresh = barControls().filter((el) => !before.has(el));
+      panelBox = fresh.length > 1 ? lowestCommon(fresh) : item.parentElement;
       if (!barControls().includes(document.activeElement) || before.has(document.activeElement)) focusBar(item);
     } else if (++tries < 30) {
       setTimeout(look, 100);
@@ -576,7 +624,15 @@ const playerKey = (e, video) => {
       noticeClose().click();
       eat();
     } else if (panelOpen()) {
-      // The site's: it closes the menu or panel.
+      // The site's: it closes the menu or panel. The focus then goes back to the bar (it was left on
+      // nothing after X-Ray closed).
+      setTimeout(() => {
+        // Not if the bar was hidden meanwhile (another Back).
+        if (panelOpen() || !barOpen() || Date.now() >= barUntil) return;
+        panel = null;
+        panelBox = null;
+        if (!barControls().includes(document.activeElement)) focusFirstControl();
+      }, 300);
     } else if (barActive()) {
       hideBar();
       eat();
@@ -610,7 +666,22 @@ const playerKey = (e, video) => {
       showBar(dir === "up" ? focusFirstControl : null);
       return;
     }
-    if (dir === "down" && (!inBar || (active.getBoundingClientRect().bottom > window.innerHeight * 0.85 && !nearest(active, dir, false, null, barControls())))) {
+    // In an open menu or X-Ray's panel, Up and Down stay inside it: its list in order, and at its
+    // ends nothing (Back closes it). Leaving it went on to the bar's controls, or at its bottom hid
+    // the bar and lost the focus (and up to 0.9.4 hid the picture with it).
+    const box = inBar ? panelOf(active) : null;
+    if (box) {
+      showBar();
+      const inside = barControls().filter((c) => box.contains(c));
+      const to = listNeighbour(active, dir) || nearest(active, dir, false, null, inside);
+      if (to) focusBar(to);
+      return;
+    }
+    if (dir === "down" && panelOpen() && inBar && !listNeighbour(active, dir) && !nearest(active, dir, false, null, barControls())) {
+      showBar();
+      return;
+    }
+    if (dir === "down" && !panelOpen() && (!inBar || (active.getBoundingClientRect().bottom > window.innerHeight * 0.85 && !nearest(active, dir, false, null, barControls())))) {
       hideBar();
       downHidAt = Date.now();
       return;
@@ -618,7 +689,7 @@ const playerKey = (e, video) => {
     showBar();
     if (!inBar) focusFirstControl();
     else {
-      const to = nearest(active, dir, false, null, barControls());
+      const to = listNeighbour(active, dir) || nearest(active, dir, false, null, barControls());
       if (to) focusBar(to);
     }
     return;

@@ -1477,7 +1477,7 @@ test("primevideo-tv: hiding the bar never hides the video, even with a panel of 
   await p.clock.advance(150);
   // X-Ray's panel (or a menu) drawn beside the video, not inside the bar: the controls' lowest common
   // holder is now the player itself, which holds the video.
-  dom.parseInto(root, '<div id="panel"><button aria-label="Close X-Ray" data-box="900,100,200,60">Close X-Ray</button></div>');
+  dom.parseInto(root, '<div id="panel"><button aria-label="Cast" data-box="900,100,200,60">Cast</button></div>');
   press("Escape");
   const hiddenOf = (el) => el.style.getPropertyValue("visibility") === "hidden";
   assert.ok(!hiddenOf(root), "the player is not hidden");
@@ -1664,6 +1664,9 @@ test("primevideo-tv: Menu opens the bar's Settings and focuses its first item; t
   assert.equal(label(), "Subtitles");
   press("ArrowDown");
   assert.equal(label(), "Audio");
+  press("ArrowDown");
+  press("ArrowDown");
+  assert.equal(label(), "Audio", "Down at the menu's end stays in it (not the bar's controls below)");
   await p.clock.advance(12000);
   assert.ok(barShown(), "the bar stays while the menu is open");
   assert.equal(label(), "Audio");
@@ -1703,6 +1706,41 @@ test("primevideo-tv: OK on X-Ray opens its panel with the focus on its first con
   press("Escape");
   same(reached, ["Escape"], "then the bar goes");
   assert.equal(root.querySelector("#bar").style.getPropertyValue("visibility"), "hidden");
+});
+
+test("primevideo-tv: in X-Ray's panel Up and Down go through its list in order, scroll it, and Down at its end stays", async () => {
+  const { p, press, reached, root, dom, video, named } = await primePlayer();
+  // As on the onn (Reacher): the panel on the right, its tabs, and a cast list taller than its view.
+  const rows = Array.from({ length: 10 }, (_, i) =>
+    `<button class="row" aria-label="Row ${i + 1}" data-box="838,${128 + i * 104},416,92"></button>`).join("");
+  p.document.addEventListener("click", (e) => {
+    if (e.target.textContent !== "In scene" || root.querySelector("#xray")) return;
+    dom.parseInto(root, '<div id="xray" data-box="812,0,468,720">' +
+      '<button aria-label="Close X-Ray" data-box="1212,9,44,43"></button>' +
+      '<button role="tab" aria-label="In Scene" data-box="812,63,117,46">In Scene</button>' +
+      '<button role="tab" aria-label="Cast" data-box="929,63,117,46">Cast</button>' +
+      `<div id="list" data-box="812,120,468,600" data-scroll="1100">${rows}</div></div>`);
+  }, true);
+  press("ArrowUp");
+  await p.clock.advance(150);
+  press("Enter");
+  await p.clock.advance(400);
+  assert.equal(named(), "Close X-Ray");
+  for (let i = 0; i < 3 && !/^Row/.test(named()); i++) press("ArrowDown");
+  assert.equal(named(), "Row 1", "from the top into the list, at its first row");
+  for (let i = 2; i <= 10; i++) {
+    press("ArrowDown");
+    assert.equal(named(), `Row ${i}`, "in order, also below the list's visible part");
+  }
+  assert.ok(root.querySelector("#list").scrollTop > 0, "the list scrolled to show it");
+  for (let i = 0; i < 5; i++) press("ArrowDown");
+  assert.equal(named(), "Row 10", "Down at the end stays there");
+  assert.ok(root.querySelector("#xray"), "the panel stays open");
+  press("ArrowUp");
+  assert.equal(named(), "Row 9", "and Up goes back up the list");
+  const hiddenOf = (el) => el.style.getPropertyValue("visibility") === "hidden";
+  assert.ok(!hiddenOf(video) && !hiddenOf(root), "the picture is never hidden");
+  same(reached, []);
 });
 
 test("primevideo-tv: Menu with no Settings button focuses the subtitles control; a held Menu key's repeats do nothing", async () => {

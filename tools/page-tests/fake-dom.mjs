@@ -161,6 +161,13 @@ export class Node extends EventTarget {
     for (let node = other; node; node = node.parentNode) if (node === this) return true;
     return false;
   }
+  // Only DOCUMENT_POSITION_FOLLOWING (4) and PRECEDING (2), by document order.
+  compareDocumentPosition(other) {
+    let root = this;
+    while (root.parentNode) root = root.parentNode;
+    const order = [root, ...root._descendants()];
+    return order.indexOf(other) > order.indexOf(this) ? 4 : 2;
+  }
   _path() {
     const path = [];
     for (let node = this; node; node = node.parentNode) path.unshift(node);
@@ -203,6 +210,7 @@ export class Element extends Node {
     this.localName = tagName.toLowerCase();
     this.ownerDocument = doc;
     this.attributes = new Map();
+    this.scrollTop = 0;
   }
   getAttribute(name) {
     return this.attributes.has(name) ? this.attributes.get(name) : null;
@@ -271,6 +279,15 @@ export class Element extends Node {
     if (this.ownerDocument?.activeElement === this) this.ownerDocument.activeElement = null;
   }
   scrollIntoView() {}
+  // A list that scrolls: data-scroll="contentHeight" makes it taller inside than its data-box, with
+  // overflow-y auto (see getComputedStyle); scrollTop is kept as set.
+  get scrollHeight() {
+    const scroll = this.getAttribute("data-scroll");
+    return scroll ? Number(scroll) : this.clientHeight;
+  }
+  get clientHeight() {
+    return this.getBoundingClientRect().height;
+  }
 }
 
 export class HTMLElement extends Element {
@@ -686,7 +703,7 @@ export function page({ url = "https://example.com/", html = "", top = true } = {
     cb2NowPlaying: channel("cb2NowPlaying"),
     cb2Pip: channel("cb2Pip"),
     // Everything is shown, as getBoundingClientRect has it.
-    getComputedStyle: () => ({ visibility: "visible", opacity: "1" }),
+    getComputedStyle: (el) => ({ visibility: "visible", opacity: "1", overflowY: el?.hasAttribute?.("data-scroll") ? "auto" : "visible" }),
     Audio: class Audio extends HTMLAudioElement {
       constructor(src) {
         super("audio", document);
