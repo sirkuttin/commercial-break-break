@@ -1453,6 +1453,41 @@ test("primevideo-tv: Down hides the bar from its bottom row, or when the focus i
   assert.equal(site.volumeKeys, 0);
 });
 
+test("primevideo-tv: hitting Down again and again leaves the bar hidden instead of flickering it on and off", async () => {
+  const { p, press, root, barShown } = await primePlayer();
+  const hidden = () => root.querySelector("#bar")?.style.getPropertyValue("visibility") === "hidden";
+  press("ArrowDown");
+  assert.ok(barShown(), "the first Down brings the bar up");
+  press("ArrowDown");
+  assert.ok(hidden(), "the second hides it");
+  for (let i = 0; i < 8; i++) {
+    await p.clock.advance(150);
+    press("ArrowDown");
+    assert.ok(hidden(), `Down ${i + 3} leaves it hidden`);
+  }
+  // Left alone for a while, Down brings it up again.
+  await p.clock.advance(2100);
+  press("ArrowDown");
+  assert.ok(barShown() && !hidden(), "after a pause Down shows it again");
+});
+
+test("primevideo-tv: hiding the bar never hides the video, even with a panel of the site's elsewhere in the player", async () => {
+  const { p, press, root, video, dom, barShown } = await primePlayer();
+  press("ArrowUp");
+  await p.clock.advance(150);
+  // X-Ray's panel (or a menu) drawn beside the video, not inside the bar: the controls' lowest common
+  // holder is now the player itself, which holds the video.
+  dom.parseInto(root, '<div id="panel"><button aria-label="Close X-Ray" data-box="900,100,200,60">Close X-Ray</button></div>');
+  press("Escape");
+  const hiddenOf = (el) => el.style.getPropertyValue("visibility") === "hidden";
+  assert.ok(!hiddenOf(root), "the player is not hidden");
+  assert.ok(!hiddenOf(video), "nor is the video");
+  assert.ok(hiddenOf(root.querySelector('[aria-label="Play"]')), "the bar's controls are");
+  assert.ok(barShown());
+  await p.clock.advance(2600);
+  assert.ok(!hiddenOf(video) && !hiddenOf(root), "and still nothing of the picture is hidden afterwards");
+});
+
 test("primevideo-tv: the mute button and volume slider are not in the way, and the volume is held at full", async () => {
   const { p, press, video, control, label, root } = await primePlayer();
   press("ArrowUp");

@@ -405,9 +405,14 @@ const pressControl = (el) => {
   }, 200);
 };
 const unhideBar = () => {
-  barGone?.style.removeProperty("visibility");
+  for (const el of barGone || []) el.style?.removeProperty("visibility");
   barGone = null;
 };
+// What hideBar hides: the lowest element that holds the bar's controls, unless that holds the video
+// too (or is the player itself): a panel or menu the site draws somewhere else in the player (X-Ray,
+// Settings) could put such an element above the video, and hiding it would hide the picture. Then
+// only the controls themselves go.
+const holdsVideo = (el) => el === document.querySelector(PLAYER) || [...el.querySelectorAll("video")].length > 0;
 const barTick = () => {
   if (panelOpen()) barUntil = Date.now() + 5000;
   if (!player() || Date.now() >= barUntil) {
@@ -438,11 +443,12 @@ const hideBar = () => {
   panel = null;
   lastMove = -Infinity;
   const controls = barControls().filter((el) => !SKIP.test(label(el)));
-  const root = controls.length ? lowestCommon([...controls, ...document.querySelectorAll(`${PLAYER} input[type=range]`)]) : null;
-  if (root?.style) {
-    root.style.setProperty("visibility", "hidden", "important");
-    barGone = root;
-    const gone = root;
+  const ranges = [...document.querySelectorAll(`${PLAYER} input[type=range]`)];
+  const root = controls.length ? lowestCommon([...controls, ...ranges]) : null;
+  const gone = root && !holdsVideo(root) ? [root] : root ? [...controls, ...ranges] : [];
+  if (gone.length) {
+    for (const el of gone) el.style?.setProperty("visibility", "hidden", "important");
+    barGone = gone;
     setTimeout(() => { if (barGone === gone) unhideBar(); }, 2500);
   }
   if (document.activeElement?.closest?.(PLAYER)) document.activeElement.blur();
@@ -547,6 +553,9 @@ const togglePlay = (video) => {
   if (video.paused) video.play().catch(() => {});
   else video.pause();
 };
+// When Down last hid the bar, and how long Down presses after it leave it hidden.
+let downHidAt = -Infinity;
+const DOWN_QUIET_MS = 2000;
 const playerKey = (e, video) => {
   const active = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
   const inBar = Boolean(active) && barControls().includes(active);
@@ -591,12 +600,19 @@ const playerKey = (e, video) => {
   if (dir === "up" || dir === "down") {
     eat();
     if (!barOpen()) {
+      // Down while it was just hidden by Down stays hidden (hitting Down a bunch flickered the bar on
+      // and off: each press undid the one before); each such press extends the quiet.
+      if (dir === "down" && Date.now() - downHidAt < DOWN_QUIET_MS) {
+        downHidAt = Date.now();
+        return;
+      }
       // Up: the bar on its X-Ray button; Down only brings the bar up, like any key.
       showBar(dir === "up" ? focusFirstControl : null);
       return;
     }
     if (dir === "down" && (!inBar || (active.getBoundingClientRect().bottom > window.innerHeight * 0.85 && !nearest(active, dir, false, null, barControls())))) {
       hideBar();
+      downHidAt = Date.now();
       return;
     }
     showBar();
