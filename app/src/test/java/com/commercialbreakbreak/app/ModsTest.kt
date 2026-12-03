@@ -82,6 +82,16 @@ class ModsTest {
     }
 
     @Test
+    fun spotifyAppPromptsOnPhonesOnly() {
+        val prompts = Mods.byId("spotify.appPrompts")!!
+        assertTrue(prompts.appliesTo("spotify", tv = false))
+        assertFalse(prompts.appliesTo("spotify", tv = true))
+        assertFalse(prompts.appliesTo("soundcloud", tv = false))
+        assertTrue(prompts.default(tv = false))
+        assertEquals(listOf("spotify-prompts.js", "spotify-prompts.css"), prompts.phoneAssets)
+    }
+
+    @Test
     fun spotifyAsksFirst() {
         val spotify = Mods.byId("spotify.ads")!!
         assertFalse(spotify.default(tv = false))
