@@ -59,6 +59,7 @@ X, Bluesky and the music services have no TV interface, so a TV doesn't offer th
 ### With the remote
 
 - D-pad, select, Back and media keys behave as in the official apps.
+- Media keys work the same in every service. **Play/pause** toggles; **Play** only plays and **Pause** only pauses, so pressing Play on a video that is already playing does nothing. **Rewind** and **fast-forward** seek and **Next** and **Previous** change video where the service has that. **Stop** pauses the video and leaves the player (back to the title page where the service goes there on Back). Keys a service has no use for do nothing. **Volume** is always the TV's, never the service's.
 - Hold **Back** to return to the picker.
 - Hold **Menu** (on remotes that have one) for the service's Settings screen.
 - In a YouTube video with chapters, hold **OK** to open the chapter list (on the video or its controls; a short press works as usual).
