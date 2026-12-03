@@ -512,9 +512,6 @@ class NowPlaying(
         if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
         else intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT)
 
-    /** Pauses what the page plays. */
-    fun pause() = command("pause")
-
     /**
      * Next was asked of the page (the session's button, or the remote's key sent to it): the session
      * stays up while the page changes video (see [Hold.changing]), and is shown again at once, then

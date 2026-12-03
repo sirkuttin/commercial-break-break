@@ -59,10 +59,10 @@ data class Service(
     /** TV: further origins whose pages get [pageAssets] (the service's sign-in pages on another domain). */
     val otherOrigins: List<String> = emptyList(),
     /**
-     * TV: false keeps the service as it was before the shared TV rules of 0.9.4 (see [MediaKeys]): the
-     * media keys go to the page as they are, the screen stays on for the whole visit, and an
-     * "error cache missed" page is left alone. (A media key is still always taken by the screen: left
-     * to Android it loops.)
+     * TV: false keeps the service as it was before 0.9.4's two rules for every TV service: the screen
+     * stays on for the whole visit rather than only while a video plays, and an "error cache missed"
+     * page is left alone rather than replaced by the service's home. (Not about keys: no service has
+     * rules of its own for the remote's, see [MediaKeys].)
      */
     val sharedTvRules: Boolean = true,
 ) {
