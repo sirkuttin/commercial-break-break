@@ -30,7 +30,9 @@ const style = () => {
     "[data-cb2-focus] { outline: 4px solid #fff !important; outline-offset: 2px !important; " +
       "box-shadow: 0 0 0 7px rgba(26,152,255,.9) !important; border-radius: 6px; }" +
       // The volume is the TV's: the player's own slider and mute button are gone (see "In the player").
-      "#dv-web-player input[aria-label*=volume i], #dv-web-player button[aria-label*=mute i] { display: none !important; }",
+      "#dv-web-player input[aria-label*=volume i], #dv-web-player button[aria-label*=mute i] { display: none !important; }" +
+      // A frame wider than the screen (Explore & Shop's, 1368 px) made the browser zoom the whole page out.
+      "iframe { max-width: 100% !important; }",
   );
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 };
@@ -712,14 +714,63 @@ for (const type of ["keyup", "keypress"]) {
 
 // Back a page is the app's to do (cb2Mod, see ServiceActivity.pageBack): once signed in, Back must
 // not return to Amazon's sign-in pages (the code page, or "error cache missed", as they were answers
-// to a form), and from the first page after them it leaves to the picker. Without the app: history.
+// to a form), and from the first page it leaves to the picker. Without the app: history.
+let leavingAt = -Infinity;
+const inFrame = window.top !== window;
 const goBack = () => {
+  leavingAt = Date.now();
+  // A frame in the page that has the focus (it has the page script too) asks the page: the app only takes Back from the page itself.
+  if (inFrame) {
+    try {
+      window.top.postMessage("cb2:back", location.origin);
+      return;
+    } catch (err) {}
+  }
   try {
     cb2Mod.postMessage(JSON.stringify({ back: true }));
   } catch (err) {
     history.back();
   }
 };
+
+window.addEventListener("message", (e) => {
+  if (inFrame || e.origin !== location.origin) return;
+  if (e.data === "cb2:back") goBack();
+});
+
+// The header's search box (a pop-up over the page, with its keyboard) and its button.
+const SEARCH_BOX = "[data-testid=pv-nav-search-dropdown-content]";
+const SEARCH_BUTTON = "[data-testid=pv-nav-search-dropdown-trigger]";
+const searchOpen = () => {
+  const box = document.querySelector(SEARCH_BOX);
+  return Boolean(box) && box.getBoundingClientRect().height > 0 && !box.closest("[aria-hidden=true]") && getComputedStyle(box).visibility !== "hidden";
+};
+// Closes it (its button toggles it, so only if it is still open when the site has had its turn) and
+// puts the focus on the button.
+const closeSearch = () => {
+  setTimeout(() => {
+    if (searchOpen()) document.querySelector(SEARCH_BUTTON)?.click();
+    const button = document.querySelector(SEARCH_BUTTON);
+    if (button && visible(button)) focusOn(button);
+  }, 150);
+};
+
+// Back (Escape) that nothing handled leaves the focus where it was: the site blurs the focused item
+// on Escape, and the page was then left with the focus nowhere, which the tick below "repaired" by
+// picking another item (Back moved the focus about the rails). From the search box it goes to its button.
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.repeat) return;
+  const before = document.activeElement;
+  if (!before || before === document.body || (typing(before) && !before.closest(SEARCH_BOX))) return;
+  const href = location.href;
+  setTimeout(() => {
+    const active = document.activeElement;
+    if ((active && active !== document.body && active !== document.documentElement) || location.href !== href) return;
+    if (Date.now() - leavingAt < 2000) return;
+    const to = before.closest(SEARCH_BOX) ? document.querySelector(SEARCH_BUTTON) : before;
+    if (to && document.contains(to) && visible(to)) focusOn(to);
+  }, 150);
+}, true);
 
 // Back (Escape), after the page had its chance: the player and dialogs close themselves on Escape.
 window.addEventListener("keydown", (e) => {
@@ -733,6 +784,13 @@ window.addEventListener("keydown", (e) => {
     if (close) { close.click(); return; }
   }
   if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+  // The search box open: Back closes it (its keyboard, which the system closes first, is the first Back).
+  if (searchOpen()) {
+    document.activeElement?.blur?.();
+    mark(null);
+    closeSearch();
+    return;
+  }
   // In a field (Amazon's sign-in page): an empty one goes back at once; one with text in it is
   // left for the button below it (Continue), so the focus stays where it can be seen.
   const field = document.activeElement;
@@ -747,11 +805,11 @@ window.addEventListener("keydown", (e) => {
   if (closeDialog()) return;
   goBack();
 });
-
 // The focus ring follows clicks and the site's own focus changes too.
 document.addEventListener("focusin", (e) => {
   const el = e.target instanceof Element ? e.target : null;
-  mark(el);
+
+  mark(el?.tagName === "IFRAME" ? null : el);
   if (el) holdBanner(el);
   if (armed && armed.el !== el) { armed = null; hideNote(); }
 }, true);
@@ -782,7 +840,7 @@ const recall = () => {
 };
 document.addEventListener("focusin", (e) => {
   const el = e.target instanceof Element ? e.target : null;
-  if (el && el !== document.body && !typing(el) && !inHeader(el)) focusedOn.set(location.href, describeItem(el));
+  if (el && el !== document.body && el.tagName !== "IFRAME" && !typing(el) && !inHeader(el)) focusedOn.set(location.href, describeItem(el));
 }, true);
 
 // On a title page with no Play (to rent or buy): its trailer or the watchlist button, else the
@@ -800,6 +858,8 @@ const freeAction = () => {
   return fallback;
 };
 const focusPlay = () => {
+  // A frame in the page that doesn't have the focus leaves it where it is (it took the focus back from the page's tab).
+  if (inFrame && !document.hasFocus()) return;
   syncPauseNote();
   // A dialog has the focus on its button, so that it can be seen and OK presses it.
   const dialog = openDialog();

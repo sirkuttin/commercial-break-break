@@ -69,6 +69,25 @@ class SignInHistoryTest {
     }
 
     @Test
+    fun backSkipsEntriesOfTheSamePageOnPrimeVideo() {
+        // The Explore & Shop tab is a frame: each page it opens is a history entry with the title's own address.
+        val urls = listOf(home, title, title, title)
+        assertEquals(-3, SignInHistory.step(urls, 3))
+        assertEquals(-1, SignInHistory.step(urls, 1))
+        assertEquals(-2, SignInHistory.step(urls, 2))
+        assertNull(SignInHistory.step(listOf(title, title), 1))
+        assertEquals(-2, SignInHistory.step(listOf(home, "$title#a", "$title#b"), 2))
+        // Past the sign-in pages as before.
+        assertNull(SignInHistory.step(listOf(home, signIn, landing, landing, landing), 4))
+    }
+
+    @Test
+    fun otherServicesStillGoBackOneEntryOfTheSameAddress() {
+        val watch = "https://m.youtube.com/watch?v=x"
+        assertEquals(-1, SignInHistory.step(listOf("https://m.youtube.com/", watch, watch), 2))
+    }
+
+    @Test
     fun withoutSigningInBackGoesBackAsAlways() {
         assertEquals(-1, SignInHistory.step(listOf(home, title), 1))
         assertEquals(-1, SignInHistory.step(listOf(home, landing, title), 2))

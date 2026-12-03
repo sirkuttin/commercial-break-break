@@ -1569,6 +1569,116 @@ test("primevideo-tv: Back closes a notice over the player (bandwidth, standard d
   assert.equal(video.paused, true, "OK is the video's");
   same(reached, []);
 });
+// ---- primevideo-tv.js: Back ---------------------------------------------------------------------
+
+const backs = (p) => p.posted.cb2Mod.filter((m) => JSON.parse(m).back).length;
+
+/** The home page with the header's search button and box (open, with its text field) and a card. */
+const PRIME_SEARCH =
+  '<div id="pv-navigation-bar" data-box="0,0,1280,90"><button data-testid="pv-nav-search-dropdown-trigger" aria-label="Search Prime Video" data-box="1080,12,39,37"></button>' +
+  '<div data-testid="pv-nav-search-dropdown-content" data-box="275,49,747,124"><input type="search" data-box="300,60,600,50"></div></div>' +
+  '<a href="/detail/1" data-box="66,300,400,200">A card</a>';
+
+function primeSearchPage(t) {
+  const trigger = t.p.document.querySelector("[data-testid=pv-nav-search-dropdown-trigger]");
+  const box = t.p.document.querySelector("[data-testid=pv-nav-search-dropdown-content]");
+  // The site: its button toggles the box.
+  trigger.addEventListener("click", () => (box.hasAttribute("aria-hidden") ? box.removeAttribute("aria-hidden") : box.setAttribute("aria-hidden", "true")));
+  return { trigger, box, field: t.p.document.querySelector("input") };
+}
+
+test("primevideo-tv: Back in the search box with text closes it and puts the focus on its button, in one press", async () => {
+  const t = await primeTvPage(PRIME_SEARCH);
+  const { trigger, box, field } = primeSearchPage(t);
+  field.value = "dx";
+  field.focus();
+  t.press("Escape");
+  await t.p.clock.advance(400);
+  assert.ok(box.hasAttribute("aria-hidden"), "closed");
+  assert.equal(t.p.document.activeElement, trigger, "the focus is on the search button, not on a card behind it");
+  assert.equal(backs(t.p), 0, "and Back hasn't left the page");
+  // The next Back is the page's: up a level, or out.
+  t.press("Escape");
+  assert.equal(backs(t.p), 1);
+});
+
+test("primevideo-tv: Back with the search box open and nothing typed closes it too", async () => {
+  const t = await primeTvPage(PRIME_SEARCH);
+  const { trigger, box, field } = primeSearchPage(t);
+  field.focus();
+  t.press("Escape");
+  await t.p.clock.advance(400);
+  assert.ok(box.hasAttribute("aria-hidden"));
+  assert.equal(t.p.document.activeElement, trigger);
+  assert.equal(backs(t.p), 0);
+});
+
+test("primevideo-tv: a search box the site closed itself on Back is not toggled open again", async () => {
+  const t = await primeTvPage(PRIME_SEARCH);
+  const { trigger, box, field } = primeSearchPage(t);
+  field.focus();
+  // The site closes it on Escape, and takes the key.
+  t.p.document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      box.setAttribute("aria-hidden", "true");
+      field.blur();
+      e.preventDefault();
+    }
+  });
+  t.press("Escape");
+  await t.p.clock.advance(400);
+  assert.ok(box.hasAttribute("aria-hidden"), "still closed");
+  assert.equal(t.p.document.activeElement, trigger);
+});
+
+test("primevideo-tv: Back that the page only blurs the focus on doesn't move the focus", async () => {
+  const t = await primeTvPage('<a id="one" href="/detail/1" data-box="66,300,400,200">One</a><a id="two" href="/detail/2" data-box="500,300,400,200">Two</a>');
+  const { p } = t;
+  p.document.querySelector("#two").focus();
+  // The site takes Escape (closing a menu, say) and drops the focus.
+  p.document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      p.document.activeElement.blur();
+      e.preventDefault();
+    }
+  });
+  t.press("Escape");
+  await p.clock.advance(1000);
+  assert.equal(p.document.activeElement?.id, "two");
+  assert.equal(backs(p), 0);
+});
+
+test("primevideo-tv: Back on the page posts back once, and a frame leaves it to the page", async () => {
+  const t = await primeTvPage('<a id="one" href="/detail/1" data-box="66,300,400,200">One</a>');
+  t.p.document.querySelector("#one").focus();
+  t.press("Escape");
+  assert.equal(backs(t.p), 1);
+  // A frame of the page that has the focus: the page's script gets the message, the app only hears the page.
+  const p = await newPage({ url: "https://www.primevideo.com/gp/video/salp/i", html: '<a href="/x" data-box="0,0,100,40">Shop</a>', top: false });
+  const sent = [];
+  p.window.top.postMessage = (m, origin) => sent.push([m, origin]);
+  p.window.innerWidth = 1280;
+  p.window.innerHeight = 720;
+  p.run(script("primevideo-tv.js"));
+  p.document.querySelector("a").focus();
+  p.window.dispatchEvent(new p.window.KeyboardEvent("keydown", { key: "Escape" }));
+  same(sent, [["cb2:back", "https://www.primevideo.com"]]);
+  same(p.posted.cb2Mod, []);
+});
+
+test("primevideo-tv: a frame in the page that doesn't have the focus doesn't take it", async () => {
+  const p = await newPage({ url: "https://www.primevideo.com/gp/video/salp/i", html: '<a href="/x" data-box="0,0,100,40">Shop</a>', top: false });
+  p.window.innerWidth = 1280;
+  p.window.innerHeight = 720;
+  p.window.Date.now = () => p.clock.now;
+  p.run(script("primevideo-tv.js"));
+  p.document._focused = false;
+  await p.clock.advance(5000);
+  assert.equal(p.document.activeElement, null);
+  p.document._focused = true;
+  await p.clock.advance(2500);
+  assert.equal(p.document.activeElement?.tagName, "A", "with the focus it picks its first item as any page");
+});
 // ---- Run ---------------------------------------------------------------------------------------
 
 const only = process.argv[2];
