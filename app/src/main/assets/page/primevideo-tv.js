@@ -1,7 +1,7 @@
 // Prime Video on TVs: its desktop website (and Amazon's sign-in pages), which expect a mouse. The
 // D-pad's arrows move the focus to the nearest link, button or field in that direction (a small
 // spatial navigation), OK presses it, and Back (sent as Escape) closes the player or a dialog, or
-// else goes back a page. A focused field takes Left and Right for its text; Up and Down leave it.
+// else goes back a page (never to the sign-in pages once signed in; see "goBack"). A focused field takes Left and Right for its text; Up and Down leave it.
 // The header is reached only by Up from the top row, a title page starts on its Play button, and
 // buttons that spend money ask for a second OK (see "Purchase safety"). In the player OK and
 // play/pause toggle the video and Left and Right seek (see "In the player").
@@ -382,6 +382,17 @@ for (const type of ["keyup", "keypress"]) {
   }, true);
 }
 
+// Back a page is the app's to do (cb2Mod, see ServiceActivity.pageBack): once signed in, Back must
+// not return to Amazon's sign-in pages (the code page, or "error cache missed", as they were answers
+// to a form), and from the first page after them it leaves to the picker. Without the app: history.
+const goBack = () => {
+  try {
+    cb2Mod.postMessage(JSON.stringify({ back: true }));
+  } catch (err) {
+    history.back();
+  }
+};
+
 // Back (Escape), after the page had its chance: the player and dialogs close themselves on Escape.
 window.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -400,13 +411,13 @@ window.addEventListener("keydown", (e) => {
   if (typing(field)) {
     field.blur();
     mark(null);
-    if (!(field.value ?? field.textContent ?? "").trim()) { history.back(); return; }
+    if (!(field.value ?? field.textContent ?? "").trim()) { goBack(); return; }
     const to = next(field, "down") || next(field, "up") || first();
     if (to && !typing(to)) focusOn(to);
     return;
   }
   if (closeDialog()) return;
-  history.back();
+  goBack();
 });
 
 // The focus ring follows clicks and the site's own focus changes too.
