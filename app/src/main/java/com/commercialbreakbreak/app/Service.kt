@@ -130,8 +130,10 @@ data class Service(
                 // No menu key: Back steps out (player, then row, then the top chips) to the side menu.
                 // Sent straight as Escape, so holding Y never leaves the app the way holding Back does.
                 menuKey = KeyEvent.KEYCODE_ESCAPE,
-                // One Back leaves its player (tubi-tv.js). Its welcome screen skip (tubi.js) is a mod (tubi.guestSkip).
-                pageAssets = listOf("tubi-tv.js"),
+                // One Back leaves its player and Left and Right seek 10 s (tubi-tv.js); Back at the top
+                // leaves to the picker rather than asking to exit (exit-dialog.js). Its welcome screen
+                // skip (tubi.js) is a mod (tubi.guestSkip).
+                pageAssets = listOf("tubi-tv.js", "exit-dialog.js"),
                 // Tubi's mobile site only offers "Play in the App"; its desktop site plays in the page,
                 // and tubi-phone.css narrows its margins to fit a phone.
                 phone = Phone(url = "https://tubitv.com/", pageAssets = listOf("widevine-web.js", "tubi-phone.css"), desktopSite = true, domains = listOf("tubitv.com", "tubi.io", "tubi.video")),
@@ -189,6 +191,8 @@ data class Service(
                 // Sized for a 1280x720 window like Paramount+ (below): at 960x540 the guide, side menu,
                 // rows and title pages ran off the bottom and right of the screen.
                 layoutWidth = 1280,
+                // Back at the top leaves to the picker rather than asking "exit Pluto TV?" (exit-dialog.js).
+                pageAssets = listOf("exit-dialog.js"),
                 // Pluto's mobile site covers the page with a "Download App" screen and its strings
                 // speak of a free preview ending in a download wall; the desktop site has neither.
                 phone = Phone(url = "https://pluto.tv/", pageAssets = listOf("widevine-web.js", "pluto-phone.js"), desktopSite = true, domains = listOf("pluto.tv", "plutotv.net"), backgroundPlay = true),
@@ -215,8 +219,9 @@ data class Service(
                 // 700 to 1599 px wide); at 960x540 every screen ran a quarter past the bottom.
                 layoutWidth = 1280,
                 // Makes playback use Widevine (the TV builds only set up PlayReady). Removing the ads from
-                // on-demand titles is a mod (paramount.ads, paramount-ads.js).
-                pageAssets = listOf("paramount.js"),
+                // on-demand titles is a mod (paramount.ads, paramount-ads.js). On Pluto's platform, Back
+                // at the top leaves to the picker rather than asking to exit (exit-dialog.js).
+                pageAssets = listOf("paramount.js", "exit-dialog.js"),
                 // The website's live channels play (no DRM); its movies and episodes don't, as
                 // Paramount+'s license server refuses the website's licenses to Android (see
                 // widevine-web.js). Its mobile site sends phones to Google Play instead of playing.
