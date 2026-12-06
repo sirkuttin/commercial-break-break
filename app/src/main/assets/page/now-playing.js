@@ -7,7 +7,7 @@
 //   bubble) and reports over cb2NowPlaying, the app's message channel given only to the service's own
 //   pages: the state ("playing", "buffering", "paused" or "none"), position and duration in seconds
 //   (-1 for a live stream), the playback rate, the title, the artist (YouTube's channel, Pluto TV's
-//   channel or show, otherwise the service's name), a picture's address, and whether there is a next
+//   channel or show, Tubi's series, otherwise the service's name), a picture's address, and whether there is a next
 //   video, and for a video its size (for picture-in-picture's window). Changes go at once, the
 //   position about once a second while it plays.
 // - Something counts when it has a source and sound (a muted preview on a browse screen doesn't) and
@@ -342,6 +342,65 @@ function pluto() {
   return { title: content.catalogTitle || item.title || "", artist: "", artwork: item.thumbnail || item.thumb };
 }
 
+// Pluto TV's TV app (app-lgwebos.pluto.tv) has no such store. Its live guide marks the tile of the
+// channel playing (data-testid "epg-tile-playing-indicator", seen on the Google TV emulator,
+// 2026-12): that tile's title, its row's channel logo (whose alt is the channel's name) and its
+// thumbnail (Pluto's image service: the width in the address is raised for a sharper picture) name
+// what plays. The guide hides in full-screen live TV, so what it last said is kept for the video it
+// was seen with (its source), and dropped once another source plays.
+const plutoTv = /(^|\.)pluto\.tv$/.test(location.hostname);
+let plutoLive = null; // { src, title, artist, artwork }
+
+function plutoGuide(m) {
+  if (!plutoTv) return null;
+  const tile = document.querySelector('[data-testid="epg-tile-playing-indicator"]')?.closest('[data-testid="epg-tile"]');
+  const title = tile?.querySelector('[data-testid="epg-tile-title"]')?.textContent?.trim();
+  if (title) {
+    const logo = tile.closest('[data-testid="epg-channel-row-container"]')?.querySelector('[data-testid*="-channel-logo-image"]');
+    const thumbnail = tile.querySelector('[data-testid="epg-tile-thumbnail"] img:not([data-testid])')?.getAttribute("src");
+    plutoLive = {
+      src: m.currentSrc,
+      title,
+      artist: logo?.getAttribute("alt") || "",
+      artwork: thumbnail ? thumbnail.replace(/\/w\d+-q(\d+)\//, "/w640-q$1/") : logo?.getAttribute("src"),
+    };
+  }
+  return plutoLive?.src === m.currentSrc ? plutoLive : null;
+}
+
+// Tubi's TV app (ott-firetv-hyb.tubitv.com) plays a title at /ott/player/<id>, and keeps what it
+// knows about each title in its Redux store (video.byId[<id>]: title, series_id, pictures; seen on
+// the Google TV emulator, 2026-12). The page has no title or media session of its own. The store is
+// found once, through React's fiber of any element, from the Provider that holds it.
+const tubiTv = /(^|\.)tubitv\.com$/.test(location.hostname);
+let tubiStore = null;
+
+function findTubiStore() {
+  if (tubiStore) return tubiStore;
+  for (const el of document.querySelectorAll("#app *")) {
+    const key = Object.keys(el).find((k) => k.startsWith("__reactFiber"));
+    if (!key) continue;
+    for (let fiber = el[key]; fiber; fiber = fiber.return) {
+      const store = fiber.memoizedProps?.store;
+      if (typeof store?.getState === "function") return (tubiStore = store);
+    }
+    return null;
+  }
+  return null;
+}
+
+function tubiTitle() {
+  if (!tubiTv) return null;
+  const id = /^\/ott\/player\/(\d+)/.exec(location.pathname)?.[1];
+  if (!id) return null;
+  const byId = findTubiStore()?.getState?.()?.video?.byId;
+  const item = byId?.[id];
+  if (!item?.title) return null;
+  const series = item.series_id ? byId[item.series_id] || byId[`0${item.series_id}`] : null;
+  const pictures = [item.thumbnails, item.landscape_images, item.hero_images, item.posterarts];
+  return { title: item.title, artist: series?.title || "", artwork: pictures.map((p) => p?.[0]).find(Boolean) };
+}
+
 function metaContent(name) {
   return document.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.content || "";
 }
@@ -409,7 +468,7 @@ function state() {
   if (!m) return { state: "none" };
   const meta = navigator.mediaSession?.metadata;
   const yt = youtube ? youTube(m) : null;
-  const store = meta || yt ? null : pluto();
+  const store = meta || yt ? null : pluto() || plutoGuide(m) || tubiTitle();
   const live = !Number.isFinite(m.duration);
   return {
     state: m.paused ? "paused" : m.readyState < HTMLMediaElement.HAVE_FUTURE_DATA ? "buffering" : "playing",

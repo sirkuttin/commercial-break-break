@@ -848,6 +848,51 @@ test("now-playing: a live channel has no position or length, and no next", async
   assert.equal(now.artist, "Pluto TV");
 });
 
+test("now-playing: Pluto TV's live guide names the channel playing, and keeps it while the guide is hidden", async () => {
+  // As seen in Pluto's lg-webos app on the Google TV emulator: the playing tile carries the
+  // indicator, its row the channel logo.
+  const guide =
+    '<div data-testid="epg-channel-row-container">' +
+    '<div><img alt="Pluto TV Spotlight" data-testid="epg-tile-featured-plutotvspotlight-channel-logo-image" src="https://images.plutostatic.tv/logo.png"></div>' +
+    '<div data-testid="epg-tile"><div data-testid="epg-tile-thumbnail">' +
+    '<img src="https://images.plutostatic.tv/thumbnails/photos/w113-q85/ptv/episodes/1/poster16_9.jpg">' +
+    '<div data-testid="epg-tile-playing-indicator"><img data-testid="provided-image" src="/live.gif"></div></div>' +
+    '<div data-testid="epg-tile-title">Steel Magnolias</div></div>' +
+    '<div data-testid="epg-tile"><div data-testid="epg-tile-title">Pure Country</div></div></div>';
+  const { p, video, last } = await nowPlayingPage("https://app-lgwebos.pluto.tv/smart-console-apps/lg-webos/", "Pluto TV",
+    `<div id="guide">${guide}</div><div><video src="https://example.com/live.m3u8"></video></div>`);
+  await video.play();
+  assert.equal(last().title, "Steel Magnolias");
+  assert.equal(last().artist, "Pluto TV Spotlight");
+  assert.equal(last().artwork, "https://images.plutostatic.tv/thumbnails/photos/w640-q85/ptv/episodes/1/poster16_9.jpg");
+  // Full-screen live TV: the guide is gone, the same video plays on.
+  const box = p.document.querySelector("#guide");
+  box.parentNode.removeChild(box);
+  await p.clock.advance(2000);
+  assert.equal(last().title, "Steel Magnolias");
+  // Another stream without the guide: nothing is known about it.
+  video.setAttribute("src", "https://example.com/other.m3u8");
+  await video.play();
+  await p.clock.advance(2000);
+  assert.equal(last().title, "Pluto TV");
+  assert.equal(last().artist, "Pluto TV");
+});
+
+test("now-playing: Tubi's player names its title and series from the app's store", async () => {
+  const { p, video, last } = await nowPlayingPage("https://ott-firetv-hyb.tubitv.com/ott/player/700123?detailPlay=true", "Tubi",
+    '<div id="app"><div id="root-view"><video src="https://example.com/v.m3u8"></video></div></div>');
+  const byId = {
+    "700123": { id: "700123", title: "S01:E02 - The Second One", series_id: "300456", thumbnails: ["//canvas-lb.tubitv.com/opts/a/b/thumb"] },
+    "0300456": { id: "0300456", title: "A Show" },
+  };
+  const store = { getState: () => ({ video: { byId } }) };
+  p.document.querySelector("#root-view")["__reactFiber$test"] = { memoizedProps: {}, return: { memoizedProps: { store }, return: null } };
+  await video.play();
+  assert.equal(last().title, "S01:E02 - The Second One");
+  assert.equal(last().artist, "A Show");
+  assert.equal(last().artwork, "https://canvas-lb.tubitv.com/opts/a/b/thumb");
+});
+
 test("now-playing: what opens the title again, where the page has an address of its own", async () => {
   // YouTube: the video's id, opened by the TV interface from ?v=. A Short loops: nothing to come back to.
   const yt = await nowPlayingPage("https://www.youtube.com/tv#/watch?v=aqz-KE-bpKQ", "YouTube",
