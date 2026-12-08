@@ -6,7 +6,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -64,7 +63,7 @@ class PinQueue(private val activity: Activity, private val done: (missed: List<S
         val callback = PendingIntent.getBroadcast(activity, s.id.hashCode(),
             Intent(PINNED).setPackage(activity.packageName).putExtra(SERVICE, s.id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT).intentSender
-        if (!ServiceChoice.pin(activity, s.id, s.label, Icon.createWithResource(activity, s.icon), s.activity, callback, ServiceChoice.alias(activity, s))) return next()
+        if (!ServiceChoice.pin(activity, s, callback)) return next()
         waiting = true
         handler.postDelayed(silent, SILENT_MS)
     }

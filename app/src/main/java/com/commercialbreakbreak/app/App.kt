@@ -10,5 +10,7 @@ class App : Application() {
         ReportLog.start(this)
         // Services added since the last run join the user's choice (see ServiceChoice.noteNewServices).
         runCatching { ServiceChoice.noteNewServices(this) }
+        // Phone shortcuts already on the home screen get the current icon (see ServiceChoice.refreshShortcuts).
+        runCatching { ServiceChoice.refreshShortcuts(this) }
     }
 }

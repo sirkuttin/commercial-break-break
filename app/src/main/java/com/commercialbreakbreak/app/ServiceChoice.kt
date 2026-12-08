@@ -8,6 +8,9 @@ import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.drawable.Icon
 import java.io.File
 
@@ -212,14 +215,14 @@ object ServiceChoice {
 
     /**
      * Turns [service] on (its launcher icon shows, the hub lists it) or off. Off also disables its
-     * home-screen shortcut: the shortcut belongs to the icon ([pin]'s owner), so a launcher like the
-     * Pixel's removes it with the icon; one that keeps it shows it greyed out, saying [OFF_MESSAGE]
-     * when tapped, until the service is turned on and added again ([pin] enables it).
+     * home-screen shortcut: the launcher keeps it, greyed out, saying [OFF_MESSAGE] when tapped; on
+     * enables it again (nothing happens when there is none).
      */
     fun setPhoneOn(context: Context, service: PhoneService, on: Boolean) {
         val packages = context.packageManager
         val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-        if (!on) runCatching { context.getSystemService(ShortcutManager::class.java).disableShortcuts(listOf(service.id), OFF_MESSAGE) }
+        val shortcuts = context.getSystemService(ShortcutManager::class.java)
+        runCatching { if (on) shortcuts.enableShortcuts(listOf(service.id)) else shortcuts.disableShortcuts(listOf(service.id), OFF_MESSAGE) }
         if (packages.getComponentEnabledSetting(alias(context, service)) != state) {
             packages.setComponentEnabledSetting(alias(context, service), state, PackageManager.DONT_KILL_APP)
         }
@@ -263,7 +266,7 @@ object ServiceChoice {
      * it to its "Shortcuts" row without asking; phone launchers ask first; some ignore the request.
      * [done] is told when the launcher has added it. False if the launcher doesn't take shortcuts.
      * [owner] is the launcher icon the shortcut belongs to: launchers badge a shortcut with its owner's
-     * icon, which is otherwise the app's first launcher icon (Commercial Break², the hub, on phones).
+     * icon, which is otherwise the app's first launcher icon.
      */
     fun pin(context: Context, id: String, label: CharSequence, icon: Icon, activity: Class<out Activity>, done: IntentSender? = null, owner: ComponentName? = null): Boolean {
         val shortcuts = context.getSystemService(ShortcutManager::class.java)
@@ -271,15 +274,66 @@ object ServiceChoice {
         // A shortcut the app disabled can't be pinned again until it is re-enabled.
         shortcuts.enableShortcuts(listOf(id))
         return runCatching {
-            shortcuts.requestPinShortcut(
-                ShortcutInfo.Builder(context, id)
-                    .setShortLabel(label)
-                    .setIcon(icon)
-                    .setIntent(Intent(Intent.ACTION_MAIN).setClass(context, activity))
-                    .apply { owner?.let { setActivity(it) } }
-                    .build(),
-                done,
-            )
+            shortcuts.requestPinShortcut(shortcut(context, id, label, icon, activity, owner), done)
         }.getOrDefault(false)
+    }
+
+    /**
+     * [pin] for a phone service: the shortcut's icon is [shortcutIcon] and it belongs to the hub's
+     * launcher icon (Commercial Break²), so launchers that badge shortcuts (the Pixel's, Nova) add the
+     * CB² badge to the service's name. Up to 0.9.6 it belonged to the service's own icon, whose badge
+     * repeated the name and the CB² badge already in the shortcut's icon.
+     */
+    fun pin(context: Context, service: PhoneService, done: IntentSender? = null) =
+        pin(context, service.id, service.label, shortcutIcon(context, service), service.activity, done, hub(context))
+
+    private fun shortcut(context: Context, id: String, label: CharSequence, icon: Icon, activity: Class<out Activity>, owner: ComponentName?) =
+        ShortcutInfo.Builder(context, id)
+            .setShortLabel(label)
+            .setIcon(icon)
+            .setIntent(Intent(Intent.ACTION_MAIN).setClass(context, activity))
+            .apply { owner?.let { setActivity(it) } }
+            .build()
+
+    /** The hub's launcher icon (Commercial Break²), which owns the phone services' shortcuts. */
+    private fun hub(context: Context) = Device.component(context, "HubPhone")
+
+    /**
+     * A phone service's shortcut icon: its launcher icon (tools/icon.ps1) with the name alone, without
+     * the CB² badge below it (the launcher's badge supplies that, [pin]). The foreground is 432 px: the
+     * name's band is 140-260 px, the badge 270-312. The name moves up 10 px: the launcher's badge
+     * covers the icon's lower right, and Prime Video's second line ("video") reached under it.
+     */
+    fun shortcutIcon(context: Context, service: PhoneService): Icon {
+        val foreground = BitmapFactory.decodeResource(context.resources, service.iconForeground, BitmapFactory.Options().apply { inScaled = false })
+        val size = foreground.width
+        val scale = size / 432f
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        canvas.drawColor(context.getColor(service.iconColor))
+        canvas.clipRect(0f, 0f, size.toFloat(), 258 * scale) // above the badge, once moved
+        canvas.drawBitmap(foreground, 0f, -10 * scale, null)
+        return Icon.createWithAdaptiveBitmap(out)
+    }
+
+    // The look of the phone shortcuts already on the home screen ("shortcut_look" in the "choice"
+    // preferences): 0 is 0.9.6's, 1 [pin]'s current one.
+    private const val SHORTCUT_LOOK = "shortcut_look"
+    private const val SHORTCUT_LOOK_NOW = 1
+
+    /**
+     * Gives the phone services' shortcuts on the home screen [pin]'s current icon and owner, once per
+     * change of [SHORTCUT_LOOK_NOW] (called as the process starts, [App]). Launchers redraw them.
+     */
+    fun refreshShortcuts(context: Context) {
+        if (Device.isTv(context)) return
+        val prefs = phonePrefs(context)
+        if (prefs.getInt(SHORTCUT_LOOK, 0) >= SHORTCUT_LOOK_NOW) return
+        val shortcuts = context.getSystemService(ShortcutManager::class.java)
+        val pinned = shortcuts.pinnedShortcuts.map { it.id }.toSet()
+        val updates = phone.filter { it.id in pinned }.map {
+            shortcut(context, it.id, it.label, shortcutIcon(context, it), it.activity, hub(context))
+        }
+        if (updates.isEmpty() || shortcuts.updateShortcuts(updates)) prefs.edit().putInt(SHORTCUT_LOOK, SHORTCUT_LOOK_NOW).apply()
     }
 }
