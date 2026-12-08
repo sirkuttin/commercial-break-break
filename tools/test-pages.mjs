@@ -1005,24 +1005,33 @@ async function primeNativePage() {
   });
   p.window.Date.now = () => p.clock.now;
   const Response = p.eval("Response");
-  p.window.fetch = async () => new Response(JSON.stringify({
-    sessionization: { sessionHandoffToken: "HAND" },
-    timedTextUrls: { result: { subtitleUrls: [
-      { type: "Sdh", languageCode: "en-us", displayName: "English [CC]", url: "https://tt.example/en-cc.ttml2" },
-      { type: "Subtitle", languageCode: "en-us", displayName: "English", url: "https://tt.example/en.ttml2" },
-      { type: "Sdh", languageCode: "fr-fr", displayName: "Français [CC]", url: "https://tt.example/fr-cc.ttml2" },
-    ] } },
-    vodPlaylistedPlaybackUrls: { result: { playbackUrls: { fullTitleDurationMs: 100000, intraTitlePlaylist: [
-      { type: "Remote" },
-      { type: "Main", startMs: 0, endMs: 60000, urls: [{ url: "https://cdn.example/a.mpd" }, { url: "https://akamai.example/a.mpd" }] },
-      { type: "Remote" },
-      { type: "Main", startMs: 60000, endMs: 100000, urls: [{ url: "https://cdn.example/b.mpd" }] },
-    ] } } },
-  }));
+  // What reaches the network: the tests' answer below; the page's own (PES) session is answered by
+  // primevideo-native.js itself while the app's player has the title, and not seen here.
+  const requests = [];
+  p.window.fetch = async (url, init) => {
+    requests.push({ url: String(url), body: init?.body ? JSON.parse(init.body) : null });
+    if (/cdp\/playback\/pes\/StartSession/.test(String(url))) {
+      return new Response(JSON.stringify({ callbackIntervalInSeconds: 180, sessionToken: "TOKEN" }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      sessionization: { sessionHandoffToken: "HAND" },
+      timedTextUrls: { result: { subtitleUrls: [
+        { type: "Sdh", languageCode: "en-us", displayName: "English [CC]", url: "https://tt.example/en-cc.ttml2" },
+        { type: "Subtitle", languageCode: "en-us", displayName: "English", url: "https://tt.example/en.ttml2" },
+        { type: "Sdh", languageCode: "fr-fr", displayName: "Français [CC]", url: "https://tt.example/fr-cc.ttml2" },
+      ] } },
+      vodPlaylistedPlaybackUrls: { result: { playbackUrls: { fullTitleDurationMs: 100000, intraTitlePlaylist: [
+        { type: "Remote" },
+        { type: "Main", startMs: 0, endMs: 60000, urls: [{ url: "https://cdn.example/a.mpd" }, { url: "https://akamai.example/a.mpd" }] },
+        { type: "Remote" },
+        { type: "Main", startMs: 60000, endMs: 100000, urls: [{ url: "https://cdn.example/b.mpd" }] },
+      ] } } },
+    }));
+  };
   p.run(script("primevideo-native.js"));
   const video = p.document.querySelector("video");
   video.duration = 100;
-  return { p, video, sent: () => p.posted.cb2Prime.map((m) => JSON.parse(m)) };
+  return { p, video, requests, sent: () => p.posted.cb2Prime.map((m) => JSON.parse(m)) };
 }
 
 test("primevideo-native: once the title plays, its video pauses and the app is given the pieces, the licence and the place", async () => {
@@ -1054,6 +1063,47 @@ test("primevideo-native: once the title plays, its video pauses and the app is g
   p.window.cb2Prime.send(JSON.stringify({ go: "page", position: 75 }));
   assert.equal(video.currentTime, 75);
   assert.equal(video.paused, false);
+});
+
+test("primevideo-native: the page's own watch session is silenced while the app's player has the title; a hand-back or the end lets it through", async () => {
+  const start = async (go) => {
+    const { p, video, requests } = await primeNativePage();
+    await p.window.fetch(PLAYBACK_URL, { method: "POST", body: JSON.stringify({ globalParameters: { playbackEnvelope: "ENV" } }) });
+    video.currentTime = 42;
+    await video.play();
+    await p.clock.advance(1600);
+    // The website's player starts its own playback session, just before it is handed over.
+    const begun = await p.window.fetch("https://atv-ps.primevideo.com/cdp/playback/pes/StartSession", {
+      method: "POST",
+      body: JSON.stringify({ sessionHandoff: "HAND", streamInfo: {} }),
+    });
+    assert.equal((await begun.json()).sessionToken, "TOKEN");
+    if (go) p.window.cb2Prime.send(JSON.stringify({ go, position: 75 }));
+    const pes = (call) => p.window.fetch(`https://atv-ps.primevideo.com/cdp/playback/pes/${call}`, {
+      method: "POST",
+      body: JSON.stringify({ sessionToken: "TOKEN", streamInfo: {} }),
+    });
+    return { p, pes, heard: () => requests.filter((r) => /pes\//.test(r.url)).length };
+  };
+  // Watched on in the app's player: the page's updates and stop are answered here, unheard by
+  // Amazon (its video is paused at the hand-over place, which would undo the app's place).
+  const { p, pes, heard } = await start();
+  assert.equal((await (await pes("UpdateSession")).json()).sessionToken, "TOKEN");
+  same(await (await pes("StopSession")).json(), {});
+  assert.equal(heard(), 1, "only the session's start was Amazon's");
+  // A hand-back to the page: it goes on with the title, its session with it.
+  p.window.cb2Prime.send(JSON.stringify({ go: "page", position: 75 }));
+  await pes("UpdateSession");
+  assert.equal(heard(), 2);
+  // Done: the page is moved to the app's place and closes, so its own report would say the same;
+  // the app's stop stays the one that counts.
+  const done = await start("done");
+  await done.pes("UpdateSession");
+  assert.equal(done.heard(), 1);
+  // The end: the page's own last seconds tell Amazon the title was watched.
+  const ended = await start("ended");
+  await ended.pes("UpdateSession");
+  assert.equal(ended.heard(), 2);
 });
 
 test("primevideo-native: watched to the end, the page goes on to the next episode and hands it over again; else it closes", async () => {

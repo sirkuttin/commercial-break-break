@@ -63,11 +63,41 @@ function note(url, body, data) {
   };
 }
 
+// The website's player keeps a playback session of its own (cdp/playback/pes), and its stop is
+// what Amazon's watch position follows: a page paused at the hand-over place must not report it
+// after the app's player has gone further. So the page's session is let start (a hand-back to the
+// page goes on with it), and its updates and stop are answered here, unheard by Amazon, while the
+// app's player has the title. A hand-back, or the title's end (which the page marks watched), lets
+// them through again.
+const muted = new Set();
+const tokens = new Map();
+
 if (window.fetch) {
   const original = window.fetch;
   window.fetch = async function (input, init) {
     const url = typeof input === "string" ? input : input?.url || "";
+    const call = /\/cdp\/playback\/pes\/(\w+)/.exec(url)?.[1];
+    let body = null;
+    try {
+      // The website's own calls pass their JSON in init.body (a string).
+      body = call && init?.body ? JSON.parse(init.body) : null;
+    } catch (e) {
+      body = null;
+    }
+    if (call !== "StartSession" && body) {
+      const handoff = tokens.get(body.sessionToken);
+      if (handoff && muted.has(handoff)) {
+        return call === "UpdateSession"
+          ? new Response(JSON.stringify({ callbackIntervalInSeconds: 180, sessionToken: body.sessionToken }), { status: 200 })
+          : new Response("{}", { status: 200 });
+      }
+    }
     const response = await original.apply(this, arguments);
+    if (call === "StartSession" && body?.sessionHandoff && response.ok) {
+      response.clone().json().then((data) => {
+        if (data?.sessionToken) tokens.set(data.sessionToken, body.sessionHandoff);
+      }).catch(() => {});
+    }
     if (PRS.test(url) && response.ok) {
       try {
         const text = typeof init?.body === "string" ? init.body : input instanceof Request ? await input.clone().text() : null;
@@ -96,7 +126,9 @@ function handOver(video) {
   if (!video.isConnected || video.muted || video.paused || !Number.isFinite(video.duration)) return;
   const position = video.currentTime || 0;
   video.pause();
-  handed = { video, titleId: last.titleId };
+  handed = { video, titleId: last.titleId, handoff: last.handoff };
+  // The page's own session reports no more (see the fetch wrapper): the app's place is the one.
+  muted.add(last.handoff);
   const title = names();
   console.log(`CB2 prime native: handing over ${last.titleId} at ${Math.round(position)} s`);
   cb2.postMessage(JSON.stringify({
@@ -158,6 +190,9 @@ function answer(message) {
   if (!done) return;
   const video = done.video;
   const position = Number(message.position);
+  // The page's own session hears Amazon again: it goes on with the title (a hand-back), or its
+  // last seconds tell Amazon the title was watched (the end).
+  if (message.go === "page" || message.go === "ended") muted.delete(done.handoff);
   if (message.go === "page") {
     if (position > 0) video.currentTime = position;
     video.play()?.catch?.(() => {});
