@@ -177,11 +177,7 @@ class PhoneHomeActivity : Activity() {
             Look.roundCorners(this, Look.dpf(context, 6f))
         }
         addView(picture, LinearLayout.LayoutParams(dp(80), dp(45)))
-        addView(Look.text(context, s.name, 17f, bold = true).apply {
-            maxLines = 2
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12); marginEnd = dp(8) })
-        if (new) addView(Look.newBadge(context), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { marginEnd = dp(8) })
+        val name = Look.text(context, s.name, 17f, bold = true).apply { maxLines = 2 }
         val settings = TextView(context).apply {
             text = "Settings"
             setTextColor(Look.TEXT)
@@ -194,7 +190,24 @@ class PhoneHomeActivity : Activity() {
             contentDescription = "${s.name} settings"
             setOnClickListener { startActivity(ModsActivity.intent(this@PhoneHomeActivity, s.id)) }
         }
-        addView(settings, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)))
+        // A narrow screen for its text size (large font or display size): the button goes under the
+        // name, which otherwise had so little room that it broke inside words ("YouTub-e").
+        val narrow = resources.configuration.let { it.screenWidthDp / it.fontScale < 340 }
+        if (narrow) {
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(name)
+                if (new) addView(Look.newBadge(context), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = dp(4) })
+                addView(settings, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+                settings.minimumHeight = dp(36)
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
+        } else {
+            addView(name, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12); marginEnd = dp(8) })
+            if (new) addView(Look.newBadge(context), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { marginEnd = dp(8) })
+            addView(settings, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)))
+        }
     }
 
     /** One of the actions below the services: a full-width card with a title and a line under it. */
