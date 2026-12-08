@@ -50,3 +50,26 @@ document.addEventListener("playing", (event) => {
   if (v.volume === 0) v.volume = 1;
   console.log("CB2 pluto: an on-demand title started muted (the preview's mute): unmuted");
 }, true);
+
+// The account pages (sign in, sign up: /account/...) without the live channel's player. Pluto docks
+// it at the bottom of every page, as wide as the phone (a quarter of the screen); on the sign-in page
+// it covered the form, and with the keyboard up the email field itself. Hidden there (not stopped:
+// it is paused or muted while you browse) and back on the next page.
+const ACCOUNT = "cb2-pluto-account";
+const style = document.createElement("style");
+style.textContent = `html.${ACCOUNT} [class*="PersistentAlwaysOnPlayer_dock"] { display: none !important; }`;
+(document.head || document.documentElement).appendChild(style);
+function followPage() {
+  document.documentElement.classList.toggle(ACCOUNT, /\/account\//.test(location.pathname));
+}
+followPage();
+// Pluto's router changes the address without loading a page.
+for (const name of ["pushState", "replaceState"]) {
+  const original = history[name];
+  history[name] = function (...args) {
+    const result = original.apply(this, args);
+    followPage();
+    return result;
+  };
+}
+window.addEventListener("popstate", followPage);
