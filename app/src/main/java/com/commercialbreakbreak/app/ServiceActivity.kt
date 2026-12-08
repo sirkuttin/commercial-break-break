@@ -471,11 +471,13 @@ abstract class ServiceActivity : Activity() {
             if (!isMainFrame || !PrimeNative.enabled(service, mods, tv)) return@addWebMessageListener
             val request = message.data?.let { PrimeNative.parse(it) } ?: return@addWebMessageListener
             val appContext = applicationContext
-            NativePlayer.begin(this, PrimeSource(request, view.settings.userAgentString)) { ending ->
+            val source = PrimeSource(request, view.settings.userAgentString)
+            NativePlayer.begin(this, source) { ending ->
                 val answer = JSONObject()
                 when (ending) {
                     is NativePlayer.Ending.Page -> answer.put("go", "page").put("position", ending.position / 1000.0)
-                    NativePlayer.Ending.Done -> answer.put("go", "done")
+                    // Watched to the end: the page marks it watched and goes on to the next episode.
+                    NativePlayer.Ending.Done -> if (source.watchedToEnd) answer.put("go", "ended") else answer.put("go", "done")
                         .put("position", (PlayerResume.saved(appContext, "primevideo", request.title.id)?.position ?: 0) / 1000.0)
                     null -> answer.put("go", "released")
                 }

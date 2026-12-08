@@ -1007,6 +1007,11 @@ async function primeNativePage() {
   const Response = p.eval("Response");
   p.window.fetch = async () => new Response(JSON.stringify({
     sessionization: { sessionHandoffToken: "HAND" },
+    timedTextUrls: { result: { subtitleUrls: [
+      { type: "Sdh", languageCode: "en-us", displayName: "English [CC]", url: "https://tt.example/en-cc.ttml2" },
+      { type: "Subtitle", languageCode: "en-us", displayName: "English", url: "https://tt.example/en.ttml2" },
+      { type: "Sdh", languageCode: "fr-fr", displayName: "Français [CC]", url: "https://tt.example/fr-cc.ttml2" },
+    ] } },
     vodPlaylistedPlaybackUrls: { result: { playbackUrls: { fullTitleDurationMs: 100000, intraTitlePlaylist: [
       { type: "Remote" },
       { type: "Main", startMs: 0, endMs: 60000, urls: [{ url: "https://cdn.example/a.mpd" }, { url: "https://akamai.example/a.mpd" }] },
@@ -1037,6 +1042,11 @@ test("primevideo-native: once the title plays, its video pauses and the app is g
   assert.equal(play.license, "https://atv-ps.primevideo.com/playback/drm-vod/GetWidevineLicense?deviceTypeID=X&titleId=Y");
   same(play.mains, [{ url: "https://cdn.example/a.mpd", startMs: 0, endMs: 60000 }, { url: "https://cdn.example/b.mpd", startMs: 60000, endMs: 100000 }]);
   same(play.title, { name: "Pie", series: "Reacher", season: "1", episode: "8" });
+  // One subtitle file per language, the plain one before CC.
+  same(play.subtitles, [
+    { url: "https://tt.example/en.ttml2", language: "en-us", name: "English" },
+    { url: "https://tt.example/fr-cc.ttml2", language: "fr-fr", name: "Français [CC]" },
+  ]);
   // While the app's player has it, the page doesn't play it.
   await video.play();
   assert.equal(video.paused, true);
@@ -1044,6 +1054,45 @@ test("primevideo-native: once the title plays, its video pauses and the app is g
   p.window.cb2Prime.send(JSON.stringify({ go: "page", position: 75 }));
   assert.equal(video.currentTime, 75);
   assert.equal(video.paused, false);
+});
+
+test("primevideo-native: watched to the end, the page goes on to the next episode and hands it over again; else it closes", async () => {
+  const { p, video, sent } = await primeNativePage();
+  const player = p.document.querySelector("#dv-web-player");
+  const clicks = [];
+  const button = (label) => {
+    const b = p.document.createElement("button");
+    b.setAttribute("aria-label", label);
+    b.addEventListener("click", () => clicks.push(label));
+    player.appendChild(b);
+  };
+  button("Close player");
+  button("Next Episode");
+  await p.window.fetch(PLAYBACK_URL, { method: "POST", body: JSON.stringify({ globalParameters: { playbackEnvelope: "ENV" } }) });
+  video.currentTime = 10;
+  await video.play();
+  await p.clock.advance(1600);
+  assert.equal(sent().length, 1);
+  p.window.cb2Prime.send(JSON.stringify({ go: "ended" }));
+  assert.equal(video.currentTime, 97, "to its last moments: Amazon counts it watched");
+  await p.clock.advance(900);
+  same(clicks, ["Next Episode"]);
+  // The next episode plays in the page and goes to the app's player again.
+  await p.window.fetch(PLAYBACK_URL, { method: "POST", body: JSON.stringify({ globalParameters: { playbackEnvelope: "ENV2" } }) });
+  video.pause();
+  video.currentTime = 0;
+  await video.play();
+  await p.clock.advance(1600);
+  assert.equal(sent().length, 2);
+  assert.equal(sent()[1].envelope, "ENV2");
+  // The last episode or a film (no Next Episode): the page plays its last seconds, and Amazon's own
+  // end of a title follows.
+  player.querySelector('[aria-label="Next Episode"]').remove();
+  p.window.cb2Prime.send(JSON.stringify({ go: "ended" }));
+  await p.clock.advance(900);
+  same(clicks, ["Next Episode"]);
+  assert.equal(video.paused, false);
+  assert.equal(video.currentTime, 97);
 });
 
 test("primevideo-native: done moves the page to the place reached and closes its player; a muted preview or an old answer is never handed over", async () => {

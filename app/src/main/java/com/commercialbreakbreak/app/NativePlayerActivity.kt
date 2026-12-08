@@ -58,7 +58,6 @@ import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.HttpMediaDrmCallback
 import androidx.media3.exoplayer.drm.MediaDrmCallback
-import androidx.media3.exoplayer.source.ConcatenatingMediaSource2
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -362,8 +361,6 @@ class NativePlayerActivity : Activity() {
                 }
             }
             .apply {
-                // A title in pieces: each piece's manifest asks for its keys.
-                if (stream.pieces.size > 1) setMultiSession(true)
                 if (stream.mixedClear) {
                     // Pluto's stitched manifests can mix clear clips with encrypted parts of the title.
                     setMultiSession(true)
@@ -399,25 +396,19 @@ class NativePlayerActivity : Activity() {
         p.addListener(PlayerEvents())
         p.addAnalyticsListener(Analytics())
         val drmConfig = MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID).setLicenseUri(stream.license).build()
-        if (stream.pieces.size > 1) {
-            // One title in one timeline (positions are the title's): the pieces one after the other.
-            val pieces = ConcatenatingMediaSource2.Builder().setMediaSourceFactory(sources)
-                .setMediaItem(MediaItem.Builder().setMediaId(title.id).setMediaMetadata(NativePlayerSession.metadata(source, title)).build())
-            for (piece in stream.pieces) {
-                // Clipped to the piece's own length: Prime Video's pieces are the same encode, each
-                // manifest only declaring its part, so unclipped the player read on past a piece's end
-                // and never reached it ("stuck playing without ending" at the join, seen on the onn).
-                pieces.add(MediaItem.Builder().setUri(piece.manifest).setMimeType(MimeTypes.APPLICATION_MPD).setDrmConfiguration(drmConfig)
-                    .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(piece.durationMs).build())
-                    .build(), piece.durationMs)
-            }
-            p.setMediaSource(pieces.build())
-        } else {
-            p.setMediaItem(MediaItem.Builder().setUri(stream.manifest).setMimeType(MimeTypes.APPLICATION_MPD)
-                .setMediaMetadata(NativePlayerSession.metadata(source, title))
-                .setDrmConfiguration(drmConfig)
-                .build())
-        }
+        val subtitles = subtitlesToOffer(stream.subtitles)
+        if (subtitles.isNotEmpty()) Cb2Log.i(TAG, "subtitles offered: ${subtitles.joinToString { it.language }} (of ${stream.subtitles.size})")
+        p.setMediaItem(MediaItem.Builder().setUri(stream.manifest).setMimeType(MimeTypes.APPLICATION_MPD)
+            .setMediaMetadata(NativePlayerSession.metadata(source, title))
+            .setDrmConfiguration(drmConfig)
+            .setSubtitleConfigurations(subtitles.map {
+                MediaItem.SubtitleConfiguration.Builder(Uri.parse(it.url))
+                    .setMimeType(MimeTypes.APPLICATION_TTML)
+                    .setLanguage(it.language)
+                    .setLabel(it.name)
+                    .build()
+            })
+            .build())
         if (startPosition > 0) p.seekTo(startPosition)
         p.prepare()
         p.playWhenReady = true
@@ -425,13 +416,6 @@ class NativePlayerActivity : Activity() {
     }
 
     private inner class PlayerEvents : Player.Listener {
-        // A title in pieces (Prime Video) moving on to its next piece.
-        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
-            if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
-                Cb2Log.i(TAG, "next part at ${newPosition.positionMs / 1000} s (period ${newPosition.periodIndex})")
-            }
-        }
-
         override fun onRenderedFirstFrame() {
             if (started) return
             started = true
@@ -574,6 +558,7 @@ class NativePlayerActivity : Activity() {
     }
 
     private fun ended() {
+        source.ended(title)
         PlayerResume.save(this, source.service, title.id, Long.MAX_VALUE, Long.MAX_VALUE, null)
         // Watched to the end: the service hears the end (its own player reports the last place too).
         player?.duration?.takeIf { started && it != C.TIME_UNSET && it > 0 }?.let { source.progress?.report(title.id, it / 1000, force = true) }
@@ -1061,6 +1046,22 @@ class NativePlayerActivity : Activity() {
             else setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setPreferredTextLanguage(text)
             if (audio != null) setPreferredAudioLanguage(audio)
         }.build()
+    }
+
+    /**
+     * The subtitle files offered, at most [MAX_SUBTITLES] (each is loaded as the title starts): the
+     * language last chosen, the device's, English, then the rest in the service's order.
+     */
+    private fun subtitlesToOffer(all: List<PlayerSubtitle>): List<PlayerSubtitle> {
+        val chosen = prefs().getString(TEXT, null)?.takeIf { it != OFF }?.substringBefore('-')
+        val device = Locale.getDefault().language
+        fun rank(s: PlayerSubtitle): Int = when (s.language.substringBefore('-').lowercase()) {
+            chosen -> 0
+            device -> 1
+            "en" -> 2
+            else -> 3
+        }
+        return all.withIndex().sortedWith(compareBy({ rank(it.value) }, { it.index })).map { it.value }.take(MAX_SUBTITLES)
     }
 
     /** One choice in the sheet: its label, whether it is on, and what choosing it does. */
@@ -1570,6 +1571,8 @@ class NativePlayerActivity : Activity() {
         const val STEP_MS = 10_000L
         const val HIDE_MS = 4000L
         const val NEXT_SECONDS = 10
+        /** Subtitle files offered for a title whose subtitles are files of their own (see subtitlesToOffer). */
+        const val MAX_SUBTITLES = 6
         /** How often a title plays on after its output protection dropped, and how soon. */
         const val MAX_OUTPUT_RECOVERIES = 5
         const val OUTPUT_RECOVERY_MS = 1000L

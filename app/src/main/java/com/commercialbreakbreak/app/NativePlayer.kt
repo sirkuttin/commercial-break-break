@@ -341,6 +341,9 @@ interface PlayerSource {
     /** The [way]th way failed after [stream] had answered (the licence, say): it starts afresh next time. */
     fun failed(way: Int) {}
 
+    /** [title] played to its end (before the player goes on to the next episode, or closes). */
+    fun ended(title: PlayerTitle) {}
+
     /** The episode after [title], or null (none, or a film). */
     @Throws(IOException::class)
     fun next(title: PlayerTitle): PlayerTitle?
@@ -389,7 +392,7 @@ class PlayerStream(
     /** Headers for the manifest and media requests. */
     val headers: Map<String, String>,
     val userAgent: String,
-    /** Rewrites the manifest (removing the ad breaks), or null to leave it; returns null to keep it as it is. */
+    /** Rewrites the manifest (removing the ad breaks; Prime Video's pieces made one), or null to leave it; returns null to keep it as it is. */
     val rewrite: ((ByteArray) -> ByteArray?)? = null,
     /** The mod whose work [rewrite] is ("pluto.ads"), told when it acted. */
     val rewriteMod: String? = null,
@@ -398,19 +401,16 @@ class PlayerStream(
     /** Pluto's stitched manifests mix clear clips with encrypted parts: play the clear ones without keys. */
     val mixedClear: Boolean = false,
     /**
-     * A title in pieces (Prime Video: its parts between the ad breaks), played one after the other as
-     * one title (one timeline, positions in the title); empty: [manifest] alone.
-     */
-    val pieces: List<PlayerPiece> = emptyList(),
-    /**
      * The licence asked for some other way than posting the challenge to [license] (Prime Video's
      * JSON request): the challenge in, the licence out; loader thread. Null: posted as it is.
      */
     val licenseRequest: ((ByteArray) -> ByteArray)? = null,
+    /** Subtitles that are files of their own beside the manifest (Prime Video's TTML), in the title's time. */
+    val subtitles: List<PlayerSubtitle> = emptyList(),
 )
 
-/** One piece of a title in pieces: its DASH manifest and how long it is (ms). */
-data class PlayerPiece(val manifest: String, val durationMs: Long)
+/** A subtitle file (TTML) for a whole title: its address, language ("en-us") and name ("English"). */
+data class PlayerSubtitle(val url: String, val language: String, val name: String)
 
 /** A play request the player can't serve yet, with words for the user (Paramount+ not linked, say). */
 class PlayerRefusal(message: String) : IOException(message)

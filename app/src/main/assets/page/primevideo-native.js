@@ -13,6 +13,8 @@
 // what to play and from where. The app answers when its player closes:
 // - "done" (with "position", s): the page's video goes to that place, so Amazon's own resume point
 //   follows, and its player closes.
+// - "ended": watched to the end: the page goes to the title's end and on to the next episode (its
+//   Next Episode button), which plays here and is handed over again; else its player closes.
 // - "page" (with "position", s): the app's player couldn't play it; the page plays on from there.
 // - "released": the app's player went on in picture-in-picture: the page's video stays paused.
 // A muted video (a title page's preview) is never handed over.
@@ -40,6 +42,14 @@ function note(url, body, data) {
   const envelope = body?.globalParameters?.playbackEnvelope;
   const handoff = data?.sessionization?.sessionHandoffToken;
   const titleId = new URL(url, location.href).searchParams.get("titleId");
+  // The subtitles (TTML files of the whole title): one per language, plain subtitles before CC.
+  const subtitles = [];
+  for (const kind of ["Subtitle", "Sdh"]) {
+    for (const s of data?.timedTextUrls?.result?.subtitleUrls || []) {
+      if (s?.type !== kind || !s.url || !s.languageCode || subtitles.some((t) => t.language === s.languageCode)) continue;
+      subtitles.push({ url: s.url, language: s.languageCode, name: s.displayName || s.languageCode });
+    }
+  }
   if (!mains.length || !envelope || !handoff || !titleId) return;
   last = {
     at: Date.now(),
@@ -49,6 +59,7 @@ function note(url, body, data) {
     handoff,
     mains,
     full: Number(data.vodPlaylistedPlaybackUrls.result.playbackUrls.fullTitleDurationMs) || 0,
+    subtitles,
   };
 }
 
@@ -98,6 +109,7 @@ function handOver(video) {
     handoff: last.handoff,
     mains: last.mains,
     full: last.full,
+    subtitles: last.subtitles,
   }));
   last = null;
 }
@@ -123,6 +135,23 @@ function closePlayer() {
   else history.back();
 }
 
+// A mouse moved over the player, which then draws its controls.
+function showControls() {
+  const player = document.querySelector(PLAYER);
+  if (!player) return;
+  const x = window.innerWidth / 2, y = window.innerHeight / 2;
+  const init = { bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, movementX: 5, movementY: 1 };
+  const target = document.elementFromPoint?.(x, y) || player;
+  if (window.PointerEvent) target.dispatchEvent(new PointerEvent("pointermove", { ...init, pointerType: "mouse", pointerId: 1, isPrimary: true }));
+  target.dispatchEvent(new MouseEvent("mousemove", init));
+}
+
+// The player's Next Episode button, while its controls are drawn.
+function nextEpisode() {
+  return [...document.querySelectorAll(`${PLAYER} button, ${PLAYER} [role=button]`)]
+    .find((el) => /^next episode\b/i.test((el.getAttribute("aria-label") || el.textContent || "").trim())) || null;
+}
+
 function answer(message) {
   const done = handed;
   handed = null;
@@ -132,6 +161,25 @@ function answer(message) {
   if (message.go === "page") {
     if (position > 0) video.currentTime = position;
     video.play()?.catch?.(() => {});
+  } else if (message.go === "ended") {
+    // Watched to the end in the app's player: the page's video goes to its last moments (Amazon then
+    // counts it watched), and on to the next episode, which plays here and is handed over again; a
+    // film or a last episode closes the page's player.
+    // The player draws its controls (Next Episode among them) only for a moving mouse: one is moved
+    // over it first. Without a Next Episode, the page plays its last seconds, and Amazon's own end
+    // of a title follows (its next-up autoplay, or back to the title's page).
+    if (video.isConnected && Number.isFinite(video.duration)) video.currentTime = Math.max(0, video.duration - 3);
+    showControls();
+    setTimeout(() => {
+      const next = nextEpisode();
+      if (next) {
+        console.log("CB2 prime native: on to the next episode");
+        next.click();
+      } else {
+        console.log("CB2 prime native: no next episode button; the title ends in the page");
+        video.play()?.catch?.(() => closePlayer());
+      }
+    }, 800);
   } else if (message.go === "done") {
     // Amazon's resume point follows the place the app's player reached, as the page reports it on closing.
     if (position > 0 && video.isConnected) video.currentTime = position;
