@@ -21,16 +21,18 @@ import android.widget.Toast
  * "Which services do you use?" on a phone or tablet: the services as a list to tick, in two groups
  * (video, then music and social). "Add N to home screen" shows the launcher icons of the ticked
  * services only (see [ServiceChoice.setPhoneShown]) and asks the launcher for a home-screen
- * shortcut to each one that has none yet, one after another ([PinQueue]; phone launchers ask about each).
+ * shortcut to each one that has none yet, one after another ([PinQueue]; phone launchers ask about each),
+ * then says which weren't added.
  *
  * Shown once on a fresh install: as it opens its first service ([firstRun]; that service then opens)
- * or the Commercial Break² icon ([fromHub]; the hub is then shown). Any time from the hub's "Choose
- * services", or "Choose services" on a service icon's long-press menu.
+ * or the Commercial Break² icon ([fromHub]; the hub is then shown). Changing the choice afterwards,
+ * and adding or re-adding a service's home-screen icon, is Services ([PhoneServicesActivity]).
  */
 class PhoneSetupActivity : Activity() {
 
     private val picked = mutableSetOf<String>()
-    private lateinit var pinned: Set<String> // services "Add" doesn't ask a shortcut for
+    private lateinit var pinned: Set<String> // services already on the home screen: "Add" doesn't ask again
+    private var asked = 0 // shortcuts asked for
     private var service: String? = null // the service whose icon was opened (first run)
     private var hub = false // first run from the Commercial Break² icon (PhoneHomeActivity), which is underneath
     private lateinit var action: TextView
@@ -41,13 +43,17 @@ class PhoneSetupActivity : Activity() {
         super.onCreate(savedInstanceState)
         service = intent.getStringExtra(SERVICE)
         hub = intent.getBooleanExtra(HUB, false)
-        // Later visits only offer shortcuts for services being added now: the ones already shown have
-        // their icons (and were offered theirs before).
-        pinned = ServiceChoice.pinned(this) + if (firstRun()) emptySet() else ServiceChoice.phoneShown(this)
-        // First run starts from the service just opened; later, from the icons shown now.
-        if (firstRun()) service?.let { picked += it } else picked += ServiceChoice.phoneShown(this)
+        if (!firstRun()) {
+            // Opened any other way (an old shortcut to "Choose services"): changing the choice later is Services.
+            startActivity(PhoneServicesActivity.open(this))
+            finish()
+            return
+        }
+        pinned = ServiceChoice.pinned(this)
+        // Starts from the service just opened.
+        service?.let { picked += it }
 
-        pins = PinQueue(this) { done() }
+        pins = PinQueue(this) { missed -> done(missed) }
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Look.BACKGROUND))
         setContentView(layout())
         Look.lightBarIcons(window)
@@ -67,7 +73,7 @@ class PhoneSetupActivity : Activity() {
             addView(Look.brand(context))
             addView(Look.text(context, "Which services do you use?", 26f, bold = true), wrap(top = 14))
             addView(Look.text(context, "Tap to choose. Each gets its own icon on your home screen.", 15f, Look.DIM), wrap(top = 4))
-            addView(Look.text(context, "Change these any time from the Commercial Break² icon.", 15f, Look.DIM), wrap(top = 2))
+            addView(Look.text(context, "Change these and add icons any time: Commercial Break² icon, Services.", 15f, Look.DIM), wrap(top = 2))
             addView(group("VIDEO"), wrap(top = 10))
             for (s in ServiceChoice.phone.filter { it.video }) addView(row(s), rowParams())
             addView(group("MUSIC AND SOCIAL (PHONE ONLY)"), wrap(top = 10))
@@ -81,7 +87,7 @@ class PhoneSetupActivity : Activity() {
             background = Look.rounded(Look.PRIMARY, Look.dpf(context, 26f))
             onFocusChangeListener = null
         }
-        val later = Look.text(this, if (firstRun()) "Not now. You can change this later." else "Cancel", 14f, Look.DIM).apply {
+        val later = Look.text(this, "Not now. You can change this later.", 14f, Look.DIM).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, dp(8))
             setOnClickListener { notNow() }
@@ -182,32 +188,35 @@ class PhoneSetupActivity : Activity() {
             return
         }
         ServiceChoice.setPhoneShown(this, picked.toSet())
-        if (!ServiceChoice.pinSupported(this)) return done()
+        if (!ServiceChoice.pinSupported(this)) return done(emptyList())
         action.isEnabled = false
+        asked = toAdd().size
         pins.start(toAdd())
     }
 
     override fun onPause() {
         super.onPause()
-        pins.onPause()
+        if (::pins.isInitialized) pins.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        pins.onResume()
+        if (::pins.isInitialized) pins.onResume()
     }
 
-    private fun done() {
-        if (firstRun()) openService()
+    /** All asked: says which weren't added (Android shows nothing for a declined one), then goes on. */
+    private fun done(missed: List<ServiceChoice.PhoneService>) {
+        PinQueue.summary(asked, missed.map { it.name }, PinQueue.LATER)?.let {
+            Toast.makeText(applicationContext, it, Toast.LENGTH_LONG).show()
+        }
+        openService()
         finish()
     }
 
-    /** "Not now" (or Back): nothing changes; on first run the service opened goes on opening. */
+    /** "Not now" (or Back): nothing changes; the service opened goes on opening. */
     private fun notNow() {
-        if (firstRun()) {
-            ServiceChoice.phoneAsked(this)
-            openService()
-        }
+        ServiceChoice.phoneAsked(this)
+        openService()
         finish()
     }
 
@@ -227,7 +236,7 @@ class PhoneSetupActivity : Activity() {
     }
 
     override fun onDestroy() {
-        pins.release()
+        if (::pins.isInitialized) pins.release()
         super.onDestroy()
     }
 
@@ -241,8 +250,5 @@ class PhoneSetupActivity : Activity() {
 
         /** Asks first, over the hub (the Commercial Break² icon was opened for the first time), which then shows. */
         fun fromHub(context: Context): Intent = Intent(context, PhoneSetupActivity::class.java).putExtra(HUB, true)
-
-        /** "Choose services" from the hub, in its task (Back returns to it). */
-        fun choose(context: Context): Intent = Intent(context, PhoneSetupActivity::class.java)
     }
 }

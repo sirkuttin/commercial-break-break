@@ -221,16 +221,15 @@ The same app notices it isn't on a TV and shows each service's website instead, 
 
 The **Commercial Break²** icon (the white CB² badge on a dark tile) is in the app list on every phone, whatever services you chose. It opens the app's hub:
 
-- **Your services:** a row per service you chose, with its picture and name. Tap the row to open the service; tap **Settings** on its right for that service's [Settings](#settings).
-- **Choose services:** which services you use (see below).
-- **Add icons to home screen:** asks the home screen for an icon for each of your services that hasn't one there yet, one after another (icons already on it are skipped).
+- **Your services:** a row per service you chose, with its picture and name. Tap the row to open the service; tap **Settings** on its right for that service's [Settings](#settings). A service an update added shows **New**.
+- **Services:** turn services on or off and put them on your home screen (see [Choosing your services](#choosing-your-services)).
 - **Check for updates:** looks for a new version now (see [Updates](#updates)). When there is one, the "Update available" bar also shows at the top of the hub.
 - **Report a problem:** tell the developer what went wrong; you see exactly what is sent first (see [Reporting a problem](#reporting-a-problem)).
 - At the foot: the version, and a link to this guide (it opens in your browser).
 
 Long-press the Commercial Break² icon for **Commercial Break² settings** (shown as "CB² settings" on some home screens), which opens the hub too.
 
-The icons "Add to home screen" puts on the home screen are shortcuts: some home screens (Nova, for one) show no menu when you long-press one. The Commercial Break² icon is then the way to a service's Settings.
+The icons "Add to home screen" puts on the home screen are shortcuts: many home screens (the Pixel's and Nova, for two) show no Settings menu when you long-press one. The Commercial Break² icon is then the way to a service's Settings.
 
 <img src="screenshots/phone-hub.png" alt="The Commercial Break² hub: Your services, each with its picture, name and a Settings button" width="270">
 
@@ -238,17 +237,26 @@ The icons "Add to home screen" puts on the home screen are shortcuts: some home 
 
 The first time a fresh install opens a service or the Commercial Break² icon, it first asks **Which services do you use?**: all nine as a list to tap, in two groups (Video; Music and social, phone only). A service just opened is already ticked.
 
-- **Add N to home screen** keeps the launcher icons of the ticked services only (the others are hidden) and asks the launcher for a home-screen shortcut to each, one after another.
+- **Add N to home screen** keeps the app-list icons of the ticked services only (the others are hidden) and asks the home screen for a shortcut to each, one after another (Android asks "Add to home screen?" for each). If you cancel one, a message then says which weren't added.
 - **Not now** changes nothing.
 
-Either way the service (or the hub) then opens. Installs that already opened a service aren't asked. Change the choice any time with **Choose services** in the Commercial Break² icon's hub: icons already shown stay as they are, newly ticked ones are offered a home-screen shortcut.
+Either way the service (or the hub) then opens. Installs that already opened a service aren't asked.
 
-Long-press a service's icon in the app list for its menu: **Settings**, **Choose services** and **Check for updates**.
+Afterwards, **Services** (in the Commercial Break² icon's hub, or on a service icon's long-press menu) shows every service with where it is now:
 
-| | | |
-|---|---|---|
-| ![The phone's "Which services do you use?" list, with YouTube, Tubi and SoundCloud ticked](screenshots/phone-choose-services.png) | ![A long-pressed Tubi CB² icon with Check for updates, Choose services and Settings](screenshots/phone-long-press.png) | ![YouTube settings on a phone: Remove ads, Skip sponsors, Keep playing, Chapters button, Play in the background, Clean links and Sleep timer](screenshots/phone-settings.png) |
-| Choosing services | The long-press menu | Settings on a phone |
+- **Tap a row** to turn a service on or off. On: it has an icon in your app list and a row in the hub, and you're asked straight away whether to add it to your home screen. Off: its icon goes from the app list and, on most home screens, from the home screen too.
+- Under each service you use: **On your home screen** with **Open**, or **Not on your home screen** with **Add to home screen**. That's how you add a service you skipped, or put back one you removed from the home screen. If you cancel, it says so and the button stays.
+- To take an icon off the home screen, remove it there (touch and hold it); Services notices within a few seconds.
+- A service an update added is turned on for you and shows **New** until you leave the screen; tap **Add to home screen** to put it there.
+
+Some home screens don't take icons from apps: Services then says so, and your services open from the app list or the hub.
+
+Long-press a service's icon in the app list for its menu: **Settings**, **Services** and **Check for updates**. (A shortcut on the home screen has no such menu on most home screens: use the Commercial Break² icon.)
+
+| | | | |
+|---|---|---|---|
+| ![The phone's "Which services do you use?" list, with YouTube, Tubi and SoundCloud ticked](screenshots/phone-choose-services.png) | ![Services: YouTube and Pluto TV on the home screen with Open, Tubi not on it with Add to home screen, Paramount+, Prime Video and Spotify off](screenshots/phone-services.png) | ![A long-pressed Tubi CB² icon with its menu (the picture shows Services under its old name, Choose services)](screenshots/phone-long-press.png) | ![YouTube settings on a phone: Remove ads, Skip sponsors, Keep playing, Chapters button, Play in the background, Clean links and Sleep timer](screenshots/phone-settings.png) |
+| Choosing services (first run) | Services | The long-press menu | Settings on a phone |
 
 ### Using a service
 

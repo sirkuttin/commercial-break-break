@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A phone icon's long-press menu: its Settings screen (ModsActivity), "Choose services"
-     (PhoneSetupActivity) and "Check for updates"
+<!-- A phone icon's long-press menu: its Settings screen (ModsActivity), "Services"
+     (PhoneServicesActivity) and "Check for updates"
      (UpdateActivity). One file per icon, since
      shortcut ids must be unique within the app. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
@@ -23,7 +23,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.commercialbreakbreak.app"
-            android:targetClass="com.commercialbreakbreak.app.PhoneSetupActivity" />
+            android:targetClass="com.commercialbreakbreak.app.PhoneServicesActivity" />
     </shortcut>
     <shortcut
         android:shortcutId="check_updates_primevideo"

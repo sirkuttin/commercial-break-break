@@ -3,7 +3,7 @@
     <!-- The phone icons' shortcuts (res/xml/shortcuts_*.xml), which need string resources. -->
     <string name="check_updates">Check for updates</string>
     <string name="mods">Settings</string>
-    <string name="choose_services">Choose services</string>
+    <string name="choose_services">Services</string>
     <!-- The Commercial Break² icon's (the phone hub's) shortcut. Nova's long-press menu shows the short
          label (the long one is cut to "Commercial Brea…" there); its search shows the long one. -->
     <string name="hub_settings">Commercial Break² settings</string>

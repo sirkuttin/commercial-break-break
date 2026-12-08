@@ -60,7 +60,7 @@ object ServiceChoice {
 
     /** The service ids this install has seen (a set): any other is new to it. */
     const val KNOWN = "known_services"
-    /** TV: services added by [noteNewServices] whose tiles still show "New". */
+    /** Services added by [noteNewServices] still shown "New": the TV's tiles; a phone's hub and Services rows. */
     const val NEW = "new_services"
 
     /** The TV services of every install before [KNOWN] was kept (0.9.1): only those count as known there. */
@@ -99,6 +99,7 @@ object ServiceChoice {
         val phoneKnown = prefs.getStringSet(KNOWN, null)
         if (phoneKnown == phoneAll) return
         // Before the question was answered every icon shows anyway (the manifest's default).
+        val edit = prefs.edit().putStringSet(KNOWN, phoneAll)
         if (prefs.getBoolean(PHONE_ASKED, false)) {
             val new = newServices(phoneAll, phoneKnown, KNOWN_BEFORE_PHONE)
             for (service in phone.filter { it.id in new }) {
@@ -106,8 +107,19 @@ object ServiceChoice {
                     alias(context, service), PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP,
                 )
             }
+            // On now, but with no home-screen shortcut: the hub and Services show it "New" (Services
+            // with its "Add to home screen").
+            if (new.isNotEmpty()) edit.putStringSet(NEW, prefs.getStringSet(NEW, emptySet()).orEmpty() + new)
         }
-        prefs.edit().putStringSet(KNOWN, phoneAll).apply()
+        edit.apply()
+    }
+
+    /** Phone: the services the hub and Services show "New" for (added by [noteNewServices]). */
+    fun phoneNew(context: Context): Set<String> = phonePrefs(context).getStringSet(NEW, emptySet()).orEmpty()
+
+    /** Phone: the hub or Services has shown the "New" badges: they go. */
+    fun phoneNewSeen(context: Context) {
+        if (phonePrefs(context).contains(NEW)) phonePrefs(context).edit().remove(NEW).apply()
     }
 
     /** TV: the services whose tiles show "New". */
@@ -192,23 +204,59 @@ object ServiceChoice {
         context.packageManager.getComponentEnabledSetting(alias(context, it)) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED
     }.map { it.id }.toSet()
 
-    /** Shows the launcher icons of [ids] and hides the others (most launchers then drop them from the home screen too). */
+    /** Shows the launcher icons of [ids] and hides the others (see [setPhoneOn]). */
     fun setPhoneShown(context: Context, ids: Set<String>) {
-        val packages = context.packageManager
-        for (service in phone) {
-            val state = if (service.id in ids) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            if (packages.getComponentEnabledSetting(alias(context, service)) != state) {
-                packages.setComponentEnabledSetting(alias(context, service), state, PackageManager.DONT_KILL_APP)
-            }
-        }
+        for (service in phone) setPhoneOn(context, service, service.id in ids)
         phoneAsked(context)
     }
 
+    /**
+     * Turns [service] on (its launcher icon shows, the hub lists it) or off. Off also disables its
+     * home-screen shortcut: the shortcut belongs to the icon ([pin]'s owner), so a launcher like the
+     * Pixel's removes it with the icon; one that keeps it shows it greyed out, saying [OFF_MESSAGE]
+     * when tapped, until the service is turned on and added again ([pin] enables it).
+     */
+    fun setPhoneOn(context: Context, service: PhoneService, on: Boolean) {
+        val packages = context.packageManager
+        val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        if (!on) runCatching { context.getSystemService(ShortcutManager::class.java).disableShortcuts(listOf(service.id), OFF_MESSAGE) }
+        if (packages.getComponentEnabledSetting(alias(context, service)) != state) {
+            packages.setComponentEnabledSetting(alias(context, service), state, PackageManager.DONT_KILL_APP)
+        }
+    }
+
+    /** What a launcher that keeps a turned-off service's shortcut says when it is tapped. */
+    const val OFF_MESSAGE = "Turned off. Turn it on again in Commercial Break², Services."
+
     fun pinSupported(context: Context) = context.getSystemService(ShortcutManager::class.java).isRequestPinShortcutSupported
 
-    /** The ids of this app's shortcuts already on the home screen. */
+    /**
+     * The ids of this app's shortcuts on the home screen, as the launcher reports them: one the user
+     * removes there drops out (on the Pixel's launcher a few seconds later, after its "Undo"). A
+     * service's app-list icon dragged to the home screen is the launcher's own, not a shortcut: it
+     * isn't counted.
+     */
     fun pinned(context: Context): Set<String> =
         context.getSystemService(ShortcutManager::class.java).pinnedShortcuts.filter { it.isEnabled }.map { it.id }.toSet()
+
+    /** A phone service's row on Services ([PhoneServicesActivity]). */
+    enum class PhoneState {
+        /** Turned off: no app-list icon, not on the hub. */
+        OFF,
+        /** On, with its shortcut on the home screen: "Open". */
+        ON_HOME_SCREEN,
+        /** On, with no shortcut on the home screen: "Add to home screen". */
+        NOT_ON_HOME_SCREEN,
+        /** On, and the launcher takes no shortcuts from apps: its app-list icon is the way in. */
+        APP_LIST_ONLY,
+    }
+
+    fun phoneState(on: Boolean, pinned: Boolean, pinSupported: Boolean) = when {
+        !on -> PhoneState.OFF
+        pinned -> PhoneState.ON_HOME_SCREEN
+        pinSupported -> PhoneState.NOT_ON_HOME_SCREEN
+        else -> PhoneState.APP_LIST_ONLY
+    }
 
     /**
      * Asks the launcher for a home-screen shortcut straight to a service ([activity]). Projectivy adds

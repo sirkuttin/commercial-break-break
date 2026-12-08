@@ -330,8 +330,7 @@
             android:exported="true" />
 
         <!-- Phones: "Which services do you use?" (PhoneSetupActivity), once as a fresh install opens its
-             first service, and from the icons' "Choose services" shortcut. Its own task, so it never
-             stacks on a service's. Not exported. -->
+             first service or the hub. Its own task, so it never stacks on a service's. Not exported. -->
         <activity
             android:name=".PhoneSetupActivity"
             android:label="Choose services"
@@ -340,8 +339,19 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="false" />
 
+        <!-- Phones: Services (PhoneServicesActivity), every service on or off and on the home screen or
+             not. From the hub (in its task, so Back returns there) and the icons' "Services" shortcut
+             (a task of its own, as the first run's). Not exported. -->
+        <activity
+            android:name=".PhoneServicesActivity"
+            android:label="Services"
+            android:taskAffinity="${applicationId}.choice"
+            android:excludeFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="false" />
+
         <!-- Phones and tablets: the Commercial Break² hub (PhoneHomeActivity): the chosen services with
-             their Settings, "Choose services", "Add icons to home screen" and "Check for updates".
+             their Settings, "Services" and "Check for updates".
              Its own task (singleTask), so returning to it never stacks hubs; the screens it opens join
              that task, so Back returns to it. Not exported: the launcher opens it through its alias
              (HubPhone, exported), its icon's shortcut (shortcuts_hub.xml) as this app. -->

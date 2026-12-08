@@ -30,9 +30,9 @@ import android.widget.Toast
  * The Commercial Break² icon on a phone or tablet: a hub for what the service icons' long-press menus
  * offer, for launchers (like Nova) whose home-screen shortcuts have no such menu. It lists the services
  * chosen (their icons shown, see [ServiceChoice.phoneShown]): a tap opens one, its **Settings** button
- * its Settings ([ModsActivity]). Below: **Choose services** ([PhoneSetupActivity]), **Add icons to
- * home screen** (a shortcut per chosen service not on it yet, see [PinQueue]) and **Check for updates**
- * ([UpdateActivity]), with the "Update available" bar on top when there is one, and the version and
+ * its Settings ([ModsActivity]); a service an update added shows "New" until the hub is left. Below:
+ * **Services** ([PhoneServicesActivity]: turn services on or off, add one to the home screen) and
+ * **Check for updates** ([UpdateActivity]), with the "Update available" bar on top when there is one, and the version and
  * a link to the guide at the foot (opened in the browser: the one link out of the app).
  *
  * A fresh install opened here first asks "Which services do you use?". TVs have no such icon (their
@@ -44,7 +44,9 @@ class PhoneHomeActivity : Activity() {
     private lateinit var updateSlot: LinearLayout
     /** "Allow notifications", while the app may not show them (see [fillNotifications]). */
     private lateinit var notifySlot: LinearLayout
-    private lateinit var pins: PinQueue
+    /** The "Services" card, whose line names services an update added (see [fillServices]). */
+    private lateinit var servicesSlot: LinearLayout
+    private var phone = false // not a TV (which goes straight to the picker)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,7 +56,7 @@ class PhoneHomeActivity : Activity() {
             finish()
             return
         }
-        pins = PinQueue(this) {}
+        phone = true
         window.setBackgroundDrawable(ColorDrawable(Look.BACKGROUND))
         setContentView(layout())
         Look.lightBarIcons(window)
@@ -68,24 +70,19 @@ class PhoneHomeActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (!::pins.isInitialized) return
-        // The choice may have changed meanwhile (Choose services, or a service icon's menu).
+        if (!phone) return
+        // The choice may have changed meanwhile (Services, from here or a service icon's menu).
         fillServices()
         fillNotifications()
-        pins.onResume()
         // As the TV picker: the "Update available" bar above the list (once; Updates.prompt skips a second).
         Updates.onOpen(this) { bar -> updateSlot.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48))) }
         ReportActivity.askAfterCrash(this)
     }
 
-    override fun onPause() {
-        super.onPause()
-        if (::pins.isInitialized) pins.onPause()
-    }
-
-    override fun onDestroy() {
-        if (::pins.isInitialized) pins.release()
-        super.onDestroy()
+    override fun onStop() {
+        super.onStop()
+        // The "New" badges have been seen (Services, opened from here, read them as it opened).
+        if (phone) ServiceChoice.phoneNewSeen(this)
     }
 
     private fun dp(value: Int) = Look.dp(this, value)
@@ -93,6 +90,7 @@ class PhoneHomeActivity : Activity() {
     private fun layout(): View {
         updateSlot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         notifySlot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        servicesSlot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         services = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -103,8 +101,7 @@ class PhoneHomeActivity : Activity() {
             addView(Look.text(context, "Tap one to open it. Settings changes what Commercial Break² does in it.", 14f, Look.DIM), params(top = 4))
             addView(services, params(top = 12))
             addView(notifySlot, params(top = 0))
-            addView(action("Choose services", "Which services you use, and their icons") { startActivity(PhoneSetupActivity.choose(this@PhoneHomeActivity)) }, params(top = 16))
-            addView(action("Add icons to home screen", "A home-screen icon for each service that has none") { addIcons() }, params(top = 8))
+            addView(servicesSlot, params(top = 16))
             addView(action("Check for updates", null) { Updates.checkNow(this@PhoneHomeActivity) }, params(top = 8))
             addView(action("Report a problem", "Tell the developer what went wrong; you see what is sent first") { ReportActivity.open(this@PhoneHomeActivity) }, params(top = 8))
             addView(Look.text(context, "Version ${Updates.installed(context)}", 13f, Look.DIM), params(top = 28))
@@ -139,20 +136,26 @@ class PhoneHomeActivity : Activity() {
 
     private fun fillServices() {
         services.removeAllViews()
+        servicesSlot.removeAllViews()
         val shown = ServiceChoice.phoneShown(this)
         val chosen = ServiceChoice.phone.filter { it.id in shown }
+        // Services an update added (turned on, no home-screen shortcut yet): named on the card that adds one.
+        val new = ServiceChoice.phone.filter { it.id in shown && it.id in ServiceChoice.phoneNew(this) }
+        val line = (if (new.isEmpty()) "" else "New: ${new.joinToString(", ") { it.name }}. ") +
+            "Turn services on or off, and add them to your home screen"
+        servicesSlot.addView(action("Services", line) { startActivity(PhoneServicesActivity.open(this)) })
         if (chosen.isEmpty()) {
-            services.addView(Look.text(this, "No services chosen yet. Tap Choose services below.", 15f, Look.DIM))
+            services.addView(Look.text(this, "No services turned on. Tap Services below.", 15f, Look.DIM))
             return
         }
         for (s in chosen) {
-            services.addView(row(s), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            services.addView(row(s, s in new), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { bottomMargin = dp(8) })
         }
     }
 
-    /** A service's row: its picture and name (a tap opens it), and its Settings button. */
-    private fun row(s: ServiceChoice.PhoneService) = LinearLayout(this).apply {
+    /** A service's row: its picture and name ("New" beside it when [new]; a tap opens it), and its Settings button. */
+    private fun row(s: ServiceChoice.PhoneService, new: Boolean) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(64)
@@ -177,6 +180,8 @@ class PhoneHomeActivity : Activity() {
         addView(Look.text(context, s.name, 17f, bold = true).apply {
             maxLines = 2
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12); marginEnd = dp(8) })
+        if (new) addView(Look.newBadge(context), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { marginEnd = dp(8) })
         val settings = TextView(context).apply {
             text = "Settings"
             setTextColor(Look.TEXT)
@@ -228,23 +233,6 @@ class PhoneHomeActivity : Activity() {
     private fun open(s: ServiceChoice.PhoneService) {
         // Its activity (each service has its own task, see the manifest), as its icon opens it.
         startActivity(Intent(this, s.activity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-
-    /** Asks the launcher for a shortcut to each chosen service that has none on the home screen. */
-    private fun addIcons() {
-        if (pins.busy) return
-        if (!ServiceChoice.pinSupported(this)) {
-            Toast.makeText(this, "This home screen doesn't take icons from apps. Your services are in the app list.", Toast.LENGTH_LONG).show()
-            return
-        }
-        val shown = ServiceChoice.phoneShown(this)
-        val pinned = ServiceChoice.pinned(this)
-        val missing = ServiceChoice.phone.filter { it.id in shown && it.id !in pinned }
-        if (missing.isEmpty()) {
-            Toast.makeText(this, "Your services are all on the home screen already.", Toast.LENGTH_LONG).show()
-            return
-        }
-        pins.start(missing)
     }
 
     /**

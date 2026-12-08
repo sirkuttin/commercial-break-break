@@ -54,9 +54,10 @@ The release app only updates from the published release, so until the candidate 
 
 **Hub, icons and shortcuts (4 min)**
 
-- [ ] The **Commercial Break²** icon opens the hub: your services, Settings, Choose services, Add icons to home screen, Check for updates, the version.
-- [ ] Long-press the CB² icon: **Commercial Break² settings** opens the hub. Long-press a service icon: **Settings**, **Choose services** and **Check for updates** each open.
-- [ ] **Choose services:** untick one: its icon goes; tick it again: it comes back and a home-screen shortcut is offered.
+- [ ] The **Commercial Break²** icon opens the hub: your services, Settings, Services, Check for updates, the version.
+- [ ] Long-press the CB² icon: **Commercial Break² settings** opens the hub. Long-press a service icon in the app list: **Settings**, **Services** and **Check for updates** each open.
+- [ ] **Services:** each service says whether it is on your home screen. Tap a service that is off: its icon comes back and "Add to home screen?" is asked; cancel it: a message says it wasn't added and its row keeps **Add to home screen**.
+- [ ] Remove a service's shortcut from the home screen, open **Services** again: within a few seconds it says **Not on your home screen**; **Add to home screen** puts it back. Turn a service off: its icon goes from the app list (and the home screen, on most launchers).
 
 **Each service (6 min)**
 
