@@ -9,7 +9,10 @@
 //   app"...), such as SoundCloud's header button, which opens a sheet of links into the app. English
 //   labels only: the sites' other languages keep the button (it still does nothing);
 // - a link to the site's own /download page (SoundCloud's bottom bar "Download" tab: a page about
-//   its app with a Google Play badge).
+//   its app with a Google Play badge), or one marked to open the app store (X's launch_app_store=).
+// A small pop-up that only offers the app (X's "Get the full app experience" over a profile, signed
+// out) is closed with its own Dismiss or Close button, so the site knows it is closed; one without
+// such a button is hidden.
 
 if (window !== window.top) return;
 
@@ -21,7 +24,7 @@ const LABEL = /^(get|open|use|listen in|open in|continue in|download) (the )?(\S
 function isPrompt(el) {
   if (el.tagName === "A") {
     const href = el.getAttribute("href") || "";
-    if (STORE.test(href)) return true;
+    if (STORE.test(href) || /[?&]launch_app_store=/.test(href)) return true;
     try {
       const url = new URL(href, location.href);
       if (url.origin === location.origin && url.pathname === "/download") return true;
@@ -48,9 +51,43 @@ function hide(el) {
   if (hidden++ === 0) cb2Acted(MOD);
 }
 
+const ACTIONS = "a, button, [role=button]";
+const CLOSE = /^(dismiss|close|not now|no thanks)$/i;
+const dismissed = new WeakSet();
+
+// The pop-up [el] is in, when it is a small one (the prompt, its close button and one more at most).
+function popupOf(el) {
+  const dialog = el.closest("[role=dialog], [aria-modal=true]");
+  return dialog && dialog.querySelectorAll(ACTIONS).length <= 3 ? dialog : null;
+}
+
+// X draws the pop-up before its buttons work: a press that early does nothing. So it is pressed again
+// each 0.7 s while the pop-up is open, and hidden if the third press didn't close it.
+function dismiss(dialog) {
+  if (dismissed.has(dialog)) return;
+  dismissed.add(dialog);
+  if (hidden++ === 0) cb2Acted(MOD);
+  const open = () => dialog.isConnected && dialog.getAttribute("data-state") !== "closed" && dialog.style.display !== "none";
+  let presses = 0;
+  const press = () => {
+    if (!open()) return;
+    const close = [...dialog.querySelectorAll(ACTIONS)].find((b) => CLOSE.test((b.getAttribute("aria-label") || b.textContent || "").trim()));
+    if (!close || presses++ >= 3) {
+      dialog.style.setProperty("display", "none", "important");
+      return;
+    }
+    close.click();
+    setTimeout(press, 700);
+  };
+  press();
+}
+
 function sweep() {
-  for (const el of document.querySelectorAll("a, button, [role=button]")) {
-    if (isPrompt(el)) hide(el);
+  for (const el of document.querySelectorAll(ACTIONS)) {
+    if (!isPrompt(el)) continue;
+    const popup = popupOf(el);
+    if (popup) dismiss(popup);
+    else hide(el);
   }
 }
 

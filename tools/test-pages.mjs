@@ -2371,6 +2371,26 @@ test("app-prompts: SoundCloud's Listen in app, store badge and Download tab go; 
   same(p.acted(), ["soundcloud.appPrompts"]);
 });
 
+test("app-prompts: X's app pop-up over a profile is closed with its own Dismiss", async () => {
+  const p = await newPage({
+    url: "https://x.com/NASA",
+    html: '<main><a href="/NASA/status/1">A post</a><div role="dialog" aria-modal="true" data-state="open"><div aria-hidden="true"></div>' +
+      '<div><h2>Get the full app experience</h2><div class="relative mt-2 w-full">' +
+      '<a href="https://m.x.com/NASA?launch_app_store=true&amp;ct=profile-modal" data-slot="xds-button">Open X</a></div></div>' +
+      '<button data-slot="xds-button" aria-label="Dismiss" type="button">×</button></div></main>',
+  });
+  // X's buttons work only after a moment: the first press does nothing, the second closes it.
+  let dismissed = 0;
+  p.document.querySelector('[aria-label="Dismiss"]').addEventListener("click", () => {
+    if (++dismissed === 2) p.document.querySelector("[role=dialog]").remove();
+  });
+  p.run(script("app-prompts.js"), { "x.appPrompts": {} });
+  await p.clock.advance(5000);
+  assert.equal(dismissed, 2, "pressed again until it closed, then left alone");
+  assert.ok(!isHidden(p.document.querySelector('a[href="/NASA/status/1"]')));
+  same(p.acted(), ["x.appPrompts"]);
+});
+
 test("app-prompts: a prompt drawn after the page loads goes too", async () => {
   const p = await newPage({ url: "https://m.soundcloud.com/", html: '<div id="__next"></div>' });
   p.run(script("app-prompts.js"), { "soundcloud.appPrompts": {} });
