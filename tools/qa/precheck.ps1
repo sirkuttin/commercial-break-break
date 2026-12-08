@@ -86,7 +86,7 @@ $locks = if ($env:QA_LOCKS) { $env:QA_LOCKS } else { Join-Path $HOME 'device-loc
 
 # The test devices: kind, and adb serials in order of preference (USB first, then Wi-Fi).
 $known = [ordered]@{
-    onn    = @{ Kind = 'tv'; Serials = @('192.168.12.206:5555'); What = 'onn 4K Pro' }
+    onn    = @{ Kind = 'tv'; Serials = @('192.168.12.169:5555'); What = 'onn 4K Pro' }
     pixel  = @{ Kind = 'phone'; Serials = @('27091JEGR04854', '192.168.12.188:5555'); What = 'Pixel 6a' }
     zen10  = @{ Kind = 'phone'; Serials = @('R8AIB700R436Y57', '192.168.12.126:5555'); What = 'ZenFone 10' }
     shield = @{ Kind = 'tv'; Serials = @('192.168.12.101:5555'); What = 'Shield TV' }
