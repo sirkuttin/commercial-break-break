@@ -2321,6 +2321,67 @@ test("primevideo-tv: a video made apart from the page plays (the player may star
   await video.play();
   assert.equal(video.paused, false);
 });
+// ---- app-prompts.js ----------------------------------------------------------------------------
+
+/** X's signed-out start page, as m.x.com drew it (Dec 2026), trimmed. */
+const X_SIGNED_OUT = '<div id="react-root"><div class="mt-8 flex w-full flex-col items-center px-8">' +
+  '<h1>See what’s happening</h1>' +
+  '<a href="https://play.google.com/store/apps/details?id=com.twitter.android&amp;referrer=utm_source%3Drweb" data-slot="xds-button" class="x-button">Get the app</a>' +
+  '<div class="flex flex-col justify-center gap-5 pt-2"><span>Already have an account?</span>' +
+  '<a class="rounded-full border" href="/i/jf/onboarding/web?mode=login">Sign in</a></div></div>' +
+  '<nav><span class="flex items-center"><a href="/tos">Terms</a><span>·</span></span>' +
+  '<span class="flex items-center"><a target="_blank" href="https://help.x.com/using-x/download-the-x-app">Get App</a><span>·</span></span></nav></div>';
+
+/** SoundCloud's mobile site (m.soundcloud.com, Dec 2026): its header, bottom bar and footer, trimmed. */
+const SOUNDCLOUD_PAGE = '<div id="__next"><header><div class="Header_RightContainer__1VyFh">' +
+  '<button class="Button_Tertiary__3-xll" type="button"><span>Sign in</span></button>' +
+  '<button class="Button_Primary__ka8Iw" type="button"><span class="Typography_Heading4__2tI40">Listen in app</span></button></div></header>' +
+  '<main><a href="/discover/sets/charts-top:all-music">Top 50</a></main>' +
+  '<footer><div class="FooterStoreSection_StoreIcon__355f9"><a class="StoreLink_StoreLinkButton__3_Qd3" aria-label="Go to Google Play" ' +
+  'href="https://play.google.com/store/apps/details?id=com.soundcloud.android"><img alt=""></a></div></footer>' +
+  '<nav><ul><li class="NavBar_NavBarLinkItemWrapper__dlEcJ"><a class="NavBar_NavBarLink__EkA8q" href="/">Home</a></li>' +
+  '<li class="NavBar_NavBarLinkItemWrapper__dlEcJ"><a class="NavBar_NavBarLink__EkA8q" href="/search">Search</a></li>' +
+  '<li class="NavBar_NavBarLinkItemWrapper__dlEcJ"><a class="NavBar_NavBarLink__EkA8q" href="/download"><svg><title>Download</title></svg>Download</a></li></ul></nav></div>';
+
+const isHidden = (el) => el.style.getPropertyValue("display") === "none";
+
+test("app-prompts: X's signed-out Get the app goes; Sign in and the other links stay", async () => {
+  const p = await newPage({ url: "https://x.com/", html: X_SIGNED_OUT });
+  p.run(script("app-prompts.js"), { "x.appPrompts": {} });
+  const links = [...p.document.querySelectorAll("a")];
+  const byText = (text) => links.find((a) => a.textContent.trim() === text);
+  assert.ok(isHidden(byText("Get the app")));
+  assert.ok(isHidden(byText("Get App").parentElement), "the footer's Get App too, with its separator");
+  assert.ok(!isHidden(byText("Terms").parentElement));
+  assert.ok(!isHidden(byText("Sign in")));
+  assert.ok(!isHidden(byText("Terms")));
+  same(p.acted(), ["x.appPrompts"]);
+});
+
+test("app-prompts: SoundCloud's Listen in app, store badge and Download tab go; the rest stays", async () => {
+  const p = await newPage({ url: "https://m.soundcloud.com/", html: SOUNDCLOUD_PAGE });
+  p.run(script("app-prompts.js"), { "soundcloud.appPrompts": {} });
+  const buttons = [...p.document.querySelectorAll("button")];
+  assert.ok(isHidden(buttons.find((b) => b.textContent === "Listen in app")));
+  assert.ok(!isHidden(buttons.find((b) => b.textContent === "Sign in")));
+  assert.ok(isHidden(p.document.querySelector(".FooterStoreSection_StoreIcon__355f9")), "the store badge, with its holder");
+  const tabs = [...p.document.querySelectorAll("li")];
+  same(tabs.map(isHidden), [false, false, true], "the Download tab's list item goes, so the bar closes up");
+  assert.ok(!isHidden(p.document.querySelector("main a")));
+  same(p.acted(), ["soundcloud.appPrompts"]);
+});
+
+test("app-prompts: a prompt drawn after the page loads goes too", async () => {
+  const p = await newPage({ url: "https://m.soundcloud.com/", html: '<div id="__next"></div>' });
+  p.run(script("app-prompts.js"), { "soundcloud.appPrompts": {} });
+  const { parseInto } = await import(new URL(`./page-tests/fake-dom.mjs?page=${fresh}`, import.meta.url));
+  parseInto(p.document.querySelector("#__next"), '<button type="button"><span>Open in app</span></button><button type="button">Play</button>');
+  await p.clock.advance(200);
+  const [open, play] = p.document.querySelectorAll("button");
+  assert.ok(isHidden(open));
+  assert.ok(!isHidden(play));
+});
+
 // ---- Run ---------------------------------------------------------------------------------------
 
 const only = process.argv[2];

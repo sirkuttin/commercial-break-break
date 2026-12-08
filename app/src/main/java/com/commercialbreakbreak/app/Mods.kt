@@ -225,6 +225,21 @@ object Mods {
             summary = "No \"Open App\" or \"Get App\" buttons. Your Library opens your Liked Songs.",
             phoneAssets = listOf("spotify-prompts.js", "spotify-prompts.css"),
         ),
+        // X's and SoundCloud's buttons and links that only lead to their apps ("Get the app", "Listen
+        // in app", store badges, SoundCloud's Download tab), hidden (app-prompts.js): CB² opens no app
+        // stores, so a tap on one did nothing.
+        Mod(
+            id = "x.appPrompts", services = setOf("x"), tv = false, group = Group.ADS,
+            title = "Hide app prompts",
+            summary = "No \"Get the app\" buttons.",
+            phoneAssets = listOf("app-prompts.js"),
+        ),
+        Mod(
+            id = "soundcloud.appPrompts", services = setOf("soundcloud"), tv = false, group = Group.ADS,
+            title = "Hide app prompts",
+            summary = "No \"Listen in app\" button or Download tab.",
+            phoneAssets = listOf("app-prompts.js"),
+        ),
         // Spotify's terms forbid blocking its ads and it closes accounts that do, so this stays off
         // until the user chooses it (Requests.kt's Spotify rules apply only while it is on).
         Mod(
