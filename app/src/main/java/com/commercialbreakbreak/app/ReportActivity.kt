@@ -11,6 +11,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -20,6 +21,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowInsets
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -117,6 +119,16 @@ class ReportActivity : Activity() {
         }
         bottom = FrameLayout(this)
         column.addView(bottom, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(12) })
+        // Edge to edge (Android 15 and later draw under the system bars): keep between them, and
+        // above the keyboard (adjustResize does nothing there).
+        if (!tv && Build.VERSION.SDK_INT >= 30) {
+            column.setOnApplyWindowInsetsListener { v, insets ->
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+                v.setPadding(dp(side) + bars.left, dp(top) + bars.top, dp(side) + bars.right, dp(top) + maxOf(bars.bottom, keyboard))
+                insets
+            }
+        }
         return column
     }
 
