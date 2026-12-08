@@ -256,6 +256,46 @@ object PrimeNative {
         .put("licenseChallenge", java.util.Base64.getEncoder().encodeToString(challenge))
         .toString()
 
+    /** Posts [body] to Amazon as the website does (its cookies, text/plain JSON): the status and the answer. Network thread. */
+    fun post(url: String, body: String, userAgent: String): Pair<Int, String> {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 15_000
+            connection.requestMethod = "POST"
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "text/plain;charset=UTF-8")
+            connection.setRequestProperty("User-Agent", userAgent)
+            connection.setRequestProperty("Origin", ORIGIN)
+            connection.setRequestProperty("Referer", "$ORIGIN/")
+            CookieManager.getInstance().getCookie(url)?.let { connection.setRequestProperty("Cookie", it) }
+            connection.outputStream.use { it.write(body.toByteArray()) }
+            val status = connection.responseCode
+            val answer = (if (status < 400) connection.inputStream else connection.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
+            return status to answer
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    const val ORIGIN = "https://www.primevideo.com"
+
+    /**
+     * The address of Amazon's playback session call [operation] (StartSession, UpdateSession,
+     * StopSession): the licence's host and device query (the page's own), without the title.
+     */
+    fun sessionUrl(license: String, operation: String): String {
+        val url = URL(license)
+        val query = url.query.orEmpty().split('&').filter { it.isNotEmpty() && !it.startsWith("titleId=") && !it.startsWith("nerid=") }
+        return "https://${url.host}/cdp/playback/pes/$operation?" + (query + "version=1").joinToString("&")
+    }
+
+    /** The session call's `streamInfo`: what playback does ([event]: START, PLAY, PAUSE, STOP) at [seconds], sent at [now]. */
+    fun streamInfo(event: String, seconds: Long, now: Long): JSONObject = JSONObject()
+        .put("eventType", event)
+        .put("streamUpdateTime", java.time.Instant.ofEpochMilli(now).toString())
+        .put("vodProgressInfo", JSONObject().put("currentProgressTime", "PT${seconds}S").put("timeFormat", "ISO8601DURATION"))
+
     /** The licence in Amazon's answer; throws with its error if there is none. */
     fun license(answer: String): ByteArray {
         val json = runCatching { JSONObject(answer) }.getOrNull() ?: throw IOException("licence: not JSON")
@@ -341,26 +381,12 @@ class PrimeSource(
 
     /** Asks Amazon for the licence as the website does (its cookies, its JSON); loader thread. */
     private fun requestLicense(challenge: ByteArray): ByteArray {
-        val connection = URL(request.license).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 15_000
-            connection.requestMethod = "POST"
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "text/plain;charset=UTF-8")
-            connection.setRequestProperty("User-Agent", userAgent)
-            connection.setRequestProperty("Origin", ORIGIN)
-            connection.setRequestProperty("Referer", "$ORIGIN/")
-            CookieManager.getInstance().getCookie(request.license)?.let { connection.setRequestProperty("Cookie", it) }
-            connection.outputStream.use { it.write(PrimeNative.licenseBody(request, challenge).toByteArray()) }
-            val status = connection.responseCode
-            val answer = (if (status < 400) connection.inputStream else connection.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
-            if (status >= 400) throw IOException("licence HTTP $status: ${answer.take(200)}")
-            return PrimeNative.license(answer)
-        } finally {
-            connection.disconnect()
-        }
+        val (status, answer) = PrimeNative.post(request.license, PrimeNative.licenseBody(request, challenge), userAgent)
+        if (status >= 400) throw IOException("licence HTTP $status: ${answer.take(200)}")
+        return PrimeNative.license(answer)
     }
+
+    override val progress by lazy { PrimeProgress(request, userAgent) }
 
     /**
      * The next episode isn't the player's to find: its playlist and licence need the page's own
@@ -378,6 +404,89 @@ class PrimeSource(
     }
 
     private companion object {
-        const val ORIGIN = "https://www.primevideo.com"
+        const val ORIGIN = PrimeNative.ORIGIN
+    }
+}
+
+/**
+ * Amazon's watch progress for a title the app's player plays: a playback session of its own, as
+ * the website's player keeps (seen over DevTools on the onn, 2026-12-07). `pes/StartSession` with
+ * the page's session token and the title's envelope and a watch session id, answered with a
+ * `sessionToken` (valid 5 minutes); `pes/UpdateSession` with that token and the place (PLAY,
+ * PAUSE), each answer a new token; `pes/StopSession` (STOP) as the player closes. Amazon's resume
+ * point and Continue watching follow the place last reported. The page's token starts another
+ * session (checked from the PC: a second StartSession is answered, and its StopSession too).
+ */
+class PrimeProgress(private val request: PrimeNative.Request, private val userAgent: String) : ProgressReporter {
+    private val schedule = WatchProgress.Schedule(INTERVAL_MS)
+    private val network = Executors.newSingleThreadExecutor()
+    private val watchSessionId = java.util.UUID.randomUUID().toString()
+    // Network thread only.
+    private var token: String? = null
+    private var tokenAt = 0L
+    private var stopped = false
+
+    override fun report(contentId: String, seconds: Long, force: Boolean, state: PlayState) {
+        if (contentId != request.title.id) return
+        val now = System.currentTimeMillis()
+        // The stop is always sent (after a pause at the same place, too): it ends the session.
+        if (!schedule.due(contentId, seconds, now, force) && state != PlayState.STOPPED) return
+        network.execute { runCatching { send(state, seconds, now) }.onFailure { Cb2Log.w(TAG, "Prime Video: progress not reported: $it") } }
+    }
+
+    private fun send(state: PlayState, seconds: Long, now: Long) {
+        if (stopped) return
+        // A token is good for 5 minutes (a long pause outlasts it): a new session then.
+        if (token != null && System.currentTimeMillis() - tokenAt > TOKEN_MS) token = null
+        if (token == null) {
+            if (state == PlayState.STOPPED && seconds < 1) return
+            val body = JSONObject()
+                .put("sessionHandoff", request.handoff)
+                .put("playbackEnvelope", request.envelope)
+                .put("streamInfo", PrimeNative.streamInfo("START", seconds, now))
+                .put("userWatchSessionId", watchSessionId)
+            if (!call("StartSession", body) || token == null) return
+            if (state == PlayState.PLAYING) {
+                Cb2Log.i(TAG, "Prime Video: reported ${seconds}s (START)")
+                return
+            }
+        }
+        val event = when (state) {
+            PlayState.PLAYING -> "PLAY"
+            PlayState.PAUSED -> "PAUSE"
+            PlayState.STOPPED -> "STOP"
+        }
+        val body = JSONObject().put("sessionToken", token).put("streamInfo", PrimeNative.streamInfo(event, seconds, now))
+        if (state == PlayState.STOPPED) {
+            call("StopSession", body)
+            stopped = true
+        } else {
+            call("UpdateSession", body)
+        }
+        Cb2Log.i(TAG, "Prime Video: reported ${seconds}s ($event)")
+    }
+
+    /** One session call; takes the answer's new token. False if it was refused. */
+    private fun call(operation: String, body: JSONObject): Boolean {
+        val (status, answer) = PrimeNative.post(PrimeNative.sessionUrl(request.license, operation), body.toString(), userAgent)
+        if (status >= 400) {
+            Cb2Log.w(TAG, "Prime Video: $operation HTTP $status: ${answer.take(160)}")
+            token = null
+            return false
+        }
+        runCatching { JSONObject(answer).optString("sessionToken") }.getOrNull()?.takeIf { it.isNotEmpty() }?.let {
+            token = it
+            tokenAt = System.currentTimeMillis()
+        }
+        return true
+    }
+
+    override fun close() = network.shutdown()
+
+    private companion object {
+        const val TAG = "CB2sync"
+        /** A new place at most this often while playing (the website reports about every 10 s, and on every pause). */
+        const val INTERVAL_MS = 30_000L
+        const val TOKEN_MS = 4 * 60_000L
     }
 }

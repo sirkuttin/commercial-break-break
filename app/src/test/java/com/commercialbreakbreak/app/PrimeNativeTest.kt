@@ -64,6 +64,19 @@ class PrimeNativeTest {
         assertThrows(IOException::class.java) { PrimeNative.license("<html>") }
     }
 
+    @Test
+    fun theWatchProgressSessionIsTheWebsites() {
+        assertEquals(
+            "https://atv-ps.primevideo.com/cdp/playback/pes/UpdateSession?deviceID=d&deviceTypeID=AOAGZA014O5RE&marketplaceID=M&firmware=1&version=1",
+            PrimeNative.sessionUrl("https://atv-ps.primevideo.com/playback/drm-vod/GetWidevineLicense?deviceID=d&deviceTypeID=AOAGZA014O5RE&marketplaceID=M&firmware=1&titleId=amzn1.dv.gti.x&nerid=n", "UpdateSession"),
+        )
+        val info = PrimeNative.streamInfo("PAUSE", 66, 1_796_708_866_542)
+        assertEquals("PAUSE", info.getString("eventType"))
+        assertEquals("2026-12-08T05:47:46.542Z", info.getString("streamUpdateTime"))
+        assertEquals("PT66S", info.getJSONObject("vodProgressInfo").getString("currentProgressTime"))
+        assertEquals("ISO8601DURATION", info.getJSONObject("vodProgressInfo").getString("timeFormat"))
+    }
+
     // A piece's manifest as Amazon's look (shortened): byte ranges of the title's files, Amazon's own
     // SegmentDurations after the Representations.
     private fun piece(seconds: String, ranges: List<String>, durations: String, audioRanges: List<String>, audioDurations: String) =

@@ -561,7 +561,7 @@ class NativePlayerActivity : Activity() {
         source.ended(title)
         PlayerResume.save(this, source.service, title.id, Long.MAX_VALUE, Long.MAX_VALUE, null)
         // Watched to the end: the service hears the end (its own player reports the last place too).
-        player?.duration?.takeIf { started && it != C.TIME_UNSET && it > 0 }?.let { source.progress?.report(title.id, it / 1000, force = true) }
+        player?.duration?.takeIf { started && it != C.TIME_UNSET && it > 0 }?.let { source.progress?.report(title.id, it / 1000, force = true, PlayState.STOPPED) }
         if (inPip) return close(NativePlayer.Ending.Done)
         val upNext = next
         if (upNext == null) {
@@ -714,7 +714,13 @@ class NativePlayerActivity : Activity() {
         PlayerResume.save(this, source.service, title.id, p.currentPosition, duration, pageStart)
         // The service's own "Continue watching" too: every so often while playing, at once on a
         // pause, a stop or Back (this is only reached after the title's first picture).
-        source.progress?.report(title.id, p.currentPosition / 1000, force = closing || stopped || !p.isPlaying)
+        // Loading on the way is still playing (not a pause to the service).
+        val state = when {
+            closing -> PlayState.STOPPED
+            stopped || !p.playWhenReady -> PlayState.PAUSED
+            else -> PlayState.PLAYING
+        }
+        source.progress?.report(title.id, p.currentPosition / 1000, force = closing || stopped || !p.isPlaying, state)
     }
 
     override fun onResume() {

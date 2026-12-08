@@ -359,7 +359,7 @@ interface PlayerSource {
      * Reports the place reached to the service's own "Continue watching" (see [WatchProgress]), or
      * null if the service has no such report.
      */
-    val progress: WatchProgress.Reporter? get() = null
+    val progress: ProgressReporter? get() = null
 
     /** What the player says, by service. */
     class Words(

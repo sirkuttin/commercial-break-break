@@ -25,6 +25,18 @@ import java.util.concurrent.Executors
  * Only titles the user watched are reported: the player reports a title only after its first
  * picture was shown, and only the place it reached.
  */
+/** Reports the place reached in a title to the service's own "Continue watching" ([WatchProgress], [PrimeProgress]). */
+interface ProgressReporter {
+    /** [seconds] into title [contentId] were watched; [force] for a pause, a stop or Back; [state] what playback does. Main thread. */
+    fun report(contentId: String, seconds: Long, force: Boolean, state: PlayState = PlayState.PLAYING)
+
+    /** Stops after what is queued (the last place, sent as the player closes). */
+    fun close()
+}
+
+/** What playback is doing as a place is reported. */
+enum class PlayState { PLAYING, PAUSED, STOPPED }
+
 object WatchProgress {
 
     private const val TAG = "CB2sync"
@@ -93,15 +105,14 @@ object WatchProgress {
      * Reports the place in the titles one player session plays, for [service], the account found by
      * [account] (network; asked once, again a minute after a failure) and a session id of its own.
      */
-    class Reporter(private val service: Service, private val name: String, private val account: () -> Account?) {
+    class Reporter(private val service: Service, private val name: String, private val account: () -> Account?) : ProgressReporter {
         private val schedule = Schedule(service.intervalMs)
         private val sessionId = if (service === PARAMOUNT) System.currentTimeMillis().toString() else java.util.UUID.randomUUID().toString()
         private val network = Executors.newSingleThreadExecutor()
         @Volatile private var found: Account? = null
         @Volatile private var triedAt = 0L
 
-        /** [seconds] into title [contentId] were watched; [force] for a pause, a stop or Back. Main thread. */
-        fun report(contentId: String, seconds: Long, force: Boolean) {
+        override fun report(contentId: String, seconds: Long, force: Boolean, state: PlayState) {
             val now = System.currentTimeMillis()
             if (!schedule.due(contentId, seconds, now, force)) return
             network.execute { send(contentId, seconds, now) }
@@ -122,8 +133,7 @@ object WatchProgress {
             }
         }
 
-        /** Stops after what is queued (the last place, sent as the player closes). */
-        fun close() = network.shutdown()
+        override fun close() = network.shutdown()
     }
 
     private fun get(url: String): Int {
