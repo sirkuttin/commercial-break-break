@@ -60,14 +60,20 @@ class PhoneScreen(
         view.settings.javaScriptCanOpenWindowsAutomatically = false
 
         // The theme hides the status bar (as a TV wants); a phone keeps it, with the page between
-        // the system bars. Pages are laid out below the status bar and above the navigation bar.
+        // the system bars. Pages are laid out below the status bar and above the navigation bar
+        // (or above the keyboard while it is open).
         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         if (Build.VERSION.SDK_INT >= 30) {
             activity.window.setDecorFitsSystemWindows(false)
             root.setOnApplyWindowInsetsListener { v, insets ->
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                if (video == null) v.setPadding(bars.left, bars.top, bars.right, bars.bottom) else v.setPadding(0, 0, 0, 0)
-                insets
+                val keyboard = insets.getInsets(WindowInsets.Type.ime())
+                if (video == null) v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom)) else v.setPadding(0, 0, 0, 0)
+                // The padding already keeps the page clear of the bars: the insets must not reach the
+                // WebView too, which (newer WebViews, e.g. 157) hands them to the page as CSS
+                // env(safe-area-inset-*), and sites add that as padding of their own (YouTube's
+                // bottom bar had the gesture bar's height again, empty, below its buttons).
+                WindowInsets.CONSUMED
             }
         }
         root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
