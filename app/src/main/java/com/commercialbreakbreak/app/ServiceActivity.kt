@@ -113,6 +113,19 @@ abstract class ServiceActivity : Activity() {
         }
     }
     private var nothingPlaysPending = false
+    /**
+     * Android said yes to [enterPictureInPictureMode] but may never call
+     * [onPictureInPictureModeChanged] (seen on the Shield, 2026-12-07: Pluto TV's screen went into the
+     * small window and the callback never came, so the window wasn't registered with [ServicePip]
+     * and stayed up when Tubi CB² was opened, and Tubi's own Home was then refused). Checked a moment
+     * later, and handled as the callback would be.
+     */
+    private val pipCheck = Runnable {
+        if (::view.isInitialized && !inPip && isInPictureInPictureMode) {
+            Cb2Log.i(TAG, "${service.id}: in picture-in-picture without Android saying so; handled as if it had")
+            pipModeChanged(true)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -1084,6 +1097,7 @@ abstract class ServiceActivity : Activity() {
         if (entered) {
             enteringPip = true
             Cb2Log.i(TAG, "${service.id}: into picture-in-picture (asked as the user left)")
+            handler.postDelayed(pipCheck, PIP_CHECK_MS)
         } else if (!isInPictureInPictureMode) {
             Cb2Log.i(TAG, "${service.id}: left without picture-in-picture (Android refused it)")
             pictureOnly(false)
@@ -1092,7 +1106,14 @@ abstract class ServiceActivity : Activity() {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pipModeChanged(isInPictureInPictureMode)
+    }
+
+    /** The screen went into the small window or out of it (from Android's callback, or [pipCheck]). */
+    private fun pipModeChanged(isInPictureInPictureMode: Boolean) {
         if (!::view.isInitialized) return
+        handler.removeCallbacks(pipCheck)
+        if (isInPictureInPictureMode && inPip) return // the late callback after pipCheck
         inPip = isInPictureInPictureMode
         enteringPip = false
         val state = nowPlaying?.latest?.state ?: "nothing reported"
@@ -1196,6 +1217,7 @@ abstract class ServiceActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(sleep)
+        handler.removeCallbacks(pipCheck)
         RemoteConfig.taken.remove(configTaken)
         if (::view.isInitialized) SleepTimer.prefs(this).unregisterOnSharedPreferenceChangeListener(sleepTimerChanged)
         backgroundPlay?.close()
@@ -1210,6 +1232,8 @@ abstract class ServiceActivity : Activity() {
     private companion object {
         const val TAG = "CB2"
         const val CONSOLE_TAG = "CB2Console"
+        /** How long after Android said yes to picture-in-picture [pipCheck] looks. */
+        const val PIP_CHECK_MS = 1000L
         // playback.js's messages.
         const val PLAY = "play"
         const val PLAYING = "playing"

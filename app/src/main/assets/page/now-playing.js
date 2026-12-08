@@ -50,8 +50,19 @@ function shown(el) {
   return rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== "hidden";
 }
 
+// Paramount+'s TV app (and Pluto TV's: the same platform) plays a show's trailer, with its sound,
+// behind the show's page (a VideoSpliceBackground video, a preview from splice.amlg.io; seen on the
+// Shield, 2026-12). That's scenery, not something watched: it never counts, so Home there leaves
+// without a picture-in-picture window and the launcher shows no card for it.
+const PREVIEW_SOURCE = /^https?:\/\/([\w-]+\.)*splice\.amlg\.io\//;
+
+function backgroundPreview(m) {
+  return PREVIEW_SOURCE.test(m.currentSrc || "") || Boolean(m.closest?.('[class*="VideoSpliceBackground"]'));
+}
+
 function counts(m) {
   if (!m || !(m.currentSrc || m.srcObject) || m.readyState === 0 || m.ended || !audible(m)) return false;
+  if (backgroundPreview(m)) return false;
   if (!m.paused) return true;
   return m.played.length > 0 && shown(m);
 }
