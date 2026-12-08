@@ -343,6 +343,16 @@ object Mods {
         ),
         // Read by the app (ServiceActivity, PlutoNative): pluto-native.js is added to Pluto's pages
         // only while it is on and the device has hardware Widevine (L1); elsewhere it does nothing.
+        // TVs: read by the app (ServiceActivity, PrimeNative): primevideo-native.js is added to Prime
+        // Video's pages only while it is on and the device has hardware Widevine (L1). Off by default
+        // while it is tried out.
+        Mod(
+            id = PrimeNative.MOD, services = setOf("primevideo"), phone = false, group = Group.PLAYBACK,
+            defaultTv = false,
+            title = "Play in our own player (test)",
+            summary = "Movies and shows play in the app's player: the same remote keys as the other services, no ad breaks, picture-in-picture. No X-Ray there.",
+            riskLine = "Being tried out. Prime Video could stop it working at any time.",
+        ),
         Mod(
             id = PlutoNative.MOD, services = setOf("pluto"), phone = false, group = Group.PLAYBACK,
             title = "Play in HD (our own player)",

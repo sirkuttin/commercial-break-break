@@ -397,7 +397,20 @@ class PlayerStream(
     val describe: String = "",
     /** Pluto's stitched manifests mix clear clips with encrypted parts: play the clear ones without keys. */
     val mixedClear: Boolean = false,
+    /**
+     * A title in pieces (Prime Video: its parts between the ad breaks), played one after the other as
+     * one title (one timeline, positions in the title); empty: [manifest] alone.
+     */
+    val pieces: List<PlayerPiece> = emptyList(),
+    /**
+     * The licence asked for some other way than posting the challenge to [license] (Prime Video's
+     * JSON request): the challenge in, the licence out; loader thread. Null: posted as it is.
+     */
+    val licenseRequest: ((ByteArray) -> ByteArray)? = null,
 )
+
+/** One piece of a title in pieces: its DASH manifest and how long it is (ms). */
+data class PlayerPiece(val manifest: String, val durationMs: Long)
 
 /** A play request the player can't serve yet, with words for the user (Paramount+ not linked, say). */
 class PlayerRefusal(message: String) : IOException(message)

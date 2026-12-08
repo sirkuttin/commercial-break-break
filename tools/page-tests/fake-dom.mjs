@@ -630,7 +630,7 @@ export function page({ url = "https://example.com/", html = "", top = true } = {
   observers = [];
   const clock = new Clock();
   const logs = [];
-  const posted = { cb2Mod: [], cb2Media: [], cb2NowPlaying: [], cb2Pip: [] };
+  const posted = { cb2Mod: [], cb2Media: [], cb2NowPlaying: [], cb2Pip: [], cb2Prime: [] };
   const document = new Document();
   const windowTarget = new EventTarget();
   const location = new URL(url);
@@ -702,6 +702,7 @@ export function page({ url = "https://example.com/", html = "", top = true } = {
     cb2Media: channel("cb2Media"),
     cb2NowPlaying: channel("cb2NowPlaying"),
     cb2Pip: channel("cb2Pip"),
+    cb2Prime: channel("cb2Prime"),
     // Everything is shown, as getBoundingClientRect has it.
     getComputedStyle: (el) => ({ visibility: "visible", opacity: "1", overflowY: el?.hasAttribute?.("data-scroll") ? "auto" : "visible" }),
     Audio: class Audio extends HTMLAudioElement {

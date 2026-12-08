@@ -57,6 +57,8 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.HttpMediaDrmCallback
+import androidx.media3.exoplayer.drm.MediaDrmCallback
+import androidx.media3.exoplayer.source.ConcatenatingMediaSource2
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -342,8 +344,9 @@ class NativePlayerActivity : Activity() {
         player?.release()
         val http = DefaultHttpDataSource.Factory().setUserAgent(stream.userAgent).setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(stream.headers)
-        val license = HttpMediaDrmCallback(stream.license, true,
+        val posted = HttpMediaDrmCallback(stream.license, true,
             DefaultHttpDataSource.Factory().setUserAgent(stream.userAgent).setDefaultRequestProperties(stream.licenseHeaders))
+        val license: MediaDrmCallback = stream.licenseRequest?.let { OwnLicenseRequest(stream.license, it, posted) } ?: posted
         val drm = DefaultDrmSessionManager.Builder()
             .setUuidAndExoMediaDrmProvider(C.WIDEVINE_UUID) { uuid ->
                 FrameworkMediaDrm.DEFAULT_PROVIDER.acquireExoMediaDrm(uuid).also { drm ->
@@ -359,6 +362,8 @@ class NativePlayerActivity : Activity() {
                 }
             }
             .apply {
+                // A title in pieces: each piece's manifest asks for its keys.
+                if (stream.pieces.size > 1) setMultiSession(true)
                 if (stream.mixedClear) {
                     // Pluto's stitched manifests can mix clear clips with encrypted parts of the title.
                     setMultiSession(true)
@@ -393,10 +398,26 @@ class NativePlayerActivity : Activity() {
         playerView.player = p
         p.addListener(PlayerEvents())
         p.addAnalyticsListener(Analytics())
-        p.setMediaItem(MediaItem.Builder().setUri(stream.manifest).setMimeType(MimeTypes.APPLICATION_MPD)
-            .setMediaMetadata(NativePlayerSession.metadata(source, title))
-            .setDrmConfiguration(MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID).setLicenseUri(stream.license).build())
-            .build())
+        val drmConfig = MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID).setLicenseUri(stream.license).build()
+        if (stream.pieces.size > 1) {
+            // One title in one timeline (positions are the title's): the pieces one after the other.
+            val pieces = ConcatenatingMediaSource2.Builder().setMediaSourceFactory(sources)
+                .setMediaItem(MediaItem.Builder().setMediaId(title.id).setMediaMetadata(NativePlayerSession.metadata(source, title)).build())
+            for (piece in stream.pieces) {
+                // Clipped to the piece's own length: Prime Video's pieces are the same encode, each
+                // manifest only declaring its part, so unclipped the player read on past a piece's end
+                // and never reached it ("stuck playing without ending" at the join, seen on the onn).
+                pieces.add(MediaItem.Builder().setUri(piece.manifest).setMimeType(MimeTypes.APPLICATION_MPD).setDrmConfiguration(drmConfig)
+                    .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(piece.durationMs).build())
+                    .build(), piece.durationMs)
+            }
+            p.setMediaSource(pieces.build())
+        } else {
+            p.setMediaItem(MediaItem.Builder().setUri(stream.manifest).setMimeType(MimeTypes.APPLICATION_MPD)
+                .setMediaMetadata(NativePlayerSession.metadata(source, title))
+                .setDrmConfiguration(drmConfig)
+                .build())
+        }
         if (startPosition > 0) p.seekTo(startPosition)
         p.prepare()
         p.playWhenReady = true
@@ -404,6 +425,13 @@ class NativePlayerActivity : Activity() {
     }
 
     private inner class PlayerEvents : Player.Listener {
+        // A title in pieces (Prime Video) moving on to its next piece.
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
+                Cb2Log.i(TAG, "next part at ${newPosition.positionMs / 1000} s (period ${newPosition.periodIndex})")
+            }
+        }
+
         override fun onRenderedFirstFrame() {
             if (started) return
             started = true
@@ -1552,4 +1580,26 @@ class NativePlayerActivity : Activity() {
         const val OFF = "off"
         const val PIP_ACTION = "com.commercialbreakbreak.app.PLAYER_PLAY_PAUSE"
     }
+}
+
+/**
+ * A licence asked for by the source itself ([PlayerStream.licenseRequest]: Prime Video's JSON request);
+ * provisioning, should the device need it, goes to Google's server as usual ([provisioning]).
+ */
+private class OwnLicenseRequest(
+    private val url: String,
+    private val request: (ByteArray) -> ByteArray,
+    private val provisioning: HttpMediaDrmCallback,
+) : MediaDrmCallback {
+    override fun executeProvisionRequest(uuid: java.util.UUID, request: androidx.media3.exoplayer.drm.ExoMediaDrm.ProvisionRequest) =
+        provisioning.executeProvisionRequest(uuid, request)
+
+    override fun executeKeyRequest(uuid: java.util.UUID, request: androidx.media3.exoplayer.drm.ExoMediaDrm.KeyRequest): MediaDrmCallback.Response =
+        try {
+            MediaDrmCallback.Response(this.request(request.data))
+        } catch (e: Exception) {
+            throw androidx.media3.exoplayer.drm.MediaDrmCallbackException(
+                androidx.media3.datasource.DataSpec(android.net.Uri.parse(url)), android.net.Uri.parse(url), emptyMap(), 0, e,
+            )
+        }
 }

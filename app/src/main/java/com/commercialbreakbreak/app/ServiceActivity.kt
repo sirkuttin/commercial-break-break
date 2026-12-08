@@ -307,6 +307,7 @@ abstract class ServiceActivity : Activity() {
             if (service.chapters) watchChapters()
             if (service.id == "pluto") watchPluto()
             if (service.id == "paramount") watchParamountTv()
+            if (service.id == "primevideo") watchPrime()
             setContentView(FrameLayout(this).apply {
                 addView(view)
                 addView(hints, ButtonHints.overlayParams())
@@ -453,6 +454,33 @@ abstract class ServiceActivity : Activity() {
             if (!isMainFrame || !ParamountNative.tvEnabled(service, mods, tv)) return@addWebMessageListener
             val request = message.data?.let { ParamountNative.parseTv(it) } ?: return@addWebMessageListener
             ParamountNative.playTv(this, request, view.settings.userAgentString) { ending -> answerPage(reply, ending) }
+            nowPlaying?.refresh() // the player's own session counts meanwhile
+        }
+    }
+
+    /**
+     * TVs: Prime Video's movies and episodes go to the app's player (see [PrimeNative],
+     * primevideo-native.js): the page says what plays and from where once it plays, its own video
+     * paused, and hears how the app's player ended. On "done" it is given the place reached too, so
+     * that Amazon's own resume point follows (the page's player reports it as it closes).
+     * Listened for even with the mod off: the mod can be turned on while the service is open.
+     */
+    private fun watchPrime() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        WebViewCompat.addWebMessageListener(view, PrimeNative.CHANNEL, setOf(service.origin)) { _, message, _, isMainFrame, reply ->
+            if (!isMainFrame || !PrimeNative.enabled(service, mods, tv)) return@addWebMessageListener
+            val request = message.data?.let { PrimeNative.parse(it) } ?: return@addWebMessageListener
+            val appContext = applicationContext
+            NativePlayer.begin(this, PrimeSource(request, view.settings.userAgentString)) { ending ->
+                val answer = JSONObject()
+                when (ending) {
+                    is NativePlayer.Ending.Page -> answer.put("go", "page").put("position", ending.position / 1000.0)
+                    NativePlayer.Ending.Done -> answer.put("go", "done")
+                        .put("position", (PlayerResume.saved(appContext, "primevideo", request.title.id)?.position ?: 0) / 1000.0)
+                    null -> answer.put("go", "released")
+                }
+                runCatching { reply.postMessage(answer.toString()) }
+            }
             nowPlaying?.refresh() // the player's own session counts meanwhile
         }
     }
@@ -627,6 +655,11 @@ abstract class ServiceActivity : Activity() {
         }, if (PlutoNative.enabled(service, mods, tv)) {
             // Pluto on a TV with hardware Widevine: movies and episodes go to the HD player (see watchPluto).
             "(() => {\n$prelude${assets.open("page/${PlutoNative.SCRIPT}").use { it.readBytes().decodeToString() }}\n})();"
+        } else {
+            null
+        }, if (PrimeNative.enabled(service, mods, tv)) {
+            // Prime Video on a TV with hardware Widevine, the test setting on: titles go to the app's player (see watchPrime).
+            "(() => {\n$prelude${assets.open("page/${PrimeNative.SCRIPT}").use { it.readBytes().decodeToString() }}\n})();"
         } else {
             null
         }, if (ParamountNative.tvEnabled(service, mods, tv)) {

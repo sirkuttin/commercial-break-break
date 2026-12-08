@@ -994,6 +994,90 @@ async function primePage(mods = { "primevideo.ads": {} }) {
 
 const playlistOf = (data) => data.vodPlaylistedPlaybackUrls.result.playbackUrls.intraTitlePlaylist;
 
+// ---- primevideo-native.js ----------------------------------------------------------------------
+
+/** A Prime Video title playing in the website's player, with primevideo-native.js (the hand-over to the app's player). */
+async function primeNativePage() {
+  const p = await newPage({
+    url: PRIME,
+    html: '<div id="dv-web-player"><span class="atvwebplayersdk-title-text">Reacher</span>' +
+      '<span class="atvwebplayersdk-subtitle-text">S1 E8 Pie</span><video data-box="0,0,1280,720"></video></div>',
+  });
+  p.window.Date.now = () => p.clock.now;
+  const Response = p.eval("Response");
+  p.window.fetch = async () => new Response(JSON.stringify({
+    sessionization: { sessionHandoffToken: "HAND" },
+    vodPlaylistedPlaybackUrls: { result: { playbackUrls: { fullTitleDurationMs: 100000, intraTitlePlaylist: [
+      { type: "Remote" },
+      { type: "Main", startMs: 0, endMs: 60000, urls: [{ url: "https://cdn.example/a.mpd" }, { url: "https://akamai.example/a.mpd" }] },
+      { type: "Remote" },
+      { type: "Main", startMs: 60000, endMs: 100000, urls: [{ url: "https://cdn.example/b.mpd" }] },
+    ] } } },
+  }));
+  p.run(script("primevideo-native.js"));
+  const video = p.document.querySelector("video");
+  video.duration = 100;
+  return { p, video, sent: () => p.posted.cb2Prime.map((m) => JSON.parse(m)) };
+}
+
+test("primevideo-native: once the title plays, its video pauses and the app is given the pieces, the licence and the place", async () => {
+  const { p, video, sent } = await primeNativePage();
+  await p.window.fetch(PLAYBACK_URL, { method: "POST", body: JSON.stringify({ globalParameters: { playbackEnvelope: "ENV" } }) });
+  video.currentTime = 42;
+  await video.play();
+  assert.equal(sent().length, 0, "not at once: the page seeks to Amazon's resume point first");
+  await p.clock.advance(1600);
+  assert.equal(video.paused, true, "the page's video stops");
+  const [play] = sent();
+  assert.equal(play.type, "play");
+  assert.equal(play.titleId, "Y");
+  assert.equal(play.position, 42);
+  assert.equal(play.envelope, "ENV");
+  assert.equal(play.handoff, "HAND");
+  assert.equal(play.license, "https://atv-ps.primevideo.com/playback/drm-vod/GetWidevineLicense?deviceTypeID=X&titleId=Y");
+  same(play.mains, [{ url: "https://cdn.example/a.mpd", startMs: 0, endMs: 60000 }, { url: "https://cdn.example/b.mpd", startMs: 60000, endMs: 100000 }]);
+  same(play.title, { name: "Pie", series: "Reacher", season: "1", episode: "8" });
+  // While the app's player has it, the page doesn't play it.
+  await video.play();
+  assert.equal(video.paused, true);
+  // The app's player couldn't: the page plays on from where it got to.
+  p.window.cb2Prime.send(JSON.stringify({ go: "page", position: 75 }));
+  assert.equal(video.currentTime, 75);
+  assert.equal(video.paused, false);
+});
+
+test("primevideo-native: done moves the page to the place reached and closes its player; a muted preview or an old answer is never handed over", async () => {
+  const { p, video, sent } = await primeNativePage();
+  // A preview: muted.
+  await p.window.fetch(PLAYBACK_URL, { method: "POST", body: JSON.stringify({ globalParameters: { playbackEnvelope: "ENV" } }) });
+  video.muted = true;
+  await video.play();
+  await p.clock.advance(1600);
+  assert.equal(sent().length, 0);
+  video.pause();
+  video.muted = false;
+  // An answer read long before the title plays isn't this title's.
+  await p.clock.advance(130000);
+  await video.play();
+  await p.clock.advance(1600);
+  assert.equal(sent().length, 0);
+  // A fresh one is.
+  await p.window.fetch(PLAYBACK_URL, { method: "POST", body: JSON.stringify({ globalParameters: { playbackEnvelope: "ENV" } }) });
+  video.pause();
+  await video.play();
+  await p.clock.advance(1600);
+  assert.equal(sent().length, 1);
+  const closes = [];
+  p.document.querySelector("#dv-web-player").appendChild(p.document.createElement("button"));
+  const close = p.document.querySelector("#dv-web-player button");
+  close.setAttribute("aria-label", "Close player");
+  close.addEventListener("click", () => closes.push("close"));
+  p.window.cb2Prime.send(JSON.stringify({ go: "done", position: 90 }));
+  assert.equal(video.currentTime, 90, "Amazon's resume point follows the app's player");
+  await p.clock.advance(500);
+  same(closes, ["close"]);
+});
+
 test("primevideo-ads: the playlist loses its ad breaks and pause ads; the title's pieces keep their times", async () => {
   const { p } = await primePage();
   const data = await (await p.window.fetch(PLAYBACK_URL, { method: "POST" })).json();
