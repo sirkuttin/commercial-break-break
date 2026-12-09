@@ -228,7 +228,9 @@ try {
 
     # ---- 6. Publish --------------------------------------------------------------------------
 
-    $releaseArgs = @('release', 'create', $tag, $apkOut, $mappingOut, '--title', $tag)
+    # The title the earlier releases have: "Commercial Break² v0.9.8", "(beta)" added for pre-releases.
+    $title = "Commercial Break$([char]0x00B2) $tag" + $(if ($Prerelease) { ' (beta)' } else { '' })
+    $releaseArgs = @('release', 'create', $tag, $apkOut, $mappingOut, '--title', $title)
     if ($Prerelease) { $releaseArgs += '--prerelease' }
     if ($Notes) { $releaseArgs += @('--notes-file', (Resolve-Path $Notes).Path) }
     $quoted = ($releaseArgs | ForEach-Object { if ($_ -match '[\s"]') { "`"$_`"" } else { $_ } }) -join ' '
