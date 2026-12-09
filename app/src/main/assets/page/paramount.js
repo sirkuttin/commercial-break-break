@@ -62,14 +62,20 @@ whenSet(window, "shaka", (shaka) => whenSet(shaka, "Player", () => patch(shaka))
 // Paramount+'s TV app; only holding Back left. That is its top level, so Back leaves to the app's
 // picker there. The welcome's buttons are only in the page while it is shown (the sign-in screens
 // replace it), and the remote's Back reaches the page as Escape (Service.backKey).
+// Signed in, Back from a screen's rows goes up to its top and then opens the menu on the left (with
+// its Exit Paramount+, which does nothing in a WebView), and Back on the open menu closed it again:
+// Back went round between the rows and the menu for ever (seen on the onn, 8 Dec 2026). The open
+// menu is the top level, so Back there leaves to the picker too, from any of its screens.
+const menuOpen = () => Boolean(document.querySelector('#nav-bar[class*="NavBar_expanded"]'));
 let leaving = false;
 window.addEventListener("keydown", (e) => {
   if (window.top !== window || e.keyCode !== 27) return;
-  if (!document.querySelector('[data-testid="login-button"]')) return;
+  const welcome = Boolean(document.querySelector('[data-testid="login-button"]'));
+  if (!welcome && !menuOpen()) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   leaving = true;
-  console.log("CB2 paramount: Back on the welcome, leaving to the picker");
+  console.log(`CB2 paramount: Back on the ${welcome ? "welcome" : "menu"}, leaving to the picker`);
   try {
     cb2Mod.postMessage(JSON.stringify({ leave: true }));
   } catch (err) {}

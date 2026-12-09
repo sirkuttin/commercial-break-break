@@ -398,6 +398,22 @@ test("paramount: Back on the signed-out welcome leaves to the picker", async () 
   same(reached, []);
 });
 
+// Signed in (8 Dec 2026): the menu on the left, minimized beside a screen's rows or open (expanded).
+const paramountMenu = (state) =>
+  `<div id="root"><div id="nav-bar" class="_fcsc focusable-div NavBar_nav__ogNDI NavBar_${state}__2U3Eu"><div>Home</div><div>Shows</div></div>` +
+  '<div class="rows"><div>Keep Watching</div></div></div>';
+
+test("paramount: Back with the menu open (the top, signed in) leaves to the picker; beside the rows it is Paramount+'s", async () => {
+  const open = await paramountPage(paramountMenu("expanded"));
+  open.back();
+  assert.equal(open.left(), 1);
+  same(open.reached, [], "Paramount+ doesn't close its menu as well");
+  const rows = await paramountPage(paramountMenu("minimized"));
+  rows.back();
+  assert.equal(rows.left(), 0);
+  same(rows.reached, [27], "Paramount+ goes up the screen, or opens its menu");
+});
+
 test("paramount: Back on any other screen is Paramount+'s", async () => {
   const { reached, back, left } = await paramountPage('<div id="root"><div data-testid="button-key-container">How would you like to sign in?</div></div>');
   back();
