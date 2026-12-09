@@ -335,6 +335,14 @@ object Mods {
             summary = "The live guide stays until you leave it; Back from full-screen live TV opens it again.",
             tvAssets = listOf("pluto-guide.js"),
         ),
+        // pluto-favorites.js: Left and Right in the live guide pass over the favourite heart on
+        // each channel's logo, so OK can't favourite a channel by accident; holding Left reaches it.
+        Mod(
+            id = "pluto.favoriteGuard", services = setOf("pluto"), phone = false, group = Group.LOOK,
+            title = "Skip the favourite heart",
+            summary = "Left and Right in the live guide pass over the heart beside each channel. Hold Left to reach it.",
+            tvAssets = listOf("pluto-favorites.js"),
+        ),
 
         // Playback.
         Mod(

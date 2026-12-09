@@ -511,6 +511,92 @@ test("pluto-categories: keys outside the category list are Pluto's", async () =>
   same(plutoKeys, ["ArrowDown"]);
 });
 
+// ---- pluto-favorites.js ------------------------------------------------------------------------
+
+// One row of Pluto's live guide (8 Dec 2026): the category list, the channel's logo (its heart) and
+// the first programme. Pluto's own focus is a class on the focused one; Left and Right move it
+// along category, logo, programme at the document, as Pluto does.
+const PLUTO_ROW =
+  '<div data-fcsid="epg-category-list"><button id=cat class="CategoryNavItem_categoryNavItem__ThNbr">Movies</button></div>' +
+  '<div data-fcsid="epg-tile-moviesus-franchise-channel-logo"><div id=logo class="LiveEpgChannelLogo_epgLogoContainer__dH2bb"></div></div>' +
+  '<div data-fcsid="epg-tile-moviesus-franchise-41046627"><div id=tile class="ListingTile_listing__6VCJt">Indiana Jones</div></div>';
+
+async function plutoRow(start) {
+  const p = await newPage({ url: "https://app-lgwebos.pluto.tv/smart-console-apps/lg-webos/", html: PLUTO_ROW });
+  const order = ["category", "logo", "programme"];
+  let at = start;
+  const hearts = [];
+  const draw = () => {
+    p.document.querySelector("#cat").setAttribute("class", "CategoryNavItem_categoryNavItem__ThNbr" + (at === "category" ? " CategoryNavItem_focused__y0ldi" : ""));
+    p.document.querySelector("#logo").setAttribute("class", "LiveEpgChannelLogo_epgLogoContainer__dH2bb" + (at === "logo" ? " LiveEpgChannelLogo_focusRing__9w9D6" : ""));
+    p.document.querySelector("#tile").setAttribute("class", "ListingTile_listing__6VCJt" + (at === "programme" ? " ListingTile_focused__KO4lz" : ""));
+  };
+  draw();
+  p.document.addEventListener("keydown", (e) => {
+    const i = order.indexOf(at);
+    if (e.keyCode === 37 && i > 0) at = order[i - 1];
+    if (e.keyCode === 39 && i < order.length - 1) at = order[i + 1];
+    if (e.keyCode === 13 && at === "logo") hearts.push("favourite");
+    draw();
+  });
+  p.run(script("pluto-favorites.js"), { "pluto.favoriteGuard": {} });
+  const { KeyboardEvent } = await import(new URL(`./page-tests/fake-dom.mjs?page=${fresh}`, import.meta.url));
+  const down = (keyCode, init = {}) => p.document.body.dispatchEvent(new KeyboardEvent("keydown", { keyCode, isTrusted: true, ...init }));
+  const up = (keyCode) => p.document.body.dispatchEvent(new KeyboardEvent("keyup", { keyCode, isTrusted: true }));
+  const press = async (keyCode) => { down(keyCode); up(keyCode); await p.clock.advance(200); };
+  const setAt = (where) => { at = where; draw(); };
+  return { p, press, down, up, at: () => at, setAt, hearts };
+}
+
+test("pluto-favorites: Right from the categories passes over the heart onto the programme", async () => {
+  const { p, press, at, hearts } = await plutoRow("category");
+  await press(39);
+  same(at(), "programme");
+  await press(13);
+  same(hearts, [], "OK plays, it doesn't favourite");
+  same(p.acted(), ["pluto.favoriteGuard"]);
+});
+
+test("pluto-favorites: Right into a category still loading its rows gets past the heart once they are drawn", async () => {
+  const { p, press, at, setAt } = await plutoRow("category");
+  await press(39);
+  same(at(), "programme");
+  // The category's rows arrive: Pluto puts the focus on the new first logo.
+  setAt("logo");
+  await p.clock.advance(500);
+  same(at(), "programme");
+});
+
+test("pluto-favorites: Left from the first programme passes over the heart to the categories", async () => {
+  const { press, at } = await plutoRow("programme");
+  await press(37);
+  same(at(), "category");
+});
+
+test("pluto-favorites: holding Left stops on the heart, where OK still favourites", async () => {
+  const { p, down, up, at, hearts } = await plutoRow("programme");
+  down(37);
+  await p.clock.advance(400);
+  same(at(), "logo");
+  // The remote's repeat: another keydown before the keyup (WebView doesn't mark it as a repeat).
+  down(37);
+  down(37);
+  up(37);
+  await p.clock.advance(400);
+  same(at(), "logo");
+  down(13);
+  same(hearts, ["favourite"]);
+});
+
+test("pluto-favorites: on the heart, Left and Right are Pluto's own", async () => {
+  const { press, at } = await plutoRow("logo");
+  await press(39);
+  same(at(), "programme");
+  const second = await plutoRow("logo");
+  await second.press(37);
+  same(second.at(), "category");
+});
+
 // ---- pluto-guide.js ----------------------------------------------------------------------------
 
 test("pluto-guide: Pluto's idle timer doesn't hide the guide while it is shown, and runs once it isn't", async () => {
@@ -1514,6 +1600,90 @@ test("tubi-tv: Back elsewhere (a title page, the live guide, a trailer) is Tubi'
     press();
     same(seen, { back: 0, page: 1 }, url);
   }
+});
+
+/** A stand-in for Tubi's Redux store (only ottUI.epg), reached from #app through React's fiber. */
+function tubiStore(p, epg) {
+  const listeners = [];
+  const store = {
+    state: { ottUI: { epg: { activeContentId: "", activeContainerId: "", focusedContentIndex: 0, focusedProgramIndex: 0, ...epg } } },
+    sent: [],
+    getState: () => store.state,
+    subscribe: (fn) => listeners.push(fn),
+    // Tubi's reducer: each field given replaces the one kept.
+    dispatch(action) {
+      store.sent.push(action);
+      if (action.type === "tb/ott/SET_EPG_ACTIVE_CONTENT") {
+        const { focusedId, focusedContainerId, focusedContentIndex } = action.payload;
+        const e = store.state.ottUI.epg;
+        store.state = { ottUI: { epg: { ...e, focusedContentId: focusedId ?? e.focusedContentId, focusedContainerId: focusedContainerId ?? e.focusedContainerId, focusedContentIndex: focusedContentIndex ?? e.focusedContentIndex } } };
+      }
+      for (const fn of listeners) fn();
+    },
+    // Tubi changing its own state (the guide's focus moving, the player clearing the category).
+    set(epgChange) {
+      store.state = { ottUI: { epg: { ...store.state.ottUI.epg, ...epgChange } } };
+      for (const fn of listeners) fn();
+    },
+  };
+  const app = p.document.createElement("div");
+  app.setAttribute("id", "app");
+  app["__reactFiber$abc"] = { memoizedProps: { className: "x" }, return: { memoizedProps: { store }, return: null } };
+  p.document.body.appendChild(app);
+  return store;
+}
+
+const TUBI = "https://ott-firetv-hyb.tubitv.com";
+const key = (p, keyCode) => p.window.dispatchEvent(new p.window.KeyboardEvent("keydown", { keyCode, isTrusted: true }));
+
+test("tubi-tv: Back from a live channel puts the guide's focus back on the category it was opened from", async () => {
+  // Best of Family Feud is listed under Recommended (first) and Games & Competition (row 79).
+  const { p, seen, press } = await tubiPage(`${TUBI}/mode/live`);
+  const store = tubiStore(p, { focusedContentId: "653200", focusedContainerId: "games_competition", focusedContentIndex: 80 });
+  key(p, 38); // Up onto Family Feud
+  store.set({ focusedContentId: "400000196", focusedContentIndex: 79 });
+  // OK: the channel's player; Tubi clears the category.
+  p.window.location.pathname = "/ott/live/400000196";
+  store.set({ focusedContainerId: "" });
+  press();
+  assert.equal(seen.back, 1);
+  // The guide again: Tubi would focus the channel's first listing, under Recommended.
+  p.window.location.pathname = "/mode/live";
+  store.set({ focusedContainerId: "recommended_linear_channels", focusedContentIndex: 0 });
+  same(store.state.ottUI.epg.focusedContainerId, "games_competition");
+  same(store.state.ottUI.epg.focusedContentIndex, 79);
+  same(store.state.ottUI.epg.focusedContentId, "400000196");
+});
+
+test("tubi-tv: after Back the focus is the user's again: their own move under another category stays", async () => {
+  const { p, press } = await tubiPage(`${TUBI}/mode/live`);
+  const store = tubiStore(p, { focusedContentId: "400000196", focusedContainerId: "games_competition", focusedContentIndex: 79 });
+  key(p, 40);
+  store.set({ focusedContentId: "400000196" });
+  p.window.location.pathname = "/ott/live/400000196";
+  store.set({ focusedContainerId: "" });
+  press();
+  p.window.location.pathname = "/mode/live";
+  store.set({ focusedContainerId: "" });
+  same(store.state.ottUI.epg.focusedContainerId, "games_competition");
+  key(p, 38); // the user moves on, onto the same channel's other listing
+  store.set({ focusedContainerId: "recommended_linear_channels", focusedContentIndex: 0 });
+  same(store.state.ottUI.epg.focusedContainerId, "recommended_linear_channels");
+});
+
+test("tubi-tv: Back from a channel other than the one left in the guide changes nothing in the guide", async () => {
+  const { p, seen, press } = await tubiPage(`${TUBI}/mode/live`);
+  const store = tubiStore(p, { focusedContentId: "400000196", focusedContainerId: "games_competition", focusedContentIndex: 79 });
+  key(p, 40);
+  store.set({});
+  // Channel up in the player: another channel.
+  p.window.location.pathname = "/ott/live/715952";
+  press();
+  assert.equal(seen.back, 1);
+  p.window.location.pathname = "/mode/live";
+  store.set({ focusedContentId: "715952", focusedContainerId: "recommended_linear_channels", focusedContentIndex: 2 });
+  same(store.sent, []);
+  same(store.state.ottUI.epg.focusedContainerId, "recommended_linear_channels");
 });
 
 // ---- exit-dialog.js ----------------------------------------------------------------------------
