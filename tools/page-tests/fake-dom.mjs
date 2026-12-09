@@ -288,6 +288,18 @@ export class Element extends Node {
   get clientHeight() {
     return this.getBoundingClientRect().height;
   }
+  // A row that scrolls sideways: data-scroll-x="contentWidth" (overflow-x auto, see getComputedStyle).
+  // Nothing moves: scrollBy only notes what it was asked (in scrolledBy).
+  get scrollWidth() {
+    const scroll = this.getAttribute("data-scroll-x");
+    return scroll ? Number(scroll) : this.clientWidth;
+  }
+  get clientWidth() {
+    return this.getBoundingClientRect().width;
+  }
+  scrollBy(options) {
+    (this.scrolledBy ||= []).push(options.left ?? 0);
+  }
 }
 
 export class HTMLElement extends Element {
@@ -704,7 +716,13 @@ export function page({ url = "https://example.com/", html = "", top = true } = {
     cb2Pip: channel("cb2Pip"),
     cb2Prime: channel("cb2Prime"),
     // Everything is shown, as getBoundingClientRect has it.
-    getComputedStyle: (el) => ({ visibility: "visible", opacity: "1", overflowY: el?.hasAttribute?.("data-scroll") ? "auto" : "visible" }),
+    // data-clip: hides what is outside its box (overflow hidden), as a card does.
+    getComputedStyle: (el) => ({
+      visibility: "visible",
+      opacity: "1",
+      overflowY: el?.hasAttribute?.("data-scroll") ? "auto" : el?.hasAttribute?.("data-clip") ? "hidden" : "visible",
+      overflowX: el?.hasAttribute?.("data-scroll-x") ? "auto" : el?.hasAttribute?.("data-clip") ? "hidden" : "visible",
+    }),
     Audio: class Audio extends HTMLAudioElement {
       constructor(src) {
         super("audio", document);

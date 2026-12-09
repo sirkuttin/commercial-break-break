@@ -1735,6 +1735,44 @@ test("exit-dialog: Back that opens something else leaves nothing, and the questi
   assert.equal(left(), 0);
 });
 
+test("exit-dialog: OK on a menu's own Exit item (Paramount+'s) that asks the question leaves too; OK on the question is its own", async () => {
+  const { p, reached, left } = await exitPage();
+  const ok = () => p.window.dispatchEvent(new p.window.KeyboardEvent("keydown", { keyCode: 13, isTrusted: true }));
+  ok();
+  await p.clock.advance(100);
+  assert.equal(left(), 0, "nothing asked yet");
+  p.document.body.textContent = "Are you sure you would like to exit Paramount+? No Yes";
+  await p.clock.advance(100);
+  assert.equal(left(), 1);
+  same(reached, [27], "the question closed with Back");
+  const t = await exitPage();
+  t.ask();
+  t.p.window.dispatchEvent(new t.p.window.KeyboardEvent("keydown", { keyCode: 13, isTrusted: true }));
+  await t.p.clock.advance(200);
+  assert.equal(t.left(), 0, "OK on No (or Yes) with the question up is the page's");
+});
+
+test("exit-dialog: a question that a script's Back doesn't close (Paramount+'s) is closed with its No", async () => {
+  const { p, left } = await exitPage();
+  p.window.dispatchEvent(new p.window.KeyboardEvent("keydown", { keyCode: 13, isTrusted: true }));
+  const dialog = p.document.createElement("div");
+  const title = p.document.createElement("h2");
+  title.textContent = "Are you sure you would like to exit Paramount+?";
+  const no = p.document.createElement("button");
+  no.textContent = "No";
+  const yes = p.document.createElement("button");
+  yes.textContent = "Yes";
+  for (const el of [title, no, yes]) dialog.appendChild(el);
+  p.document.body.appendChild(dialog);
+  const pressed = [];
+  no.addEventListener("click", () => { pressed.push("no"); dialog.remove(); });
+  yes.addEventListener("click", () => pressed.push("yes"));
+  await p.clock.advance(100);
+  assert.equal(left(), 1);
+  await p.clock.advance(300);
+  same(pressed, ["no"]);
+});
+
 test("exit-dialog: keys that aren't the remote's Back, and frames, are left alone", async () => {
   const { p, back, ask, left } = await exitPage();
   back(false);
@@ -2655,6 +2693,90 @@ test("primevideo-tv: Right past a row's last card on screen goes to the next car
   t.p.document.querySelector("#c2").focus();
   t.press("ArrowRight");
   assert.equal(t.p.document.activeElement.id, "c3");
+});
+
+// A row as the site draws it (9 Dec 2026): a list that scrolls sideways, each card's link as big as
+// the card, which hides what is outside it (so did the row, as tall as its cards).
+const PRIME_ROW =
+  '<div data-testid="top-hero" data-box="0,80,1280,300"><a id="play" data-testid="play" href="/detail/H" data-box="60,280,150,50">Watch now</a></div>' +
+  '<ul id="row" data-scroll-x="3000" data-box="0,400,1280,157">' +
+  '<li><article data-clip data-box="10,400,280,157"><a id="c1" href="/detail/1" data-box="10,400,280,157">One</a></article></li>' +
+  '<li><article data-clip data-box="348,400,280,157"><a id="c2" href="/detail/2" data-box="348,400,280,157">Two</a></article></li>' +
+  '<li><article data-clip data-box="1000,400,280,157"><a id="c3" href="/detail/3" data-box="1000,400,280,157">Three</a></article></li>' +
+  "</ul>";
+
+test("primevideo-tv: a card at either end of a row is scrolled in by a margin, and its ring is drawn inside it", async () => {
+  const t = await primeTvPage(PRIME_ROW);
+  const { p } = t;
+  const row = p.document.querySelector("#row");
+  p.document.querySelector("#c2").focus();
+  t.press("ArrowLeft");
+  assert.equal(p.document.activeElement.id, "c1");
+  same(row.scrolledBy, [-14], "10 px from the left edge: scrolled to 24 px");
+  assert.ok(p.document.querySelector("#c1").hasAttribute("data-cb2-inset"), "the card clips the ring: drawn inside");
+  t.press("ArrowRight");
+  same(row.scrolledBy, [-14], "a card well inside the row doesn't scroll it");
+  t.press("ArrowRight");
+  assert.equal(p.document.activeElement.id, "c3");
+  same(row.scrolledBy, [-14, 24], "flush with the right edge: scrolled to 24 px from it");
+  assert.ok(!p.document.querySelector("#c1").hasAttribute("data-cb2-inset"), "the old card loses it");
+  t.press("ArrowUp");
+  assert.equal(p.document.activeElement.id, "play");
+  assert.ok(p.document.querySelector("#play").hasAttribute("data-cb2-focus"));
+  assert.ok(!p.document.querySelector("#play").hasAttribute("data-cb2-inset"), "the banner's Play has room: the ring outside");
+});
+
+// The home page as it loads on the onn (9 Dec 2026): the banner's buttons are not shown for some
+// seconds, then its Play is there but loading (aria-disabled, a spinner; it takes no clicks, so its
+// buttons' box is what is found at its middle), and some 20 s after the page loaded it is ready.
+const PRIME_LOADING =
+  '<div id="pv-navigation-bar" data-box="0,0,1280,60"><a id="home" href="/" data-box="20,10,60,40">Home</a></div>' +
+  '<div data-testid="top-hero" data-box="0,80,1280,300"><div id="box" data-testid="action-box" hidden data-box="44,280,400,62">' +
+  '<a id="play" data-testid="play" aria-disabled="true" role="button" data-box="44,280,150,62">Watch</a>' +
+  '<button id="watchlist" aria-label="Add to Watchlist" data-box="220,280,61,61"></button>' +
+  '<div id="cover" data-box="44,280,150,62"></div></div></div>' +
+  '<a id="c1" href="/detail/1" data-box="44,400,280,157">Reacher</a><a id="c2" href="/detail/2" data-box="348,400,280,157">Two</a>';
+
+async function primeLoadingHome() {
+  const t = await primeTvPage(PRIME_LOADING);
+  const { p } = t;
+  const $ = (s) => p.document.querySelector(s);
+  return {
+    ...t,
+    at: () => p.document.activeElement?.id,
+    shown: () => $("#box").removeAttribute("hidden"),
+    ready: () => {
+      $("#cover").remove();
+      $("#play").setAttribute("aria-disabled", "false");
+    },
+  };
+}
+
+test("primevideo-tv: the home page ends up on the banner's Play though it loads after the rows", async () => {
+  const t = await primeLoadingHome();
+  await t.p.clock.advance(4000);
+  assert.equal(t.at(), "c1", "the banner has nothing yet: the first card, so the focus shows");
+  t.shown();
+  await t.p.clock.advance(600);
+  assert.equal(t.at(), "play", "its Play, still loading");
+  t.ready();
+  await t.p.clock.advance(600);
+  assert.equal(t.at(), "play", "and ready");
+  t.press("ArrowRight");
+  await t.p.clock.advance(3000);
+  assert.equal(t.at(), "watchlist", "the user's moves are theirs");
+});
+
+test("primevideo-tv: the home page's first focus stays where the user moved it before the banner's Play was there", async () => {
+  const t = await primeLoadingHome();
+  await t.p.clock.advance(4000);
+  assert.equal(t.at(), "c1");
+  t.press("ArrowRight");
+  assert.equal(t.at(), "c2");
+  t.shown();
+  t.ready();
+  await t.p.clock.advance(3000);
+  assert.equal(t.at(), "c2");
 });
 
 // ---- primevideo-tv.js: search -------------------------------------------------------------------

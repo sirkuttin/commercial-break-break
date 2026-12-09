@@ -408,6 +408,9 @@ abstract class ServiceActivity : Activity() {
             leftWhy = null
             ownScreenOpening = false
             pipFollow()
+            // The picker comes back on this service, however it was opened (a home-screen tile or
+            // the launcher's row as well as the picker) and however it is left (Back, Home).
+            if (tv && tiles.any { it.id == service.id }) ServiceChoice.tvPrefs(this).edit().putString(ServiceChoice.LAST, service.id).apply()
         }
         // After a crash: "Commercial Break² closed unexpectedly. Report it?" (once).
         ReportActivity.askAfterCrash(this, service.id)

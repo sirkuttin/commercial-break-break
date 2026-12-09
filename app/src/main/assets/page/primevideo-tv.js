@@ -30,6 +30,8 @@ const style = () => {
   sheet.replaceSync(
     "[data-cb2-focus] { outline: 4px solid #fff !important; outline-offset: 2px !important; " +
       "box-shadow: 0 0 0 7px rgba(26,152,255,.9) !important; border-radius: 6px; }" +
+      // Inside the edges of something that clips it (a card: see "clipped"), drawn inside instead.
+      "[data-cb2-focus][data-cb2-inset] { outline-offset: -4px !important; box-shadow: inset 0 0 0 7px rgba(26,152,255,.9) !important; }" +
       // The volume is the TV's: the player's own slider and mute button are gone (see "In the player").
       "#dv-web-player input[aria-label*=volume i], #dv-web-player button[aria-label*=mute i] { display: none !important; }" +
       // A frame wider than the screen (Explore & Shop's, 1368 px) made the browser zoom the whole page out.
@@ -90,16 +92,78 @@ const playButton = () => {
   return null;
 };
 const ACTIONS = "[data-testid=top-hero] [data-testid=action-box] a[href], [data-testid=top-hero] [data-testid=action-box] button";
+// The home banner's Play while it is still loading (aria-disabled, a spinner in place of its icon;
+// on the onn for about 20 s after the page loads): it takes no clicks, so the hit test at its
+// middle finds the banner's buttons' box rather than the button. Shown and on screen, it stands in
+// for the real one, as a title page's spinner does.
+const bannerStandIn = () => {
+  for (const el of document.querySelectorAll("[data-testid=top-hero] [data-testid=play]")) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4 || r.bottom <= 0 || r.top >= window.innerHeight) continue;
+    if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const box = el.closest("[data-testid=action-box]");
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (box && hit && box.contains(hit)) return el;
+  }
+  return null;
+};
 
 const typing = (el) =>
   el && (el.isContentEditable || el.tagName === "TEXTAREA" ||
     (el.tagName === "INPUT" && !/^(button|submit|checkbox|radio|image|reset|file)$/i.test(el.type)));
 
+// The ring reaches 9 px outside its element (outline and shadow). A row's cards clip it: the card
+// and its picture hide what is outside them, and so does the row (it scrolls sideways and is only as
+// tall as its cards), so only a thin inner line of it was left on the onn. True if something within
+// a few levels up hides what is outside it and its edge is that close to [el]'s.
+const RING = 9;
+const CLIPS = /^(hidden|clip|auto|scroll)$/;
+const clipped = (el) => {
+  const r = el.getBoundingClientRect();
+  let up = el;
+  for (let i = 0; i < 8 && up && up !== document.body; i++, up = up.parentElement) {
+    const cs = getComputedStyle(up);
+    const x = CLIPS.test(cs.overflowX || ""), y = CLIPS.test(cs.overflowY || "");
+    if (!x && !y) continue;
+    const b = up.getBoundingClientRect();
+    if (x && (r.left - b.left < RING || b.right - r.right < RING)) return true;
+    if (y && (r.top - b.top < RING || b.bottom - r.bottom < RING)) return true;
+  }
+  return false;
+};
 let current = null;
 const mark = (el) => {
-  if (current && current !== el) current.removeAttribute("data-cb2-focus");
+  if (current && current !== el) {
+    current.removeAttribute("data-cb2-focus");
+    current.removeAttribute("data-cb2-inset");
+  }
   current = el;
-  if (el) el.setAttribute("data-cb2-focus", "");
+  if (!el) return;
+  el.setAttribute("data-cb2-focus", "");
+  if (clipped(el)) el.setAttribute("data-cb2-inset", "");
+  else el.removeAttribute("data-cb2-inset");
+};
+
+// A card at the end of a row that scrolls sideways is scrolled in by the row's own side padding (at
+// least 24 px), where its first card starts: scrolled in only as far as it takes, its edge sat on
+// the screen's, under the row's arrow (seen on the onn: the ring cut off at the right).
+const SIDE = 24;
+const intoRow = (el) => {
+  let row = el.parentElement;
+  while (row && row !== document.body) {
+    const ov = getComputedStyle(row).overflowX;
+    if ((ov === "auto" || ov === "scroll") && row.scrollWidth > row.clientWidth + 1) break;
+    row = row.parentElement;
+  }
+  if (!row || row === document.body) return;
+  const cs = getComputedStyle(row);
+  const b = row.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const left = Math.max(b.left, 0) + Math.max(SIDE, parseFloat(cs.paddingLeft) || 0);
+  const right = Math.min(b.right, window.innerWidth) - Math.max(SIDE, parseFloat(cs.paddingRight) || 0);
+  let dx = 0;
+  if (r.right > right) dx = r.right - right;
+  if (r.left - dx < left) dx = r.left - left; // wider than the space: its start shows
+  if (Math.abs(dx) >= 1) row.scrollBy({ left: dx, behavior: "instant" });
 };
 
 // [block]: how it is scrolled into view: to the middle for the D-pad's moves, as little as it takes
@@ -108,6 +172,7 @@ const focusOn = (el, block = "center") => {
   if (!el.matches("a[href],button,input,select,textarea,summary,[tabindex]")) el.setAttribute("tabindex", "-1");
   el.focus({ preventScroll: true });
   el.scrollIntoView({ block, inline: "nearest", behavior: "instant" });
+  intoRow(el);
   mark(el);
 };
 
@@ -1143,6 +1208,9 @@ document.addEventListener("focusin", (e) => {
 // Closing the player (Back) comes back to it too.
 const DETAIL = /^\/(region\/[^/]+\/)?detail\//;
 let startedOn = null, autoFocused = null, watching = false;
+// The home page's first focus, put on something else because the banner's Play was still loading:
+// it moves on to the Play once that is there, unless a key has been pressed since (see focusPlay).
+let provisional = null;
 let lastPage = null, pageSince = Date.now(), lastFocusAt = 0;
 
 // What had the focus on each page (by its address), to come back to after Back: its link, else
@@ -1194,6 +1262,7 @@ const returned = () => {
 };
 window.addEventListener("keydown", (e) => {
   if (KEYS[e.key] || e.key === "Enter") returnTo = null;
+  provisional = null;
 }, true);
 
 // On a title page with no Play (to rent or buy): its trailer or the watchlist button, else the
@@ -1243,6 +1312,7 @@ const focusPlay = () => {
     pageSince = Date.now();
     startedOn = null;
     autoFocused = null;
+    provisional = null;
   }
   const active = document.activeElement;
   const nowhere = !active || active === document.body || active === document.documentElement;
@@ -1269,13 +1339,33 @@ const focusPlay = () => {
       if (button) focusOn(button, "nearest");
       return;
     }
+    // The home page starts on the banner's Play, as Amazon's TV app does. Its Play loads for some
+    // 20 s on the onn, so the focus first goes to what is there (its loading stand-in, else the
+    // first card) and moves to the Play once that is ready, unless the user has moved meanwhile (a
+    // key) or the site moved it (up to 0.9.7 it stayed on the first Continue watching card).
+    if (provisional) {
+      if (Date.now() - pageSince > 40000 || !(nowhere || active === provisional)) {
+        provisional = null;
+        return;
+      }
+      const play = playButton() || bannerStandIn();
+      if (play && play !== provisional) {
+        focusOn(play, "nearest");
+        provisional = play;
+      }
+      if (play && play.getAttribute("aria-disabled") !== "true" && playButton() === play) provisional = null;
+      return;
+    }
     if (!nowhere || Date.now() - pageSince < 1500) return;
     const was = recall();
     // The banner's own button is still loading (a spinner for some seconds): give it a moment, else
     // the first rail's card got the focus and the page scrolled away from the banner.
     if (!was && document.querySelector(HERO) && !playButton() && Date.now() - pageSince < 3500) return;
-    const el = was || first();
-    if (el && !typing(el)) focusOn(el, "nearest");
+    const el = was || (document.querySelector(HERO) && !playButton() && bannerStandIn()) || first();
+    if (el && !typing(el)) {
+      focusOn(el, "nearest");
+      if (!was && document.querySelector(HERO) && !(el === playButton() && el.getAttribute("aria-disabled") !== "true")) provisional = el;
+    }
     return;
   }
   if (startedOn === page) {

@@ -76,10 +76,13 @@ class PickerActivity : Activity() {
 
     /** What had the focus as another screen or dialog came over the picker (see [onResume]). */
     private var focusedWhenLeft: View? = null
+    /** The service opened last as the picker was left: another one since means a service was used (see [restoreFocus]). */
+    private var lastWhenLeft: String? = null
 
     override fun onPause() {
         super.onPause()
         focusedWhenLeft = currentFocus
+        lastWhenLeft = prefs.getString(ServiceChoice.LAST, null)
     }
 
     // The "New" badges have been seen once the picker is left (a service opened, Home).
@@ -103,11 +106,15 @@ class PickerActivity : Activity() {
      * the control that opened it keeps the focus. Up to 0.8 a tile took it every time, so the next
      * A or OK opened a service by accident. Only when nothing usable had it (the first opening, or
      * the control has gone, as the update bar does) does the tile chosen last take it.
+     * Coming back from a service opened another way (a home-screen tile, the launcher's row) the
+     * focus goes to that service, the one just left, rather than the tile focused before (it came
+     * back on YouTube after Paramount+ opened from a tile, seen on the emulator, 9 Dec 2026).
      */
     private fun restoreFocus() {
         val view = focusedWhenLeft
         focusedWhenLeft = null
-        if (view == null || !usable(view)) return focusLast()
+        val opened = prefs.getString(ServiceChoice.LAST, null) != lastWhenLeft
+        if (view == null || opened || !usable(view)) return focusLast()
         if (view.isFocused) return
         if (view.isInTouchMode) view.requestFocusFromTouch() else view.requestFocus()
     }
