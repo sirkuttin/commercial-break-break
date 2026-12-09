@@ -5,6 +5,12 @@
 //   tvMastheadRenderer, sometimes playing an ad video), "Sponsored" tiles inside the shelves and
 //   search results (in-feed ad slots), and ad clips between Shorts. Dropping those items makes the
 //   page lay itself out as if no ad had been sold, leaving no empty spot for the D-pad to land on.
+// - Shopping pop-ups: a video whose creator tagged products gets a "View products" chip over the
+//   picture for ten seconds at the moments set (a TV watch page's
+//   playerOverlays.playerOverlayRenderer.timelyActionRenderers[], type TIMELY_ACTION_TYPE_SHOPPING);
+//   OK on it opens the products, each with a QR code to buy it on a phone. The chip goes; the other
+//   timely actions (the "Up next" card near the end) stay. Seen on MKBHD's iPhone 17 Pro review,
+//   8 Dec 2026.
 // On phones the same pass also removes the app and Premium prompts while the youtube.appPrompts mod
 // is on (see "Prompts" below; youtube-prompts.js and youtube-prompts.css do the rest).
 //
@@ -22,9 +28,23 @@ const PROMPTS = PROMPTS_MOD in cb2Mods;
 
 const PLAYER_AD_KEYS = ["adPlacements", "adSlots", "playerAds"];
 
+// A timely action (a pop-up over the video at a set time) that sells: shopping, or one that opens
+// the products or a product's QR code. (The sign-in screen's QR code is no timely action.)
+const SHOPPING = /shopping_panel|product_qr|productListItemRenderer|qrCodeRenderer/;
+
+function isShopping(action) {
+  if (/SHOPPING/.test(action.type || "")) return true;
+  try {
+    return SHOPPING.test(JSON.stringify(action));
+  } catch (e) {
+    return false;
+  }
+}
+
 function isAd(item) {
   return Boolean(
     item.adSlotRenderer ||
+      (item.timelyActionRenderer && isShopping(item.timelyActionRenderer)) ||
       item.tvMastheadRenderer || // older home pages sent the banner without an ad-slot wrapper
       item.command?.reelWatchEndpoint?.adClientParams?.isAd || // an ad between Shorts
       // The mobile site (phones and tablets): feed items wrapping an ad slot, and older ad renderers.

@@ -125,7 +125,7 @@ One screen for the controller guidance in every service, titled "Controller sett
 
 **YouTube** runs its real TV interface (not a re-skin).
 
-- Ad data and the home page's "Sponsored" banner and tiles are removed.
+- Ad data, the home page's "Sponsored" banner and tiles, and the "View products" shopping pop-up over videos (it leads to QR codes for buying the products tagged in the video) are removed. The shopping bag button in the player's controls stays, for when you want it.
 - **Back on Home** (in the left menu) goes back to the app's picker, as holding Back does, instead of YouTube's account screen. Switch profiles from your picture at the top of the menu.
 - **Not signed in:** YouTube's account screen ("Get started", "Welcome back") chooses "Watch as guest" for you (Settings: "Skip the account screen when not signed in", on). A list of signed-in profiles is always left to you. Moving up onto **Sign in** in the menu only highlights it; press **OK** to open the sign-in code.
 - Sponsor segments, self-promotion and subscribe reminders are skipped with [SponsorBlock](https://sponsor.ajay.app). Intros, end cards, previews and filler can be skipped too, and a video can jump to its best part as it starts: choose in [Settings](#settings) ("Choose what to skip"). **R3** on a controller jumps to a video's highlight any time.
@@ -384,7 +384,7 @@ On a TV the controller guidance has one Settings screen for every service, [Cont
 
 | Setting | Services | Default | What it does |
 |---|---|---|---|
-| Remove ads | YouTube | On | Removes video ads and "Sponsored" items from YouTube's data. |
+| Remove ads | YouTube | On | Removes video ads and "Sponsored" items from YouTube's data, and on TVs the "View products" shopping pop-up over videos. |
 | Remove ads | Tubi | On | Blocks Tubi's ad server. |
 | Remove ads | Pluto TV, Paramount+ | On | Cuts the ads out of on-demand titles (live channels keep theirs). Paramount+'s titles in the app's player have none: on phones it plays the title's own stream, on TVs the Android TV app's; with it off, a TV plays Paramount+'s movies and episodes in Paramount+'s own player, with their ads. |
 | Play in HD (our own player) | Pluto TV (TV) | On | Movies and episodes play in the app's own player in up to 1080p, with picture-in-picture (see [Pluto TV's HD player](#pluto-tvs-hd-player)). Only on TV boxes with hardware copy protection (Widevine L1); elsewhere it does nothing. Off: Pluto's own player, up to 576p. Its row warns that Pluto could stop it working at any time. |

@@ -66,20 +66,41 @@ function backAtHome(e) {
 // The sidebar opens an entry's page as soon as the entry has the focus, so moving up past "Sign in"
 // (signed out) swapped the page for the sign-in code screen. Up onto "Sign in" now only marks it;
 // OK opens it, any other key leaves the focus where it was.
+//
+// The mark copies YouTube's own focus look: a light pill with dark text. YouTube draws that pill as
+// an element of its own behind the entry's button (the entry's first child, a div), and colours the
+// label and icon (and the lockup around them) with their own rules, so the entry that keeps the
+// focus has its pill hidden and both entries' labels and icons are given the colour outright. Up
+// to 0.9.7 only the buttons were styled: the focused entry kept its pill (two highlights) and
+// "Sign in" was light on light.
 let marked = null;
 const MARK = [["background-color", "#f1f1f1"], ["color", "#0f0f0f"], ["border-radius", "0.75rem"]];
 const UNMARK = [["background-color", "transparent"], ["color", "#f1f1f1"]];
+const HIDDEN = [["visibility", "hidden"]];
 const styled = [];
 function style(el, rules) {
   if (!el?.style) return;
   for (const [name, value] of rules) el.style.setProperty(name, value, "important");
   styled.push([el, rules]);
 }
+// The entry's button styled as [rules], its label and icon in the same colour.
+function styleEntry(entry, rules) {
+  const button = entry.querySelector("ytlr-button") || entry;
+  style(button, rules);
+  const colour = rules.filter(([name]) => name === "color");
+  for (const el of button.querySelectorAll("yt-formatted-string, yt-icon")) style(el, colour);
+  return button;
+}
 function mark(entry) {
   marked = entry;
-  style(entry.querySelector("ytlr-button") || entry, MARK);
+  styleEntry(entry, MARK);
   const current = focusedEntry();
-  if (current) style(current.querySelector("ytlr-button") || current, UNMARK);
+  if (!current) return;
+  const button = styleEntry(current, UNMARK);
+  // YouTube's focus pill: the entry's children other than its button and its collapsed label.
+  for (const child of current.children) {
+    if (child !== button && !child.contains(button) && child.tagName !== "YT-FORMATTED-STRING") style(child, HIDDEN);
+  }
 }
 function unmark() {
   marked = null;

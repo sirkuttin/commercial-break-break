@@ -64,6 +64,46 @@ test("youtube-ads: the TV home page loses its banner and sponsored tiles, in pla
   same(p.acted(), ["youtube.ads"]);
 });
 
+// A TV watch page's overlays (8 Dec 2026, MKBHD's iPhone 17 Pro review, trimmed): a shopping chip
+// at 1:14 that opens the tagged products (each with a QR code), and the "Up next" card at the end.
+const YT_TV_NEXT_WITH_SHOPPING = JSON.stringify({
+  responseContext: {},
+  playerOverlays: { playerOverlayRenderer: {
+    timelyActionRenderers: [
+      { timelyActionRenderer: { type: "TIMELY_ACTION_TYPE_SHOPPING", triggerTimeMs: 74200, timeoutMs: 10000, actionButtons: [
+        { buttonRenderer: { text: { runs: [{ text: "View products" }] }, icon: { iconType: "BAG" },
+          command: { showEngagementPanelEndpoint: { identifier: { surface: "ENGAGEMENT_PANEL_SURFACE_WATCH", tag: "shopping_panel_for_entry_point_9" } } } } }] } },
+      // The same pop-up should YouTube give it another type: it still opens a product's QR code.
+      { timelyActionRenderer: { type: "TIMELY_ACTION_TYPE_PRODUCT", actionButtons: [
+        { buttonRenderer: { command: { showEngagementPanelEndpoint: { identifier: { tag: "PAproduct_qr" } } } } }] } },
+      { timelyActionRenderer: { type: "TIMELY_ACTION_TYPE_UP_NEXT", triggerTimeMs: 733644, actionButtons: [
+        { itemSectionRenderer: { contents: [{ lockupViewModel: { contentId: "xRla0izRxqU" } },
+          { buttonRenderer: { icon: { iconType: "CLOSE" }, command: { signalAction: { signal: "HIDE_TIMELY_ACTION" } } } }] } }] } },
+    ],
+    decoratedPlayerBarRenderer: { decoratedPlayerBarRenderer: {} },
+  } },
+  endscreen: { endscreenRenderer: { elements: [{ endscreenElementRenderer: { id: "next" } }] } },
+});
+
+test("youtube-ads: the TV watch page loses its shopping pop-ups and keeps Up next and the end screen", async () => {
+  const p = await newPage({ url: YOUTUBE_TV });
+  p.run(script("youtube-ads.js"), { "youtube.ads": {} });
+  const data = p.eval("JSON.parse")(YT_TV_NEXT_WITH_SHOPPING);
+  const overlay = data.playerOverlays.playerOverlayRenderer;
+  same(overlay.timelyActionRenderers.map((a) => a.timelyActionRenderer.type), ["TIMELY_ACTION_TYPE_UP_NEXT"]);
+  assert.ok(overlay.decoratedPlayerBarRenderer, "the player bar stays");
+  assert.equal(data.endscreen.endscreenRenderer.elements.length, 1);
+  same(p.acted(), ["youtube.ads"]);
+});
+
+test("youtube-ads: the sign-in screen's QR code is left alone", async () => {
+  const p = await newPage({ url: YOUTUBE_TV });
+  p.run(script("youtube-ads.js"), { "youtube.ads": {} });
+  const signIn = '{"responseContext":{},"contents":[{"qrCodeRenderer":{"style":"QR_CODE_RENDERER_STYLE_TWO_COLUMN"}}]}';
+  same(p.eval("JSON.parse")(signIn).contents.length, 1);
+  same(p.acted(), []);
+});
+
 test("youtube-ads: fetch's Response.json is filtered too", async () => {
   const p = await newPage({ url: YOUTUBE_TV });
   p.run(script("youtube-ads.js"), { "youtube.ads": {} });
@@ -171,12 +211,14 @@ test("x-ads: JSON that isn't an API response, or doesn't mention promotion, is l
 
 // ---- youtube-keys.js, youtube-guest.js ---------------------------------------------------------
 
-// YouTube's TV sidebar as the page draws it (1 Dec 2026, signed out): each entry's element carries
-// its data, whose icon names it.
+// YouTube's TV sidebar as the page draws it (1 Dec 2026, signed out; the focus pill and label seen
+// 8 Dec 2026): each entry's element carries its data, whose icon names it. YouTube's focus pill is
+// the entry's first child (a div holding a div), behind the button; the label is a
+// yt-formatted-string inside the button.
 const YT_GUIDE =
   "<ytlr-app><ytlr-guide-response>" +
   ["SIGN_IN:Sign in", "SEARCH:Search", "WHAT_TO_WATCH:Home", "TAB_SHORTS:Shorts", "TAB_SUBSCRIPTIONS:Subscriptions"]
-    .map((e) => `<ytlr-guide-entry-renderer role="tab" data-icon="${e.split(":")[0]}"><ytlr-button>${e.split(":")[1]}</ytlr-button></ytlr-guide-entry-renderer>`)
+    .map((e) => `<ytlr-guide-entry-renderer role="tab" data-icon="${e.split(":")[0]}"><div class="pill"><div></div></div><ytlr-button>${e.split(":")[1]}<yt-formatted-string></yt-formatted-string></ytlr-button></ytlr-guide-entry-renderer>`)
     .join("") +
   "</ytlr-guide-response><yt-route><ytlr-surface-page><button id=tile>A video</button></ytlr-surface-page></yt-route></ytlr-app>";
 
@@ -229,10 +271,19 @@ test("youtube-keys: Up onto Sign in only marks it; OK opens it", async () => {
   assert.equal(p.document.activeElement, entry("Search"), "the focus stays on Search");
   same(reached, []);
   assert.match(entry("Sign in").getAttribute("style") ?? "", /background-color/);
+  // One highlight: Search's own focus pill is hidden while Sign in is marked, and each label is
+  // coloured for its background.
+  const pill = (label) => entry(label).parentNode.querySelector(".pill");
+  assert.match(pill("Search").getAttribute("style") ?? "", /visibility: hidden/);
+  assert.doesNotMatch(pill("Sign in").getAttribute("style") ?? "", /visibility/);
+  const labelStyle = (label) => entry(label).querySelector("yt-formatted-string").getAttribute("style") ?? "";
+  assert.match(labelStyle("Sign in"), /color: #0f0f0f/, "dark on the light mark");
+  assert.match(labelStyle("Search"), /color: #f1f1f1/, "light on the dark sidebar");
   key(13);
   assert.equal(p.document.activeElement, entry("Sign in"), "OK moves the focus up, which opens it");
   same(reached, [38]);
   assert.doesNotMatch(entry("Sign in").getAttribute("style") ?? "", /background-color/);
+  assert.doesNotMatch(pill("Search").getAttribute("style") ?? "", /visibility/, "Search's pill is back");
 });
 
 test("youtube-keys: Down or Back after marking Sign in stays on Search", async () => {
