@@ -2237,6 +2237,81 @@ function primeSearchPage(t) {
   return { trigger, box, field: t.p.document.querySelector("input") };
 }
 
+// A card of the home page's row, open under a mouse (its Play shows only then), and the player the
+// site draws over the title's page; the site closes it on Escape only with the focus in it.
+const PRIME_CARD =
+  '<ul><li><article data-testid="card"><a id="card" href="/detail/S?ref_=hm_1" data-box="44,400,280,157">Reacher</a>' +
+  '<a id="cardplay" data-testid="play" href="/detail/E?autoplay=1&amp;t=110" data-box="60,560,229,40">Resume S2 E1</a></article></li></ul>';
+
+/** The page at [from] with [html]: OK on [playId], the site's router opening the title's page E (the history: from, E), its player playing. */
+async function primePlayFrom(from, html, playId) {
+  const t = await primeTvPage(html, from);
+  const { p, dom } = t;
+  const play = p.document.querySelector(`#${playId}`);
+  play.focus();
+  t.press("Enter");
+  play.click();
+  const before = p.window.location.href;
+  p.window.location.href = "https://www.primevideo.com/detail/E?ref_=atv_plr_landingpage_play";
+  p.window.navigation = { currentEntry: { index: 1 }, entries: () => [{ url: before }, { url: p.window.location.href }] };
+  for (const el of [...p.document.body.children]) el.remove();
+  dom.parseInto(p.document.body, '<div id="dv-web-player" data-box="0,0,1280,720"><div id="holder" tabindex="-1" data-box="0,0,1280,720"><video data-box="0,0,1280,720"></video></div></div>');
+  await p.document.querySelector("video").play();
+  p.document.activeElement = null;
+  // The site: Escape with the focus in the player closes it.
+  const closes = [];
+  p.document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && p.document.activeElement?.closest?.("#dv-web-player")) {
+      closes.push(e.key);
+      p.document.querySelector("#dv-web-player").remove();
+    }
+  });
+  await p.clock.advance(600);
+  return { ...t, closes, before };
+}
+
+test("primevideo-tv: Back from a title played from a home page card closes the player, goes back home, and puts the focus on the card", async () => {
+  const t = await primePlayFrom("https://www.primevideo.com/", PRIME_CARD, "cardplay");
+  const { p, dom } = t;
+  t.press("Escape");
+  same(t.closes, ["Escape"], "one Back closes the player, the focus being nowhere");
+  await p.clock.advance(300);
+  assert.equal(backs(p), 1, "and goes back a page");
+  // The router draws the home page again (the card closed), the focus nowhere.
+  p.window.location.href = t.before;
+  dom.parseInto(p.document.body, PRIME_CARD.replace(/<a id="cardplay".*?<\/a>/, ""));
+  p.document.activeElement = null;
+  await p.clock.advance(600);
+  assert.equal(p.document.activeElement?.id, "card");
+});
+
+test("primevideo-tv: Back from a title played on its own page (or one gone to from elsewhere) stays on that page", async () => {
+  // Played on its own title page: the address is the title's, before and after.
+  const own = await primePlayFrom("https://www.primevideo.com/detail/E", '<a id="resume" data-testid="dp-atf-play-button" href="/detail/E?autoplay=1" data-box="44,490,372,62">Resume</a>', "resume");
+  own.press("Escape");
+  await own.p.clock.advance(3500);
+  same(own.closes, ["Escape"]);
+  assert.equal(backs(own.p), 0);
+  // A series page's Play of an episode, where the history's entry before is not the series page.
+  const series = await primePlayFrom("https://www.primevideo.com/detail/S", '<a id="play" data-testid="dp-atf-play-button" href="/detail/E?autoplay=1" data-box="44,490,372,62">Play</a>', "play");
+  series.p.window.navigation = { currentEntry: { index: 0 }, entries: () => [{ url: series.p.window.location.href }] };
+  series.press("Escape");
+  await series.p.clock.advance(3500);
+  assert.equal(backs(series.p), 0);
+});
+
+test("primevideo-tv: Back in the player that only closes a panel doesn't go back a page", async () => {
+  const t = await primePlayFrom("https://www.primevideo.com/", PRIME_CARD, "cardplay");
+  const { p } = t;
+  // The site's Escape closes something of its own and leaves the player open.
+  p.document.querySelector("#holder").focus();
+  p.document.addEventListener("keydown", (e) => e.key === "Escape" && e.stopImmediatePropagation(), true);
+  t.press("Escape");
+  await p.clock.advance(4000);
+  assert.ok(p.document.querySelector("video"), "still open");
+  assert.equal(backs(p), 0);
+});
+
 test("primevideo-tv: Back in the search box with text closes it and puts the focus on its button, in one press", async () => {
   const t = await primeTvPage(PRIME_SEARCH);
   const { trigger, box, field } = primeSearchPage(t);
@@ -2390,6 +2465,64 @@ test("primevideo-tv: the banner's arrows and sound button are not in the way", a
   assert.equal(at(), "watchlist", "not the forward arrow or the sound button");
   go("ArrowDown");
   assert.equal(at(), "c1", "the first rail, not the banner's other controls");
+});
+
+test("primevideo-tv: Up from any of the banner's buttons goes to the header; Up from a card goes to the banner's Play", async () => {
+  const { go, at } = await primeHomeFocus("watchlist");
+  go("ArrowUp");
+  assert.equal(at(), "movies", "the header, not the banner's arrow or picture");
+  const t = await primeHomeFocus("c2");
+  t.go("ArrowUp");
+  assert.equal(t.at(), "play", "Play, though the Watchlist button is nearer the card's middle");
+});
+
+test("primevideo-tv: Right past a row's last card on screen goes to the next card, not the row's arrow", async () => {
+  const t = await primeTvPage(
+    '<a id="c1" href="/detail/1" data-box="44,400,280,157">One</a><a id="c2" href="/detail/2" data-box="348,400,280,157">Two</a>' +
+    '<button id="arrow" data-testid="right-arrow" aria-label="next 3 titles" data-box="1236,400,44,157"></button>' +
+    '<a id="c3" href="/detail/3" data-box="1260,400,280,157">Three</a>',
+  );
+  t.p.document.querySelector("#c2").focus();
+  t.press("ArrowRight");
+  assert.equal(t.p.document.activeElement.id, "c3");
+});
+
+// ---- primevideo-tv.js: search -------------------------------------------------------------------
+
+// The search results page (8 Dec 2026): the header's search button, the Filter menu at the top right, the results.
+const PRIME_RESULTS =
+  '<div id="pv-navigation-bar" data-box="0,0,1280,60"><a id="home" href="/" data-box="150,10,70,40">Home</a>' +
+  '<button id="search" data-testid="pv-nav-search-dropdown-trigger" aria-label="Search Prime Video" data-box="1080,12,39,37"></button></div>' +
+  '<button id="filter" data-box="1110,88,126,55">Filter</button>' +
+  '<a id="r1" href="/detail/1" data-box="44,172,280,157">Reacher</a><a id="r2" href="/detail/2" data-box="348,172,280,157">Neagley</a>' +
+  '<a id="r3" href="/detail/3" data-box="44,353,280,157">Jack Ryan</a>';
+
+test("primevideo-tv: the search results page starts on the search button; Down goes to the first result, Up from the top row back to it", async () => {
+  const t = await primeTvPage(PRIME_RESULTS, "https://www.primevideo.com/search?phrase=reacher");
+  const at = () => t.p.document.activeElement?.id;
+  await t.p.clock.advance(2000);
+  assert.equal(at(), "search");
+  t.press("ArrowDown");
+  assert.equal(at(), "r1", "the first result, not Filter");
+  t.press("ArrowRight");
+  t.press("ArrowUp");
+  assert.equal(at(), "search", "from the top row: not Filter");
+  t.press("ArrowDown");
+  t.press("ArrowDown");
+  t.press("ArrowUp");
+  assert.equal(at(), "r1", "from a lower row: the result above");
+});
+
+test("primevideo-tv: Down from the search box's field goes to its first result, not the one under the field's middle", async () => {
+  const t = await primeTvPage(
+    '<div id="pv-navigation-bar" data-box="0,0,1280,60"><div data-testid="pv-nav-search-dropdown-content" data-box="198,72,885,430">' +
+    '<input id="field" type="search" data-box="275,109,670,50"><button aria-label="Clear" data-box="961,114,77,41">Clear</button>' +
+    '<a id="s1" href="/detail/1" data-box="235,175,189,166">Reacher</a><a id="s2" href="/detail/2" data-box="442,175,189,166">Jack Reacher</a>' +
+    '<a id="s3" href="/detail/3" data-box="649,175,189,166">Jack Ryan</a></div></div>',
+  );
+  t.p.document.querySelector("#field").focus();
+  t.press("ArrowDown");
+  assert.equal(t.p.document.activeElement.id, "s1");
 });
 
 test("primevideo-tv: the header's Left and Right stay in it", async () => {

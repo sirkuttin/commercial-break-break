@@ -115,8 +115,8 @@ const focusOn = (el, block = "center") => {
 // that direction and in the same row (Left, Right) or column (Up, Down), i.e. one whose box overlaps
 // [a]'s across it. Left and Right stay put at the end of a row: there is no jumping to the row below
 // or above. Up and Down with nothing in their column take the nearest above or below, preferring
-// the one that is least off to the side. Null if there is none.
-const pick = (a, dir, items) => {
+// the one that is least off to the side (unless [column]). Null if there is none.
+const pick = (a, dir, items, column = false) => {
   const flat = dir === "left" || dir === "right";
   const [lo, hi] = flat ? ["top", "bottom"] : ["left", "right"];
   let band = null, bandScore = Infinity, loose = null, looseScore = Infinity;
@@ -129,7 +129,7 @@ const pick = (a, dir, items) => {
     const distance = Math.max(0, along) + centre / 4;
     if (overlap >= smaller * 0.3) {
       if (distance < bandScore) { bandScore = distance; band = el; }
-    } else if (!flat) {
+    } else if (!flat && !column) {
       const side = -overlap;
       if (distance + 2 * side < looseScore) { looseScore = distance + 2 * side; loose = el; }
     }
@@ -141,17 +141,45 @@ const HERO = "[data-testid=top-hero], [data-testid=top-hero-wrapper]";
 // The banner's picture is a link the size of the banner: the focus on it is hardly seen, and its
 // buttons (Play, Watchlist, More details) do the same and more. Not in the way of the focus either:
 // the banner's own arrows and page dots and sound buttons (the banner turns by itself; the focus
-// only has its Play, Watchlist and More details).
+// only has its Play, Watchlist and More details), and the rows' arrows (Right past a row's last
+// card on screen goes to the next card, which scrolls the row; the arrow took a press of its own).
 const BANNER_LINK = "[data-testid=top-hero] [data-testid=image-link]";
 const skipped = (el) =>
   el.matches(BANNER_LINK) ||
-  (el.matches("[data-testid=left-arrow],[data-testid=right-arrow]") && Boolean(el.closest(HERO))) ||
+  el.matches("[data-testid=left-arrow],[data-testid=right-arrow]") ||
   Boolean(el.closest("[data-testid=navigation-slider],[data-testid*=mute i]")) ||
   /\b(un)?mute\b/i.test(el.getAttribute("aria-label") || "");
+// The search results page (/search?phrase=…), and the header's search button and box.
+const SEARCH_PAGE = /^\/(region\/[^/]+\/)?search\b/;
+const SEARCH_BOX = "[data-testid=pv-nav-search-dropdown-content]";
+const SEARCH_BUTTON = "[data-testid=pv-nav-search-dropdown-trigger]";
+const searchButton = () => {
+  const button = document.querySelector(SEARCH_BUTTON);
+  return button && visible(button) ? button : null;
+};
 const next = (from, dir) => {
   const fromHeader = inHeader(from);
-  // Up from the top row: the header, if nothing of the page is above.
-  if (!fromHeader && dir === "up") return nearest(from, dir, false) || nearest(from, dir, true);
+  // In the search box, Down from its field: its first result (the top left one), not the one
+  // nearest the middle of the long field.
+  const box = dir === "down" && typing(from) ? from.closest(SEARCH_BOX) : null;
+  if (box) return topLeft((el) => box.contains(el) && !typing(el) && visible(el).top >= from.getBoundingClientRect().bottom - 8, true) || nearest(from, dir, true);
+  if (SEARCH_PAGE.test(location.pathname)) {
+    // On the search results page the search button is where the search is (OK opens its box with
+    // the words searched for): Down from it goes to the first result, Up from the top row to it.
+    if (fromHeader && dir === "down" && from.matches(SEARCH_BUTTON)) return topLeft() || nearest(from, dir, true);
+    if (!fromHeader && dir === "up") return nearest(from, dir, false, null, null, true) || searchButton() || nearest(from, dir, true);
+  }
+  // Up from the home page's banner: the header. Nothing above its buttons is worth a stop (its
+  // title's picture, its arrows, its trailer), and with the focus on one of them Up had to be
+  // pressed again, or seemed to stop at the banner's arrow.
+  if (!fromHeader && dir === "up" && from.closest(HERO)) return nearest(from, dir, true, from.closest(HERO)) || nearest(from, dir, false);
+  // Up from the top row: the header, if nothing of the page is above. Up into the banner: its Play
+  // (from a card under its Watchlist button that was the nearer one).
+  if (!fromHeader && dir === "up") {
+    const to = nearest(from, dir, false);
+    if (to?.closest(HERO)) return [...to.closest(HERO).querySelectorAll("[data-testid=play]")].find((el) => visible(el)) || to;
+    return to || nearest(from, dir, true);
+  }
   // Down from the home page's banner: the first row, not the banner's own small controls or the
   // next banner title's buttons, which kept the focus in it.
   const hero = !fromHeader && dir === "down" ? from.closest(HERO) : null;
@@ -159,7 +187,8 @@ const next = (from, dir) => {
   return nearest(from, dir, fromHeader);
 };
 
-const nearest = (from, dir, header, outside = null, pool = null) => {
+// [column]: only one in [from]'s row or column (none that is only off to the side of it).
+const nearest = (from, dir, header, outside = null, pool = null, column = false) => {
   const items = [];
   for (const el of pool || document.querySelectorAll(FOCUSABLE)) {
     if (el === from || from.contains(el) || el.contains(from)) continue;
@@ -168,10 +197,24 @@ const nearest = (from, dir, header, outside = null, pool = null) => {
     const r = visible(el);
     if (r) items.push({ el, r });
   }
-  return pick(from.getBoundingClientRect(), dir, items);
+  return pick(from.getBoundingClientRect(), dir, items, column);
 };
-// The first thing to focus: the page's Play or Resume button, else the top-most visible candidate
-// near the screen's top left, outside the header.
+// The top-most visible candidate near the screen's top left (outside the header, unless [header]),
+// of those [keep] keeps.
+const topLeft = (keep = () => true, header = false) => {
+  let best = null, bestScore = Infinity;
+  for (const el of document.querySelectorAll(FOCUSABLE)) {
+    if ((!header && inHeader(el)) || skipped(el)) continue;
+    const r = visible(el);
+    if (!r || r.bottom < 0 || r.top > window.innerHeight || !keep(el)) continue;
+    const score = r.top * 2 + r.left;
+    if (score < bestScore) { bestScore = score; best = el; }
+  }
+  return best;
+};
+// The first thing to focus: the page's Play or Resume button, else on the search results page the
+// search button (as in Amazon's TV app, the search comes first and Down goes to the results), else
+// the top-most visible candidate near the screen's top left, outside the header.
 const first = () => {
   const play = playButton();
   if (play) return play;
@@ -179,15 +222,8 @@ const first = () => {
   for (const el of document.querySelectorAll(ACTIONS)) {
     if (visible(el) && !isPurchase(el) && !skipped(el)) return el;
   }
-  let best = null, bestScore = Infinity;
-  for (const el of document.querySelectorAll(FOCUSABLE)) {
-    if (inHeader(el) || skipped(el)) continue;
-    const r = visible(el);
-    if (!r || r.bottom < 0 || r.top > window.innerHeight) continue;
-    const score = r.top * 2 + r.left;
-    if (score < bestScore) { bestScore = score; best = el; }
-  }
-  return best;
+  if (SEARCH_PAGE.test(location.pathname) && searchButton()) return searchButton();
+  return topLeft();
 };
 
 // An open dialog's close button (sign-in prompts, the profile picker, trailers).
@@ -499,8 +535,19 @@ const hideBar = () => {
     barGone = gone;
     setTimeout(() => { if (barGone === gone) unhideBar(); }, 2500);
   }
-  if (document.activeElement?.closest?.(PLAYER)) document.activeElement.blur();
+  if (document.activeElement?.closest?.(PLAYER)) focusPlayer();
   mark(null);
+};
+// The focus on the player itself (the box around its video, where the site puts it), with no ring.
+// The site closes the player on Escape only with the focus in it: left on nothing (as hiding the bar
+// used to leave it), Back did nothing until the bar was brought up again.
+const focusPlayer = () => {
+  const holder = player()?.parentElement?.closest("[tabindex]") || document.querySelector(PLAYER);
+  if (!holder) return null;
+  if (!holder.hasAttribute("tabindex")) holder.setAttribute("tabindex", "-1");
+  holder.focus({ preventScroll: true });
+  mark(null);
+  return holder;
 };
 
 // Previews: the muted trailers that start by themselves in the home page's banner and behind a title
@@ -636,8 +683,21 @@ const playerKey = (e, video) => {
     } else if (barActive()) {
       hideBar();
       eat();
+    } else {
+      // The site's: it closes the player (and then back to where Play was pressed, see backToStart).
+      // With the focus outside the player the site ignores it: given to the player again, there.
+      if (!document.activeElement?.closest?.(PLAYER)) {
+        const holder = focusPlayer();
+        if (holder) {
+          eat();
+          for (const type of ["keydown", "keyup"]) {
+            holder.dispatchEvent(new KeyboardEvent(type, { key: "Escape", code: "Escape", keyCode: 27, which: 27, bubbles: true, cancelable: true }));
+          }
+          return;
+        }
+      }
+      backToStart();
     }
-    // Otherwise the site's: it closes the player.
     return;
   }
   if (e.key === "ContextMenu" || e.key === "Info") {
@@ -915,9 +975,91 @@ window.addEventListener("message", (e) => {
   if (e.data === "cb2:back") goBack();
 });
 
-// The header's search box (a pop-up over the page, with its keyboard) and its button.
-const SEARCH_BOX = "[data-testid=pv-nav-search-dropdown-content]";
-const SEARCH_BUTTON = "[data-testid=pv-nav-search-dropdown-trigger]";
+// Where the player was started from. A Play anywhere but on the title's own page (the home page's
+// banner, a card's Play, a series page's Play that starts an episode) is a link to the title's page
+// with "autoplay=1", which the site opens as a page of its own with the player over it; Back out of
+// the player then left the title's page behind (often an episode's, not the card's). As in Amazon's
+// TV app, Back from the player goes back to where Play was pressed, the focus on the card or button
+// it was pressed on; a Play on the title's own page plays over it, and Back stays there.
+// The site's router opens the title's page in the same document (seen on the onn), or it loads as a
+// new one: where Play was pressed is kept in the tab's sessionStorage too, and so is the item to put
+// the focus on for the page gone back to. Back goes back only if the history's entry before this
+// one is the page Play was pressed on (the Navigation API's entries; without it, if the title's page
+// was loaded anew from it).
+const PLAYED_FROM = "cb2PlayedFrom", RETURN_TO = "cb2ReturnTo";
+const kept = (name) => {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(name));
+    sessionStorage.removeItem(name);
+    return value;
+  } catch (err) {
+    return null;
+  }
+};
+const keep = (name, value) => {
+  try {
+    sessionStorage.setItem(name, JSON.stringify(value));
+  } catch (err) {}
+};
+// { href, to, at, item, opened }: the page Play was pressed on, the title's page it opens, when, the
+// item to come back to there, and whether the title's page was loaded anew from it.
+let playedFrom = (() => {
+  const saved = kept(PLAYED_FROM);
+  return saved && saved.to === location.pathname && saved.href !== location.href && Date.now() - saved.at < 60000 ? { ...saved, opened: true } : null;
+})();
+// Pressed with OK (the site may open it from its own key handler, without a click) or clicked.
+const notePlay = (target) => {
+  const link = target instanceof Element ? target.closest("a[href]") : null;
+  if (!link) return;
+  let to;
+  try {
+    to = new URL(link.getAttribute("href"), location.href);
+  } catch (err) {
+    return;
+  }
+  if (to.searchParams.get("autoplay") !== "1") return;
+  if (to.pathname === location.pathname) {
+    playedFrom = null;
+    return;
+  }
+  // A card's Play shows only while the card is open under a mouse: back on the page, the focus goes
+  // to the card itself.
+  const own = link.closest("article")?.querySelector("a[href*='/detail/']:not([href*='autoplay'])");
+  playedFrom = { href: location.href, to: to.pathname, at: Date.now(), item: describeItem(own || link), opened: false };
+  focusedOn.set(location.href, playedFrom.item);
+  keep(PLAYED_FROM, playedFrom);
+};
+document.addEventListener("click", (e) => {
+  if (!e.defaultPrevented) notePlay(e.target);
+}, true);
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.repeat && !e.defaultPrevented && !player()) notePlay(document.activeElement);
+}, true);
+// Back went to the site's player: if Play was pressed on another page, and opened this one, back to
+// it once the player has closed (not if it is still open after 3 s: the Back closed something else).
+const backToStart = () => {
+  const from = playedFrom;
+  if (!from || location.href === from.href) return;
+  const nav = window.navigation;
+  const before = nav?.currentEntry ? nav.entries()[nav.currentEntry.index - 1] : undefined;
+  if (!(nav?.currentEntry ? before?.url === from.href : from.opened)) return;
+  let tries = 0;
+  const wait = () => {
+    if (player()) {
+      if (++tries < 30) setTimeout(wait, 100);
+      return;
+    }
+    playedFrom = null;
+    if (location.href === from.href) return;
+    // For the page gone back to: this document's (the router's), or a new one's.
+    returnTo = { item: from.item, until: Date.now() + 8000 };
+    keep(RETURN_TO, { href: from.href, item: from.item, at: Date.now() });
+    goBack();
+  };
+  setTimeout(wait, 100);
+};
+
+// The header's search box (a pop-up over the page, with its keyboard).
 const searchOpen = () => {
   const box = document.querySelector(SEARCH_BOX);
   return Boolean(box) && box.getBoundingClientRect().height > 0 && !box.closest("[aria-hidden=true]") && getComputedStyle(box).visibility !== "hidden";
@@ -958,7 +1100,11 @@ window.addEventListener("keydown", (e) => {
   const shell = document.querySelector("#dv-web-player");
   if (shell && visible(shell)) {
     const close = shell.querySelector("[aria-label*=lose i],[data-testid*=close i],button[class*=close i],[class*=closeButton i]");
-    if (close) { close.click(); return; }
+    if (close) {
+      close.click();
+      backToStart();
+      return;
+    }
   }
   if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
   // The search box open: Back closes it (its keyboard, which the system closes first, is the first Back).
@@ -1021,6 +1167,34 @@ document.addEventListener("focusin", (e) => {
   const el = e.target instanceof Element ? e.target : null;
   if (el && el !== document.body && el.tagName !== "IFRAME" && !typing(el) && !inHeader(el)) focusedOn.set(location.href, describeItem(el));
 }, true);
+// Back out of the player to where Play was pressed (backToStart): the card or button it was pressed
+// on gets the focus as soon as the page has drawn it (within 8 s, unless a key moved it first),
+// wherever the site put it. Known by its title's address, the rest of which can change.
+let returnTo = (() => {
+  const saved = kept(RETURN_TO);
+  return saved && saved.href === location.href && Date.now() - saved.at < 10000 ? { item: saved.item, until: Date.now() + 8000 } : null;
+})();
+const path = (href) => (href || "").split(/[?#]/)[0];
+const returned = () => {
+  if (!returnTo) return false;
+  if (Date.now() > returnTo.until) {
+    returnTo = null;
+    return false;
+  }
+  for (const el of document.querySelectorAll(FOCUSABLE)) {
+    if (inHeader(el) || !visible(el)) continue;
+    const now = describeItem(el);
+    if (returnTo.item.href ? path(now.href) === path(returnTo.item.href) : now.testid === returnTo.item.testid && now.text === returnTo.item.text) {
+      returnTo = null;
+      focusOn(el, "center");
+      return true;
+    }
+  }
+  return true; // still waiting for it: nothing else takes the focus meanwhile
+};
+window.addEventListener("keydown", (e) => {
+  if (KEYS[e.key] || e.key === "Enter") returnTo = null;
+}, true);
 
 // On a title page with no Play (to rent or buy): its trailer or the watchlist button, else the
 // first item on screen that doesn't spend money.
@@ -1058,8 +1232,10 @@ const focusPlay = () => {
     return;
   }
   if (watching) {
+    // Closed some other way than Back (Back has taken where Play was pressed by now).
     watching = false;
     startedOn = null;
+    playedFrom = null;
   }
   const page = location.pathname;
   if (page !== lastPage) {
@@ -1085,6 +1261,7 @@ const focusPlay = () => {
     // drawn (the site redraws, and Back comes to a page with none), it goes back to the item that
     // had it on this page, else the first one, so it can always be seen. Not a field (that would
     // open the keyboard).
+    if (returned()) return;
     // On the banner's picture link (where the site itself puts the focus): its Play, or its More details.
     if (active?.matches?.(BANNER_LINK)) {
       const card = active.closest("li, [data-testid=top-hero-card]");
