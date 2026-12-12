@@ -218,6 +218,7 @@ function onPause(event) {
 function start() {
   if (on) return;
   on = true;
+  window.__cb2PictureOnly = true; // youtube-media.js: frames dropped in the small window don't count
   since = now();
   target = null;
   apply();
@@ -228,6 +229,7 @@ function start() {
 function stop() {
   if (!on) return;
   on = false;
+  window.__cb2PictureOnly = false;
   clearInterval(timer);
   timer = null;
   restoreAll();

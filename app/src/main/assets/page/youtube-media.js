@@ -119,7 +119,12 @@ if (window.MediaCapabilities) {
 // over half a minute, that pixel rate (width x height x frame rate) and anything above it are
 // answered "no" from then on, for the next video (YouTube has already chosen this one's qualities).
 // It is kept for 30 days, so a one-off slowdown doesn't cap the quality for good.
-const SHOW_LIMIT_KEY = "cb2-video-show-limit";
+// It never goes below 1080p at 30 fps: up to 0.9.8 each bad half-minute (in the small picture-in-
+// picture window, or the TV busy elsewhere) lowered it again, and the onn ended at 480p. Frames
+// dropped in picture-in-picture or with the video not full screen aren't counted, and the key was
+// renamed in 0.9.9 so every device starts over.
+const SHOW_LIMIT_KEY = "cb2-video-show-limit-2";
+const SHOW_LIMIT_FLOOR = 1920 * 1080 * 31; // 1080p30 is always offered
 const SHOW_LIMIT_DAYS = 30;
 const MEASURE_SECONDS = 30;
 const SETTLE_SECONDS = 5; // a new stream or seek starts with a burst of dropped frames
@@ -128,7 +133,7 @@ const MAX_DROPPED = 0.05;
 function showLimit() {
   try {
     const stored = JSON.parse(localStorage.getItem(SHOW_LIMIT_KEY));
-    if (stored && Date.now() - stored.time < SHOW_LIMIT_DAYS * 86400000) return stored.pixelRate;
+    if (stored && Date.now() - stored.time < SHOW_LIMIT_DAYS * 86400000) return Math.max(stored.pixelRate, SHOW_LIMIT_FLOOR);
   } catch (e) {}
   return Infinity;
 }
@@ -136,7 +141,8 @@ function showLimit() {
 let measured = null;
 setInterval(() => {
   const video = document.querySelector("video");
-  if (!video || video.paused || video.seeking || video.playbackRate !== 1 || document.hidden || !video.videoHeight) {
+  if (!video || video.paused || video.seeking || video.playbackRate !== 1 || document.hidden || !video.videoHeight ||
+      window.__cb2PictureOnly || video.getBoundingClientRect().width < window.innerWidth * 0.9) {
     measured = null;
     return;
   }
