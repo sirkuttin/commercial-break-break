@@ -18,6 +18,14 @@ class RequestsTest {
     }
 
     @Test
+    fun tubisPauseAndHomeScreenAdsAreBlocked() {
+        assertTrue(tv("ads.production-public.tubi.io", "/pause/v2"))
+        assertTrue(tv("ads.production-public.tubi.io", "/pause/v1/AMAZON"))
+        assertTrue(tv("ads.production-public.tubi.io", "/137528/inapp"))
+        assertTrue(Requests.isAd("tubi", true, "ads.production-public.tubi.io", "/pause/v2"))
+    }
+
+    @Test
     fun tubisOwnServersOnTheSameDomainAreAllowed() {
         // Only rainmaker* is the ad server; the rest of production-public.tubi.io is the app.
         assertFalse(tv("uapi.production-public.tubi.io"))

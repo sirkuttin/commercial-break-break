@@ -37,10 +37,10 @@ class Requests(
 
     private val onLivePage: Boolean get() = isLivePage(service.id, pagePath)
 
-    private fun blockedAd(url: Uri): WebResourceResponse {
-        Cb2Log.i(TAG, "blocked ${url.toString().take(120)}")
+    private fun blockedAd(request: WebResourceRequest): WebResourceResponse {
+        Cb2Log.i(TAG, "blocked ${request.url.toString().take(120)}")
         acted(ADS_MOD.format(service.id))
-        return blocked()
+        return if (request.url.host == TUBI_DISPLAY_ADS) noDisplayAds(request) else blocked()
     }
 
     /** PlutoAds.strip, reporting a manifest it changed. */
@@ -51,7 +51,7 @@ class Requests(
         if (service.onPhone) return interceptPhone(request)
         val url = request.url
         val host = url.host ?: return null
-        if (adsOn && isAd(service.id, false, host, url.path, onLivePage)) return blockedAd(url)
+        if (adsOn && isAd(service.id, false, host, url.path, onLivePage)) return blockedAd(request)
         if (request.method != "GET") return null
         val path = url.path ?: return null
         return when {
@@ -75,7 +75,7 @@ class Requests(
     private fun interceptPhone(request: WebResourceRequest): WebResourceResponse? {
         val url = request.url
         val host = url.host ?: return null
-        if (adsOn && isAd(service.id, true, host, url.path, onLivePage)) return blockedAd(url)
+        if (adsOn && isAd(service.id, true, host, url.path, onLivePage)) return blockedAd(request)
         val path = url.path ?: return null
         if (request.method != "GET") return null
         return when {
@@ -168,6 +168,25 @@ class Requests(
         mapOf("Access-Control-Allow-Origin" to service.origin, "Access-Control-Allow-Credentials" to "true"),
         ByteArrayInputStream("{}".toByteArray()),
     )
+
+    /**
+     * "No ads" for Tubi's pause and home screen ads: its home screen asked again after a failed
+     * request (5 times in 9 seconds). It posts JSON, so the browser first asks permission (OPTIONS).
+     */
+    private fun noDisplayAds(request: WebResourceRequest): WebResourceResponse {
+        val asked = request.requestHeaders.entries
+            .firstOrNull { it.key.equals("Access-Control-Request-Headers", ignoreCase = true) }?.value
+        return WebResourceResponse(
+            "application/json", "utf-8", 200, "OK",
+            mapOf(
+                "Access-Control-Allow-Origin" to service.origin,
+                "Access-Control-Allow-Credentials" to "true",
+                "Access-Control-Allow-Methods" to "GET, POST, OPTIONS",
+                "Access-Control-Allow-Headers" to (asked ?: "content-type"),
+            ),
+            ByteArrayInputStream("{}".toByteArray()),
+        )
+    }
 
     private fun json(status: Int, reason: String, body: String) =
         WebResourceResponse("application/json", "utf-8", status, reason, emptyMap(), ByteArrayInputStream(body.toByteArray()))
@@ -271,6 +290,10 @@ class Requests(
             // Tubi's ad server (rainmaker*.production-public.tubi.io) decides each ad break.
             // Tested: with it blocked, the movie starts at once and plays normally.
             Blocked("*.production-public.tubi.io", only = Regex("^rainmaker\\d*\\.")),
+            // Its picture and video ads outside the breaks, since December 2026: over a paused title
+            // (/pause/v1, /pause/v2) and on the home screen (/<id>/inapp). Its app uses the
+            // host for nothing else. Answered with "no ads" (see noDisplayAds).
+            Blocked(TUBI_DISPLAY_ADS),
             // Tubi's ad videos.
             Blocked("ark.tubi.video"),
 
@@ -279,6 +302,8 @@ class Requests(
             Blocked("*.doubleclick.net"),
             Blocked("imasdk.googleapis.com"),
         )
+
+        private const val TUBI_DISPLAY_ADS = "ads.production-public.tubi.io"
 
         private val YOUTUBE_HOSTS = setOf("m.youtube.com", "www.youtube.com")
 
@@ -291,6 +316,7 @@ class Requests(
             // Tubi's website asks the same ad server as its TV app (rainmaker.../vod/WEB).
             "tubi" to listOf(
                 Blocked("*.production-public.tubi.io", only = Regex("^rainmaker\\d*\\.")),
+                Blocked(TUBI_DISPLAY_ADS),
                 Blocked("ark.tubi.video"),
                 Blocked("*.amazon-adsystem.com"),
                 Blocked("*.doubleclick.net"),

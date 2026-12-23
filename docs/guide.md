@@ -138,7 +138,7 @@ One screen for the controller guidance in every service, titled "Controller sett
 | ![Choose what to skip: Sponsors, Self-promotion, Subscribe reminders and Intros on; End cards, Previews, Filler and Jump to the best part off](screenshots/tv-settings-skips.png) | ![YouTube's chapter list, opened by holding OK during a video](screenshots/tv-chapters.png) |
 | Choose what SponsorBlock skips. | Hold **OK** (or **Y**) for the chapter list. |
 
-**Tubi** runs its TV interface. Ad breaks are skipped (its ad server is blocked), and the welcome screen goes straight to "Watch as Guest" (sign in any time from Tubi's menu via tubi.tv/activate). Intros and recaps are skipped with Tubi's own button, and "Are you still watching?" is answered for you. One **Back** leaves the player; from a live channel it lands on the guide row you opened it from, even when the channel is listed under several categories.
+**Tubi** runs its TV interface. Ad breaks are skipped (its ad server is blocked), a paused title shows no ad, and the welcome screen goes straight to "Watch as Guest" (sign in any time from Tubi's menu via tubi.tv/activate). Intros and recaps are skipped with Tubi's own button, and "Are you still watching?" is answered for you. One **Back** leaves the player; from a live channel it lands on the guide row you opened it from, even when the channel is listed under several categories.
 
 ![Tubi's TV interface in Commercial Break²](screenshots/tubi.png)
 
@@ -274,7 +274,7 @@ Long-press a service's icon in the app list for its menu: **Settings**, **Servic
 | Service | Website | What changes |
 |---|---|---|
 | **YouTube** | m.youtube.com | Video ads and the feed's "Sponsored" items are removed; no "Open App" button or Premium offers; SponsorBlock; a **Chapters** button; [background play](#background-play). |
-| **Tubi** | tubitv.com (desktop version, its margins narrowed to fit a phone: the mobile site only offers "Play in the App") | Tubi's ad server is blocked as on TV, so movies start without a pre-roll and play on with no breaks. |
+| **Tubi** | tubitv.com (desktop version, its margins narrowed to fit a phone: the mobile site only offers "Play in the App") | Tubi's ad server is blocked as on TV, so movies start without a pre-roll and play on with no breaks, and show no ad when paused. |
 | **Pluto TV** | pluto.tv (desktop version: the mobile site covers the page with "Download App") | Ad breaks are removed from movies and episodes, and the ad picture shown over a paused movie is blocked. Live channels keep their ads. [Background play](#background-play). |
 | **Paramount+** | paramountplus.com (desktop version: the mobile site sends phones to Google Play) | Sign-in, browsing and live TV on the website (1080p; live channels keep their ads). Movies and episodes play in the app's own player, without ad breaks ([below](#paramount-on-a-phone)): the website's own player can't play them on Android ("error code: 3304"). |
 | **Prime Video** | primevideo.com (desktop version: the mobile site sends phones to the app) | Sign-in (Amazon's pages, codes and captcha stay in the app), browsing and playing on the website, with no ad breaks or pause ads. Picture quality on phones hasn't been checked (TVs get up to 1080p). |
@@ -385,7 +385,7 @@ On a TV the controller guidance has one Settings screen for every service, [Cont
 | Setting | Services | Default | What it does |
 |---|---|---|---|
 | Remove ads | YouTube | On | Removes video ads and "Sponsored" items from YouTube's data, and on TVs the "View products" shopping pop-up over videos. |
-| Remove ads | Tubi | On | Blocks Tubi's ad server. |
+| Remove ads | Tubi | On | Blocks Tubi's ad servers: no ad breaks, and no ads over a paused title. |
 | Remove ads | Pluto TV, Paramount+ | On | Cuts the ads out of on-demand titles (live channels keep theirs). Paramount+'s titles in the app's player have none: on phones it plays the title's own stream, on TVs the Android TV app's; with it off, a TV plays Paramount+'s movies and episodes in Paramount+'s own player, with their ads. |
 | Play in HD (our own player) | Pluto TV (TV) | On | Movies and episodes play in the app's own player in up to 1080p, with picture-in-picture (see [Pluto TV's HD player](#pluto-tvs-hd-player)). Only on TV boxes with hardware copy protection (Widevine L1); elsewhere it does nothing. Off: Pluto's own player, up to 576p. Its row warns that Pluto could stop it working at any time. |
 | Skip the favourite heart | Pluto TV (TV) | On | In the live guide, Left and Right pass over the heart beside each channel, so OK can't favourite a channel by accident. Hold Left to reach it. |
