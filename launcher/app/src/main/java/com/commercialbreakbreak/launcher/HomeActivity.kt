@@ -90,6 +90,7 @@ class HomeActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) Setup.showOnFirstStart(this) // before anything is saved
         views = TileViews(this)
         menu = AppMenu(this, views) { focus -> refresh(force = true, focus = focus) }
         topBar = TopBar(this, views)
@@ -410,7 +411,7 @@ class HomeActivity : Activity() {
             else Apps.favorites(this).filter { Apps.isService(it) && it !in byKey }.toSet()
         val favoriteKeys = Apps.favorites(this).filter { it in byKey || it in dropped }
         val favorites = favoriteKeys.mapNotNull { byKey[it] }
-        val key = listOf("get-cb2|$getCb2") + provisional.map { "new|" + it.key } +
+        val key = listOf("get-cb2|$getCb2", HomeRowsChoice.key(this)) + provisional.map { "new|" + it.key } +
             favoriteKeys.map { k -> byKey[k]?.let { "fav|" + k + "|" + it.label } ?: ("gone|" + k + "|" + Apps.lastLabel(this, k)) } +
             apps.map { "app|" + it.key + "|" + it.label } + middleRows.map { "row|" + it.title + "|" + it.key }
         if (key == shown && !force) return

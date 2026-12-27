@@ -16,6 +16,14 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Whether this is the home app, and the TV's screen for choosing one (see SetupActivity.kt). -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.HOME_SETTINGS" />
+        </intent>
         <!-- The top bar's Search and notifications (see TopBar.kt). -->
         <intent>
             <action android:name="android.intent.action.ASSIST" />
@@ -109,6 +117,13 @@
         <activity
             android:name=".SettingsActivity"
             android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen"
+            android:screenOrientation="landscape"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
+        <!-- The first start page, and Settings' "Finish setting up". -->
+        <activity
+            android:name=".SetupActivity"
             android:screenOrientation="landscape"
             android:excludeFromRecents="true"
             android:exported="false" />

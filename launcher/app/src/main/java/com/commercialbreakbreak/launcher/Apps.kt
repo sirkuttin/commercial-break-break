@@ -336,6 +336,14 @@ object Apps {
         return adding.isNotEmpty()
     }
 
+    /**
+     * Settings' "Put it back to how it started": forgets favorites, the Apps row's order, hidden
+     * apps and which services were seen or removed, so the chosen services join again as on the
+     * first start. The services' remembered names and banners stay.
+     */
+    fun reset(context: Context) = prefs(context).edit()
+        .remove(FAVORITES).remove(APPS_ORDER).remove(HIDDEN).remove(SEEN_SERVICES).remove(DECLINED_SERVICES).apply()
+
     /** Commercial Break²'s services that aren't favorites (Settings offers to add them back). */
     fun servicesNotInFavorites(context: Context, services: List<Tile>): List<Tile> {
         val favorites = favorites(context)

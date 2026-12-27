@@ -28,7 +28,15 @@ Once you're in the launcher, pressing **Home** (or **Back**) again brings you to
 
 ## 3. First start
 
-If Commercial Break² isn't on your TV yet, the first tile in Favorites says **Get Commercial Break²**.
+The first time you open a freshly installed launcher, a page says **A home screen with no ads on it** and offers three things. Do any of them now or later; nothing is required. (If you're updating from an earlier version, you won't see it.)
+
+- **Make this your home screen**, so the Home button brings you here. Where the TV won't let you choose a home screen, it says so.
+- **Get Commercial Break²**, for ad-free YouTube, Tubi, Pluto TV, Paramount+ and Prime Video.
+- **Show what's playing**, to control music and corner videos from the home screen (section 5).
+
+Anything already done says **Done**. **Start watching** (or **Back**) closes the page. While something is left, Settings (the gear) has **Finish setting up**, which opens it again. Making it your home screen stops counting as left once you've tried it, or where the TV offers no choice.
+
+**Getting Commercial Break².** If CB² isn't on your TV yet, the first tile in Favorites says **Get Commercial Break²**.
 
 1. Select it. If your TV doesn't yet let the launcher install apps, a panel on the right explains: *"This TV only installs apps from the Play Store unless you allow others. Next: in the list that opens, switch on Commercial Break Launcher, then press Back. The download starts by itself."* Choose **Open the setting**. On Fire TV the same switch is under Settings, My Fire TV, Developer options, Install unknown apps, and the panel says so.
 2. The tile shows "Downloading…" with a progress bar. You can keep using the home screen meanwhile.
@@ -55,16 +63,24 @@ Top to bottom, each row only appears when it has something in it:
 ![A tile's menu](guide/app-menu.png)
 
 - **Open**.
-- **Add to favorites / Remove from favorites.** Removing a Commercial Break² service is fine: add it back from the gear, Settings, Commercial Break² services.
+- **Add to favorites / Remove from favorites.** Removing a Commercial Break² service is fine: add it back from the gear, Settings, Home screen, Hidden apps and services.
 - **Move.** Press Left or Right to shift the tile along its row (it gets a yellow frame), then Select or Back to put it down. Works in Favorites and in Apps.
 - **App info** and **Uninstall** (the TV's own screens; Uninstall isn't offered for apps that are part of the system).
 - **Hide from home screen.** The app leaves Favorites and Apps but stays in All apps.
 
-Continue watching tiles have **Resume** and **Remove from Continue watching**. Now playing, TV shortcuts and the All apps tile have no menu.
+Continue watching tiles have **Resume**, **Remove from Continue watching** and **Hide this row** (bring it back in Settings, Home screen). Now playing, TV shortcuts and the All apps tile have no menu.
 
 **The top bar.** On the left: voice search (the TV's own search or assistant) and All apps. On the right: notifications (where your TV has them), the network symbol (red and crossed out when there's no internet), the gear for Settings, and the clock.
 
-**Settings** (the gear) shows only what applies: Show what's playing, Commercial Break² services you removed, Hidden apps, Apps row order, Commercial Break²'s own settings, the TV's settings, and the launcher's version.
+**Settings** (the gear):
+
+- **Finish setting up**, only while something from the first start page is left.
+- **Home screen:** switch **Continue watching** (everyone who uses this TV can see it), **Now playing** and **TV shortcuts** on or off; **Hidden apps and services**, to show hidden apps again and add back Commercial Break² services you removed; and **Put it back to how it started**, which after asking resets favorites, order, hidden apps and the row switches.
+- **Commercial Break²:** its services, controller and updates (or **Get Commercial Break²**).
+- **TV settings**.
+- **Help:** the remote's buttons, and **Go back to my old home screen**.
+
+The launcher's version is at the bottom.
 
 **All apps** (the grid button, or the last tile of the Apps row) lists everything on the TV, including hidden apps. Hold Select on any app for its menu. **Hold Back** on the home screen opens the TV's settings.
 
@@ -72,7 +88,7 @@ Continue watching tiles have **Resume** and **Remove from Continue watching**. N
 
 When an app plays music or video in the background, a **Now playing** card appears at the top of the home screen with the title, the artist or show and the app, plus **Pause** (it becomes **Play**) and, if the app can skip, **Next**. Select on the card opens the app.
 
-**First time:** Android only lets a home screen see what's playing if you allow it. In Settings, choose **Show what's playing** and switch on Commercial Break Launcher in the list that opens. Some TVs hide that switch; then the same panel shows a command to run once from a computer.
+**First time:** Android only lets a home screen see what's playing if you allow it. Choose **Show what's playing** on the first start page (later: Settings, Finish setting up) and switch on Commercial Break Launcher in the list that opens. Some TVs hide that switch; then the same panel shows a command to run once from a computer.
 
 **Videos in Commercial Break²'s services.** Press **Home** while a video plays and the video shrinks into a small **corner window** that keeps playing while you use the home screen. The card is its remote:
 
@@ -114,16 +130,16 @@ Everything the launcher has to tell you shows in the message bar (or briefly at 
 | **Install cancelled. Select Get Commercial Break² to try again.** / **Update cancelled. It'll ask again tomorrow.** | You said no to Android's question. Nothing was changed. |
 | A tile saying **Not in Commercial Break² any more** | CB² dropped that service in an update. Select it, then **Remove from favorites** (or **Keep it for now**). |
 | **Needs Commercial Break² 0.9.1 or newer** in Settings | Update CB² to open its settings from here. |
-| No **Now playing** card | See section 5: switch on **Show what's playing** in Settings. |
+| No **Now playing** card | See section 5: switch on **Show what's playing** (Settings, Finish setting up), and check Now playing is on under Settings, Home screen. |
 | No **Continue watching** row | It needs Commercial Break² 0.9.4 or newer and something you've started watching. |
 
-**Put the Apps row back in order.** If you moved apps around, Settings (the gear) shows **Apps row order** ("Arranged by you. Select to sort it automatically again"). Select it. The item goes away once the row is sorted again.
+**Put things back in order.** Settings, Home screen, **Put it back to how it started** resets favorites, the order of rows' tiles, hidden apps and the row switches. It asks first, and removes no apps.
 
-**See hidden apps.** Open All apps: hidden apps are dimmed with a **Hidden** label. Hold Select on one and choose **Show on home screen**. Settings also has a **Hidden apps** list while anything is hidden.
+**See hidden apps.** Open All apps: hidden apps are dimmed with a **Hidden** label. Hold Select on one and choose **Show on home screen**. Settings, Home screen, **Hidden apps and services** lists them too.
 
 ![Showing a hidden app again](guide/hidden-apps.png)
 
-**Got a service back.** Removed a Commercial Break² service from Favorites by accident? Settings, **Commercial Break² services**, select it: it returns at the end of Favorites.
+**Got a service back.** Removed a Commercial Break² service from Favorites by accident? Settings, Home screen, **Hidden apps and services**, select it: it returns at the end of Favorites.
 
 ## 8. What it never does
 

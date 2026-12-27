@@ -27,6 +27,7 @@ class TvShortcuts(private val activity: Activity) : HomeRow {
     private class Shortcut(val tag: String, val name: String, val icon: Int, val action: String)
 
     override fun cards(views: TileViews, named: (String) -> (Boolean) -> Unit): List<View> {
+        if (!HomeRowsChoice.on(activity, HomeRowsChoice.Row.TV_SHORTCUTS)) return emptyList()
         val pm = activity.packageManager
         return SHORTCUTS.mapNotNull { shortcut ->
             val intent = Intent(shortcut.action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

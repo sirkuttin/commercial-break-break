@@ -216,7 +216,7 @@ class NowPlayingRow(private val activity: Activity) : HomeRow {
     override fun cards(views: TileViews, named: (String) -> (Boolean) -> Unit): List<View> {
         bar = null
         playPause = null
-        val controller = current ?: return emptyList()
+        val controller = current?.takeIf { HomeRowsChoice.on(activity, HomeRowsChoice.Row.NOW_PLAYING) } ?: return emptyList()
         val metadata = controller.metadata
         val app = App(controller.packageName)
         val cards = mutableListOf(card(views, controller, app, named))
