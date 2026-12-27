@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: lets the update check and download talk to a plain-http test server on the
+     computer (cb2_api and launcher_api, see docs/development.md). Release builds allow https only. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

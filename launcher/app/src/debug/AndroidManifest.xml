@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application
+        android:networkSecurityConfig="@xml/network_security_config"
+        tools:replace="android:usesCleartextTraffic"
+        android:usesCleartextTraffic="true">
+        <!-- Debug builds only: a made-up Continue watching list standing in for Commercial Break²'s,
+             which doesn't offer one yet (see DebugContinueProvider and docs/development.md).
+             Exported so `adb shell content update` can move items about. -->
+        <provider
+            android:name=".DebugContinueProvider"
+            android:authorities="com.commercialbreakbreak.launcher.debug"
+            android:exported="true" />
+    </application>
+</manifest>

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Android 11+ hides other apps unless the app says which it looks for: every app with a
+         launcher entry (TV or phone style; Fire TV apps often have only the phone one) and
+         Commercial Break², whose services have no launcher entry of their own (see Apps.kt). -->
+    <queries>
+        <package android:name="com.commercialbreakbreak.app" />
+        <!-- Commercial Break²'s services list and the user's choice (docs/cb2-contract.md, section 3). -->
+        <provider android:authorities="com.commercialbreakbreak.app.launcher" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- The top bar's Search and notifications (see TopBar.kt). -->
+        <intent>
+            <action android:name="android.intent.action.ASSIST" />
+        </intent>
+        <intent>
+            <action android:name="android.search.action.GLOBAL_SEARCH" />
+        </intent>
+        <intent>
+            <action android:name="com.android.tv.action.OPEN_NOTIFICATIONS_PANEL" />
+        </intent>
+        <provider android:authorities="com.android.tv.notifications.NotificationContentProvider" />
+        <!-- The TV's settings screens the TV shortcuts open (see TvShortcuts.kt), and Notification
+             access for Now playing (see NowPlaying.kt): a shortcut or the Settings item only shows
+             where its screen exists, which Android 11+ only tells about screens listed here. -->
+        <intent>
+            <action android:name="android.settings.SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.WIFI_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.BLUETOOTH_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.DISPLAY_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.SOUND_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS" />
+        </intent>
+    </queries>
+
+    <!-- The app menu's Uninstall (Android 9+ asks for this before showing the uninstall prompt). -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Installing and updating Commercial Break² from its GitHub releases (Cb2Installer.kt): the
+         download, and handing it to Android's installer (the user allows "install unknown apps"). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- The top bar's network symbol. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- The top bar's notifications count, from the TV's notifications provider; Android TV may
+         keep it to its own apps, and the bell then shows without a number. -->
+    <uses-permission android:name="com.android.tv.permission.RECEIVE_NOTIFICATIONS" />
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:label="@string/app_name"
+        android:banner="@drawable/tile_launcher"
+        android:icon="@drawable/tile_launcher"
+        android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+        android:enableOnBackInvokedCallback="false"
+        android:usesCleartextTraffic="false">
+
+        <!-- The home screen. HOME makes it a choice for the Home button where the system offers one
+             (Android TV such as the Shield); Google TV and Fire TV don't, see docs/development.md.
+             The launcher entries let it be opened like any app meanwhile. singleTask so Home always
+             returns to the one home screen. -->
+        <activity
+            android:name=".HomeActivity"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:stateNotNeeded="true"
+            android:excludeFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- All apps, from the top bar's All apps button. -->
+        <activity
+            android:name=".AllAppsActivity"
+            android:screenOrientation="landscape"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
+        <!-- Settings, from the home screen's gear: a panel over the home screen (a see-through window)
+             with the launcher's, Commercial Break²'s and the TV's settings. -->
+        <activity
+            android:name=".SettingsActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen"
+            android:screenOrientation="landscape"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
+        <!-- Android's installer's answers while installing Commercial Break² (Cb2Installer.kt). -->
+        <receiver
+            android:name=".Cb2Installer$StatusReceiver"
+            android:exported="false" />
+
+        <!-- Now playing: Android shows a launcher other apps' media sessions only while it has a
+             notification listener the user allowed (Notification access). This one does nothing
+             else (see NowPlayingListener.kt). -->
+        <service
+            android:name=".NowPlayingListener"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
