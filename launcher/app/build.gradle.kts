@@ -24,8 +24,8 @@ android {
         // 25 (Android 7.1) so Fire OS 6 boxes (Fire TV Stick 4K, 1st generation) can run it.
         minSdk = 25
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.9.0"
+        versionCode = 3
+        versionName = "0.9.1"
         // Testing the launcher's own update (docs/development.md): -PtestVersion=0.9.1 -PtestVersionCode=99
         // builds this same app as another version. Never used for a release (tools/release.ps1 reads the lines above).
         (findProperty("testVersion") as String?)?.let { versionName = it }
