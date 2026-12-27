@@ -1,6 +1,21 @@
 # Trial: the Home button on Google TV (onn 4K Pro, Android 14)
 
-What this tries: the accessibility service in `HomeButtonService.kt`, described in [the research](home-button.md). Nothing below has been tried on a real TV yet; the emulators' answers come first. Write the answer under each question.
+What this tries: the accessibility service in `HomeButtonService.kt`, described in [the research](home-button.md). The emulators' answers come first, then the onn's. The blanks further down are still to be tried.
+
+## What the onn 4K Pro showed (2026-12-27)
+
+Build URO4.260304.092, Android 14, debug launcher 0.9.0 installed by adb, a virtual remote (`uinput`). **The real remote's buttons haven't been tried.** Google's home screen, normally off on this TV, was on for the trial.
+
+- **Without the service** Home opens Google's screen (its HOME priority is 2, ours 0).
+- **Switching it on (1):** the panel's "Open the setting" reaches the accessibility screen and the launcher is listed under Services. Android warns it "can collect all of the text you type, except passwords". With the restriction simulated (`appops set ... ACCESS_RESTRICTED_SETTINGS ignore`), OK on the switch does nothing and **the TV says nothing** (2 of 2); back in the launcher the panel explains it and shows the command. With `allow` the switch turns on. Not tried: a launcher really installed without adb.
+- **Key filter (3):** every press worked: singles, and eight quick ones. Ours resumed 9 to 80 ms after the button was released.
+- **Window watching alone (3):** five of five single presses and eight quick ones ended on ours; Google's class name is `com.google.android.apps.tv.launcherx.home.HomeActivity`, recognized. Ours resumed about 0.5 to 1 s after the release, so Google's screen can show for a moment. No 5 s delay.
+- **Home during a video:** the corner window appears and stays, with the key filter (Tubi) and with window watching alone (YouTube).
+- **Double-press Home (4)** opens the TV's own controls for the corner window. The key filter takes both presses, so they don't open; our Now playing row has Pause and Close instead.
+- **Held Home (4)** opens TV settings. Sleep and wake (5) returns to the screen that was in front, and Home still works.
+- **Switched off (6):** Home opens Google's screen again.
+- **Not tried:** the real remote (Home, held Home, the Netflix and other app buttons, Assistant), a restart, a night, an install without adb, an update by the launcher itself.
+
 
 ## What the emulators showed (2026-12-26)
 
@@ -14,16 +29,16 @@ Android TV 11, Google TV 14 and Google TV 16 (WebView 143), all at 1080p. The re
 
 ## Before
 
-- Take the device lock (`C:\Users\sirku\device-locks\onn.lock`, see CLAUDE.md) and delete it afterwards.
+- Take the device lock (`C:\Users\sirkuttin\device-locks\onn.lock`, see CLAUDE.md) and delete it afterwards.
 - Use a **debug** build (`./gradlew assembleDebug`): only it can switch the two methods off one at a time.
-- Note the TV's build (Settings > System > About) here: ______
+- The TV's build in the first trial: URO4.260304.092
 - In one terminal, keep the log running:
 
 ```bash
-adb -s 192.168.12.206:5555 logcat -v time -s HomeButton ActivityTaskManager
+adb -s 192.168.12.169:5555 logcat -v time -s HomeButton ActivityTaskManager
 ```
 
-Commands used below (each with `adb -s 192.168.12.206:5555 shell`):
+Commands used below (each with `adb -s 192.168.12.169:5555 shell`):
 
 | To | Command |
 |---|---|

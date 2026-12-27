@@ -182,8 +182,8 @@ object HomeButton {
         // Android 13 and later may refuse the switch to an app that wasn't installed from a store.
         val restrictable = Build.VERSION.SDK_INT >= 33
         val text = if (restrictable) {
-            "The switch is still off. If the TV wouldn't let you turn it on (it may say \"restricted setting\"), " +
-                "Android is holding it back because this app didn't come from a store. Some TVs have no menu to " +
+            "The switch is still off. If the TV wouldn't let you turn it on (some say \"restricted setting\", " +
+                "others say nothing and just leave it off), Android is holding it back because this app didn't come from a store. Some TVs have no menu to " +
                 "allow it. From a computer connected to the TV with adb, run this, then try the switch again:"
         } else {
             "The switch is still off. In the TV's accessibility settings, choose Commercial Break Launcher and turn it on."
