@@ -16,8 +16,8 @@ import android.widget.TextView
  * The home screen's message bar (home-screen spec 5.12): the one place the launcher tells the
  * user something, in the space between the top bar and the first row. An icon, the message and
  * at most two pill buttons, or, for a download, a progress bar instead of buttons. Hidden while
- * there's nothing to say; it sits in the space above the rows. That space is 145 dp high while
- * the bar shows and 110 dp otherwise, so showing or hiding it moves the rows by 35 dp
+ * there's nothing to say; it sits in the space above the rows. That space is 135 dp high while
+ * the bar shows and 100 dp otherwise, so showing or hiding it moves the rows by 35 dp
  * ([visibilityChanged]).
  *
  * One message at a time: [show] replaces whatever was showing. A message can carry a [Message.key]
@@ -84,7 +84,7 @@ class MessageBar(context: Context, private val views: TileViews) {
     private val fill = View(context)
     private val rest = View(context)
 
-    /** The bar itself, 868 × 50 dp; HomeActivity places it 75 dp from the top of the page. */
+    /** The bar itself, 868 × 50 dp; HomeActivity places it 68 dp from the top of the page. */
     val view: LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -188,7 +188,7 @@ class MessageBar(context: Context, private val views: TileViews) {
 
     companion object {
         /** The bar's place on the page, in dp (spec 5.12): margin to margin, between the top bar and the first row. */
-        const val TOP = 75
+        const val TOP = 68
         const val WIDTH = 868
         const val HEIGHT = 50
 

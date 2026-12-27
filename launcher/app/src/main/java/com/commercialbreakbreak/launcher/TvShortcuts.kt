@@ -102,7 +102,7 @@ class TvShortcuts(private val activity: Activity) : HomeRow {
  * A 92 × 92 square with a 32 dp icon and a 12 sp label under it (up to two lines), as the TV
  * shortcuts and Now playing's buttons are drawn (spec section 3). No menu. Its icon and name can
  * change while it shows ([set]), so Now playing's Pause can turn into Play at once, without
- * rebuilding the home screen; the name under the row follows if the square has the focus.
+ * rebuilding the home screen; the name above it follows if the square has the focus.
  */
 class SquareTile(
     context: Context, views: TileViews, tag: String, icon: Int, name: String,
@@ -127,13 +127,15 @@ class SquareTile(
             addView(label)
         }
         view = views.frame(face, tag, views.dp(SIZE), views.dp(SIZE), null, { hasFocus -> named(this.name)(hasFocus) }, onClick)
+        view.contentDescription = name
     }
 
-    /** Shows another [icon] and [name]; the name under the row changes too while it's focused. */
+    /** Shows another [icon] and [name]; the name above the square changes too while it's focused. */
     fun set(icon: Int, name: String) {
         if (name == this.name) return
         image.setImageResource(icon)
         label.text = name
+        view.contentDescription = name
         if (view.hasFocus()) {
             named(this.name)(false)
             named(name)(true)

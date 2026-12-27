@@ -23,6 +23,7 @@ import android.widget.TextView
  */
 class Cb2Tiles(private val context: Context, private val views: TileViews) {
 
+    private var getTile: View? = null // the Get tile on screen
     private var getStatus: TextView? = null // the Get tile on screen: its small line
     private var getTrack: View? = null // and its progress bar
     private var getFill: View? = null
@@ -75,6 +76,8 @@ class Cb2Tiles(private val context: Context, private val views: TileViews) {
                 .apply { topMargin = views.dp(6); rightMargin = views.dp(6) })
         }
         return views.frame(face, tag, width, width * 9 / 16, null, focused, onClick).apply {
+            getTile = this
+            contentDescription = spoken(status)
             (background as GradientDrawable).apply {
                 orientation = GradientDrawable.Orientation.TL_BR
                 colors = intArrayOf(Color.rgb(0x1d, 0x1d, 0x22), Color.rgb(0x3a, 0x3a, 0x42))
@@ -88,6 +91,7 @@ class Cb2Tiles(private val context: Context, private val views: TileViews) {
      */
     fun status(status: String, progress: Int?) {
         getStatus?.text = status
+        getTile?.contentDescription = spoken(status)
         getTrack?.visibility = if (progress != null) View.VISIBLE else View.GONE
         if (progress != null) {
             val done = progress.coerceIn(0, 100)
@@ -131,8 +135,13 @@ class Cb2Tiles(private val context: Context, private val views: TileViews) {
                 bottomMargin = views.dp(6)
             })
         }
-        return views.frame(face, key, width, width * 9 / 16, null, focused, onClick)
+        return views.frame(face, key, width, width * 9 / 16, null, focused, onClick).apply {
+            contentDescription = "$label, not in Commercial Break² any more"
+        }
     }
+
+    /** What a screen reader says for the Get tile: its name and its small line ("Downloading… 60%"). */
+    private fun spoken(status: String) = "Get Commercial Break², $status"
 
     private fun line(text: String, size: Float, color: Int, bold: Boolean) = TextView(context).apply {
         this.text = text

@@ -26,7 +26,7 @@ import kotlin.math.abs
  * [HomeRows.top] (Now playing), Favorites (Commercial Break²'s services, added by themselves, and
  * the apps the user added), Apps (in [Apps.appsRowOrder]: its own order until the user moves an
  * app, then theirs; ending with an All apps tile), then the rows from [HomeRows.bottom] (TV
- * shortcuts). Favorites and Apps can be arranged: a tile's menu has Move ([startMove]). The focused tile's name shows under its row. Rebuilt
+ * shortcuts). Favorites and Apps can be arranged: a tile's menu has Move ([startMove]). The focused tile's name shows above it, on its row's title line. Rebuilt
  * when apps are installed, removed or updated, after a change from a tile's menu, and when a
  * [HomeRow] says its tiles changed.
  *
@@ -35,7 +35,9 @@ import kotlin.math.abs
  * the tile in the next row whose centre is nearest, and from the first row up to the message bar's
  * buttons ([MessageBar], while it shows some) and on to the top bar; Down goes back the same way. Rows
  * slide sideways only as far as the focused tile needs; the page stays at the top while the
- * focused row fits, otherwise it puts the row's tiles 246 dp down (spec section 4).
+ * focused tile fits, otherwise it puts the row's tiles 246 dp down (spec section 4). While a video
+ * plays in the corner ([CornerWindow]), a row level with it slides on until the focused tile is
+ * left of it.
  *
  * Where the focus lands: back from an app, on the tile that opened it (it never moved); Home
  * while the home screen shows, the first time it shows after the screen went off, and Back, on
@@ -108,11 +110,11 @@ class HomeActivity : Activity() {
         bottomRows = HomeRows.bottom(this)
         (topRows + middleRows + bottomRows).forEach { row -> row.changed = { runOnUiThread { refresh(force = true) } } }
 
-        // The top bar scrolls away with the page; the first row title is 110 dp down, or 145 while
+        // The top bar scrolls away with the page; the first row title is 100 dp down, or 135 while
         // the message bar shows (it sits in this header and needs the room, see
         // HomeSizes.FIRST_TITLE). So the bar appearing or going moves the rows by 35 dp:
         // [headerChanged] resizes the header, and the page is placed again once it's laid out
-        // (settle and pageFor read the rows' live places, never a fixed 145).
+        // (settle and pageFor read the rows' live places, never a fixed 135).
         header = FrameLayout(this).apply {
             clipChildren = false
             addView(topBar.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -326,8 +328,8 @@ class HomeActivity : Activity() {
     }
 
     /**
-     * The message bar appeared or went: the header above the rows takes the height it needs (145
-     * dp with the bar, 110 without), and the page is placed again, without sliding, once laid
+     * The message bar appeared or went: the header above the rows takes the height it needs (135
+     * dp with the bar, 100 without), and the page is placed again, without sliding, once laid
      * out, so the focused row stays where [pageFor] puts it.
      */
     private fun headerChanged() {
@@ -349,20 +351,38 @@ class HomeActivity : Activity() {
             return
         }
         val line = lines.firstOrNull { focused in it.tiles } ?: return
+        val scroll = pageFor(line)
+        // Is the corner video beside this row, with the page where it's going?
+        val corner = cornerWindow()
+        val top = line.tilesTop - scroll
+        val grow = line.row.height / 20
+        line.row.limit = HomeLayout.tileLimit(page.width, views.dp(HomeSizes.MARGIN),
+            corner?.takeIf { it.level(top - grow, top + line.row.height + grow) }, focused.width,
+            views.dp(CornerWindow.CLEARANCE))
+        line.nameLimit = corner?.takeIf { it.level(top - views.dp(HomeSizes.TITLE_SPACE), top - grow) }
+            ?.let { it.left - views.dp(CornerWindow.CLEARANCE) }
         line.row.reveal(focused, animate)
         line.placeName(focused)
-        page.slideTo(pageFor(line), animate)
+        page.slideTo(scroll, animate)
+    }
+
+    /** The area a video in the corner covers, or null while none does (as far as Now playing knows). */
+    private fun cornerWindow(): Area? {
+        if (topRows.none { it is NowPlayingRow && it.cornerVideo }) return null
+        val screen = resources.displayMetrics
+        return HomeLayout.windowArea(screen.widthPixels, screen.heightPixels, views.dp(CornerWindow.WIDTH),
+            views.dp(CornerWindow.HEIGHT), views.dp(CornerWindow.RIGHT), views.dp(CornerWindow.BOTTOM))
     }
 
     /**
-     * Where the page sits for a focused [line]: at the top while the row and its name fit on the
-     * screen that way; otherwise with the row's tiles 246 dp down (one row showing above, about one
+     * Where the page sits for a focused [line]: at the top while the focused tile, grown, fits on
+     * the screen that way; otherwise with the row's tiles 246 dp down (one row showing above, about one
      * below), never past the page's end.
      */
     private fun pageFor(line: HomeLine): Int {
-        val top = line.tilesTop
-        if (top + line.row.height + views.dp(HomeSizes.NAME_SPACE) <= page.height) return 0
-        return (top - views.dp(HomeSizes.FOCUSED_ROW)).coerceIn(0, page.most)
+        val height = line.row.height
+        return HomeLayout.pageScroll(line.tilesTop, height, height / 20, page.height,
+            views.dp(HomeSizes.FOCUSED_ROW), page.most)
     }
 
     private fun refresh(force: Boolean = false, focus: String? = null) {
@@ -411,6 +431,8 @@ class HomeActivity : Activity() {
             val tiles = cards(line)
             if (tiles.isEmpty()) return
             line.setTiles(tiles)
+            // With a video in the corner, a row may slide on until its last tile is left of it.
+            cornerWindow()?.let { line.row.endRoom = resources.displayMetrics.widthPixels - it.left + views.dp(HomeSizes.MARGIN) }
             old.firstOrNull { it.key == key }?.let { line.row.startAt(it.row.target) }
             content.addView(line.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             built += line
@@ -423,7 +445,8 @@ class HomeActivity : Activity() {
         add(FAVORITES, "Favorites") { line ->
             val (status, progress) = flows.getStatus()
             val get = if (!getCb2) emptyList() else listOf(
-                cb2Tiles.get(GET_CB2, banner, status, progress, line.named("Get Commercial Break²")) { flows.getSelected() })
+                // No name above it: the tile says it, and the row's caption keeps the title line.
+                cb2Tiles.get(GET_CB2, banner, status, progress, line.named("")) { flows.getSelected() })
             val fresh = provisional.map { tile ->
                 views.card(tile, banner, null, line.named(tile.label)) { flows.serviceSelected(tile) }
             }
@@ -558,6 +581,7 @@ class HomeActivity : Activity() {
             line.named("All apps")) {
             startActivity(Intent(this, AllAppsActivity::class.java))
         }.apply {
+            contentDescription = "All apps"
             (background as GradientDrawable).apply {
                 setColor(Color.rgb(0x23, 0x23, 0x28))
                 setStroke(views.dp(1), Color.rgb(0x4a, 0x4a, 0x52), views.dp(5).toFloat(), views.dp(3).toFloat())

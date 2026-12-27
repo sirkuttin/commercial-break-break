@@ -79,6 +79,7 @@ class TopBar(private val activity: Activity, private val views: TileViews) {
                     gravity = Gravity.CENTER
                     background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.rgb(0xd9, 0x30, 0x25)) }
                     visibility = View.GONE
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // the bell's description says it
                 }
                 bellCount = count
                 bell = button(R.drawable.ic_notifications, "Notifications") { views.launch(panel, "Notifications") }.apply {
@@ -180,6 +181,7 @@ class TopBar(private val activity: Activity, private val views: TileViews) {
                     text = count?.toString().orEmpty()
                     visibility = if (count != null && count > 0) View.VISIBLE else View.GONE
                 }
+                bell?.contentDescription = if (count != null && count > 0) "Notifications, $count" else "Notifications"
             }
         }.start()
     }
