@@ -54,7 +54,9 @@ function shown(el) {
 // behind the show's page (a VideoSpliceBackground video, a preview from splice.amlg.io; seen on the
 // Shield, 2026-12). That's scenery, not something watched: it never counts, so Home there leaves
 // without a picture-in-picture window and the launcher shows no card for it.
-const PREVIEW_SOURCE = /^https?:\/\/([\w-]+\.)*splice\.amlg\.io\//;
+// Tubi does the same with a short preview of the title in focus on its browse screens (from
+// video-preview-lb…; seen on the onn 4K Pro, 2026-12-27: Home there made a window and a card of it).
+const PREVIEW_SOURCE = /^https?:\/\/(([\w-]+\.)*splice\.amlg\.io\/|video-preview[\w-]*\.)/;
 
 function backgroundPreview(m) {
   return PREVIEW_SOURCE.test(m.currentSrc || "") || Boolean(m.closest?.('[class*="VideoSpliceBackground"]'));

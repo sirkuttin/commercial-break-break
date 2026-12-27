@@ -175,6 +175,8 @@ class TileViews(private val activity: Activity) {
         val layers = view.foreground as LayerDrawable
         (layers.getDrawable(0) as GradientDrawable).setStroke(if (on) dp(3) else 0, if (moving) MOVING else Color.WHITE)
         (layers.getDrawable(1) as GradientDrawable).setStroke(if (on) dp(2) else 0, Look.BACKGROUND)
+        // A progress bar along the tile's bottom sits just above the ring, which would cover it.
+        view.findViewWithTag<View>(BAR)?.translationY = if (on) -dp(5).toFloat() else 0f
     }
 
     fun launch(intent: Intent, name: String) {
@@ -285,6 +287,9 @@ class TileViews(private val activity: Activity) {
 
     companion object {
         private const val TAG = "Tiles"
+
+        /** The tag of a progress bar along a tile's bottom: [outline] lifts it clear of the ring. */
+        const val BAR = "bar"
         val SELECT_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
         val MOVING = Color.rgb(0xff, 0xd4, 0x00)
 

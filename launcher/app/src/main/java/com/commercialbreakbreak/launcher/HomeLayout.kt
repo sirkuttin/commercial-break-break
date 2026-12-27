@@ -8,15 +8,17 @@ package com.commercialbreakbreak.launcher
 
 /**
  * Where Android puts a picture-in-picture video window: the bottom-right corner. Android does not
- * tell an app the window's place, so this is an ASSUMED area, in dp on a 960 × 540 dp screen.
- * NEEDS MEASURING on the NVIDIA Shield and the onn 4K Pro (and it may differ with the window's
- * size setting or the video's shape).
+ * tell an app the window's place, so this is the area it stays inside, in dp on a 960 × 540 dp
+ * screen. Measured on the onn 4K Pro (Android 14, 2026-12-27) with its frame and a film as wide as
+ * Android allows (2.39:1): 670 to 936 across, 376 to 516 down, counting the seconds it sits higher
+ * to say "double press Home". Android TV 11's emulator has a smaller one inside this area.
+ * STILL TO MEASURE on the NVIDIA Shield.
  */
 object CornerWindow {
-    const val WIDTH = 240
-    const val HEIGHT = 135
-    const val RIGHT = 46 // from the screen's right edge
-    const val BOTTOM = 27 // from the screen's bottom edge
+    const val WIDTH = 266
+    const val HEIGHT = 140
+    const val RIGHT = 24 // from the screen's right edge
+    const val BOTTOM = 24 // from the screen's bottom edge
     const val CLEARANCE = 6 // kept between a grown focused tile (or its name) and the window
 }
 

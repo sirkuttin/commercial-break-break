@@ -220,7 +220,7 @@ class ContinueWatching(private val activity: Activity) : HomeRow {
             })
         }, FrameLayout.LayoutParams(match, match))
 
-        if (progress != null) root.addView(bar(views, progress), FrameLayout.LayoutParams(match, views.dp(4), Gravity.BOTTOM))
+        if (progress != null) root.addView(bar(views, progress).apply { tag = TileViews.BAR }, FrameLayout.LayoutParams(match, views.dp(4), Gravity.BOTTOM))
         return root
     }
 

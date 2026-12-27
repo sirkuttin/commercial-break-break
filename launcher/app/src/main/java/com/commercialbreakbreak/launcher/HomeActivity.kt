@@ -78,6 +78,10 @@ class HomeActivity : Activity() {
     private var backHeld = false // Back is held and the Settings panel opened
     private var rebuilding = false // the rows are being rebuilt: focus changes meanwhile mean nothing
     private var settleAfterLayout: Boolean? = null // place the page once laid out (true: smoothly)
+    private var held: Refresh? = null // coming to the front: what to refresh once a frame is drawn
+
+    /** A [refresh] put off until the screen shows (see [holdRefresh]). */
+    private class Refresh(val wanted: Boolean, val force: Boolean, val focus: String?)
 
     private val packagesChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = refresh()
@@ -155,8 +159,30 @@ class HomeActivity : Activity() {
         super.onDestroy()
     }
 
+    /**
+     * Coming to the front, the screen is drawn first as it was, and refreshed right after. Building
+     * the rows takes the better part of a second on a TV, and a video going into its corner window
+     * can't wait for it: Android 14 on the onn 4K Pro gives the whole move 3 seconds from the Home
+     * press, about 2 of them its animation, which starts when this screen has drawn. Later than
+     * that it takes the window for a leftover and removes it ("remove staled PiP task", 2026-12-27);
+     * a newly opened film, whose Now playing card has the rows rebuilt, ran into it.
+     */
+    private fun holdRefresh() {
+        if (held != null) return
+        held = Refresh(wanted = false, force = false, focus = null)
+        // The next frame, then what comes after it.
+        page.postOnAnimation {
+            page.post {
+                val put = held
+                held = null
+                if (put != null && put.wanted && !isDestroyed) refresh(put.force, put.focus)
+            }
+        }
+    }
+
     override fun onStart() {
         super.onStart()
+        holdRefresh()
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
@@ -388,6 +414,10 @@ class HomeActivity : Activity() {
     }
 
     private fun refresh(force: Boolean = false, focus: String? = null) {
+        held?.let {
+            held = Refresh(wanted = true, force = it.force || force, focus = focus ?: it.focus)
+            return
+        }
         val cb2 = Apps.cb2(this)
         val services = cb2.services
         // Commercial Break²'s services join Favorites by themselves (spec 5.3), before it's read:
@@ -500,7 +530,8 @@ class HomeActivity : Activity() {
 
         val again = when {
             movingTile != null -> movingTile
-            before != null && (before in topBar.buttons || before in messageBar.buttons) -> before
+            // Before the first rows, Android puts the focus on the top bar by itself: not kept.
+            old.isNotEmpty() && before != null && (before in topBar.buttons || before in messageBar.buttons) -> before
             at >= 0 -> sameTile(old, at, index, wanted)
             wanted != null -> built.flatMap { it.tiles }.firstOrNull { it.tag == wanted }
             else -> null

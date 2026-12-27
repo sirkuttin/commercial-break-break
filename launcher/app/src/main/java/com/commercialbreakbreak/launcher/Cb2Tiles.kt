@@ -52,6 +52,7 @@ class Cb2Tiles(private val context: Context, private val views: TileViews) {
         val rest = View(context)
         val track = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
+            this.tag = TileViews.BAR
             setBackgroundColor(Color.argb(51, 255, 255, 255))
             addView(fill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0f))
             addView(rest, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 100f))

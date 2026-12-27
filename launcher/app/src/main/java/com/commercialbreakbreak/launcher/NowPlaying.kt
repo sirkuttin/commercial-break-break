@@ -316,6 +316,7 @@ class NowPlayingRow(private val activity: Activity) : HomeRow {
             scaleX = 0f
             visibility = if (duration(metadata) > 0) View.VISIBLE else View.GONE
         }
+        progress.tag = TileViews.BAR
         bar = progress
         val face = FrameLayout(activity).apply {
             addView(LinearLayout(activity).apply {
