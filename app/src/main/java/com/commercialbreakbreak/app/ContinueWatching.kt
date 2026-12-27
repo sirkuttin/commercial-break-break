@@ -2,12 +2,17 @@ package com.commercialbreakbreak.app
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /**
@@ -22,13 +27,17 @@ import java.util.concurrent.Executors
  * can't open it again (a service whose pages have no address of their own: Pluto TV, Paramount+;
  * their pages report no title id, see now-playing.js).
  *
- * The list is readable by any app without a permission, so it only holds what is fine to show on a
- * home screen: a title, its picture, how far the user got, and the address that opens it in CB².
- * Nothing about the account.
+ * The list is private ([mayRead]): only CB² itself and the Commercial Break launcher get rows, and
+ * nobody does while "Share what I watch with the launcher" is off ([shared]). It still only holds
+ * what is fine to show on a home screen: a title, its picture, how far the user got, and the address
+ * that opens it in CB². Nothing about the account.
  */
 object ContinueWatching {
 
     private const val TAG = "CB2continue"
+
+    /** The preferences with the list and the sharing setting. */
+    private const val PREFS = "continue-watching"
 
     /** The most rows the provider offers (the launcher shows 10). */
     const val MAX_ROWS = 20
@@ -94,7 +103,7 @@ object ContinueWatching {
 
     /** The list in the app's preferences ("continue-watching"), read once and then from memory. */
     class Store(context: Context) : Storage {
-        private val prefs = context.applicationContext.getSharedPreferences("continue-watching", Context.MODE_PRIVATE)
+        private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         private var cache: List<Item>? = null
 
         @Synchronized
@@ -137,6 +146,86 @@ object ContinueWatching {
             }.getOrNull()
         }
     }.getOrDefault(emptyList())
+
+    // ---- Who may read it ----
+
+    /** The Commercial Break launcher, and the SHA-256 of its release signing certificate (as in its Cb2Installer). */
+    const val LAUNCHER_PACKAGE = "com.commercialbreakbreak.launcher"
+    const val LAUNCHER_CERT = "d07d7b1d52688bbb540a3a8d1a572f6f7f084340947529f28660641bd8571dd9"
+
+    /** adb's shell (Process.SHELL_UID). */
+    const val SHELL_UID = 2000
+
+    /**
+     * Whether the caller with [callerUid] may read the list. Nobody may while sharing is off
+     * ([shared]). Otherwise: CB² itself ([ownUid]), and the launcher signed with its release
+     * certificate. A [debuggable] CB² also lets in adb's shell and a launcher signed with CB²'s own
+     * certificate. [packages] are the packages of [callerUid] as Android says, never a name the
+     * caller gives; [certificates] and [ownCertificates] are SHA-256s in lower-case hex.
+     */
+    fun mayRead(
+        shared: Boolean,
+        callerUid: Int,
+        ownUid: Int,
+        debuggable: Boolean,
+        packages: List<String>,
+        certificates: (String) -> Set<String>,
+        ownCertificates: () -> Set<String>,
+    ): Boolean {
+        if (!shared) return false
+        if (callerUid == ownUid) return true
+        if (debuggable && callerUid == SHELL_UID) return true
+        if (LAUNCHER_PACKAGE !in packages) return false
+        val signed = certificates(LAUNCHER_PACKAGE)
+        return LAUNCHER_CERT in signed || debuggable && signed.any { it in ownCertificates() }
+    }
+
+    /** [mayRead] for this app, with the caller as Android knows it. */
+    fun mayRead(context: Context, callerUid: Int): Boolean = mayRead(
+        shared(context),
+        callerUid,
+        Process.myUid(),
+        context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,
+        context.packageManager.getPackagesForUid(callerUid)?.toList().orEmpty(),
+        { certificates(context, it) },
+        { certificates(context, context.packageName) },
+    )
+
+    /**
+     * The SHA-256s of a package's signing certificates, with the signing history on Android 9 and
+     * later (as the launcher's Cb2Installer reads them); empty if Android won't say.
+     */
+    @Suppress("DEPRECATION") // GET_SIGNATURES before API 28
+    private fun certificates(context: Context, packageName: String): Set<String> = try {
+        val flag = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        val info = context.packageManager.getPackageInfo(packageName, flag)
+        val signatures = if (Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory }
+        } else {
+            info.signatures
+        }
+        signatures.orEmpty().map { signature ->
+            MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).joinToString("") { "%02x".format(it) }
+        }.toSet()
+    } catch (e: PackageManager.NameNotFoundException) {
+        emptySet()
+    }
+
+    // ---- "Share what I watch with the launcher" ----
+
+    private const val SHARE = "share"
+
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** On unless the user turned it off (Commercial Break² settings). */
+    fun shared(context: Context): Boolean = prefs(context).getBoolean(SHARE, true)
+
+    /** Turns sharing on or off; observers of the list are told. CB²'s own list stays as it is. */
+    fun setShared(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(SHARE, on).apply()
+        Cb2Log.i(TAG, "sharing what is watched with the launcher: ${if (on) "on" else "off"}")
+        changed(context)
+    }
 
     // ---- What the launcher opens ----
 

@@ -21,7 +21,8 @@ import android.widget.TextView
  * `android.intent.action.APPLICATION_PREFERENCES`; see docs/development.md, For launchers).
  *
  * On a TV it is one list in the Settings screens' look ([ModsActivity]): each chosen service's
- * Settings, Controller settings, Choose services (the picker's checklist, shown here), Check for
+ * Settings, Controller settings, Choose services (the picker's checklist, shown here), Share what I
+ * watch with the launcher (on or off, see [ContinueWatching.shared]), Check for
  * updates (its window has Get beta versions), Report a problem, and the version at the foot. Up and
  * Down move, OK opens, Back leaves: back to whoever opened it, since it has a task of its own. It
  * never shows the picker, also on a fresh install.
@@ -127,6 +128,7 @@ class SettingsActivity : Activity() {
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(6), dp(8), dp(Look.SAFE_TOP))
+            clipToPadding = false // the focused row grows into it; clipped, it lost its left and right edges
         }
         for (tile in ServiceChoice.tvChosen(this)) {
             body.addView(row("service.${tile.id}", "${tile.name} settings", "What Commercial Break² changes in ${tile.name}", chevron = true) {
@@ -137,6 +139,13 @@ class SettingsActivity : Activity() {
             startActivity(ControllerSettings.intent(this))
         }, rowParams(top = 10))
         body.addView(row(CHOOSE, "Choose services", "Which services the picker shows") { chooseServices() }, rowParams())
+        val shared = ContinueWatching.shared(this)
+        body.addView(row(SHARE, "Share what I watch with the launcher",
+            if (shared) "Its Continue watching row lists your titles" else "Its Continue watching row gets nothing",
+            value = if (shared) "On" else "Off") {
+            ContinueWatching.setShared(this, !shared)
+            render(SHARE)
+        }, rowParams())
         body.addView(row(UPDATES, "Check for updates", "Looks for a new version now. Get beta versions is in its window.") {
             Updates.checkNow(this)
         }, rowParams())
@@ -158,6 +167,8 @@ class SettingsActivity : Activity() {
             // Its children clipped: rows scrolled up must not draw over the title (the list's own
             // padding leaves room for the focused row's border and growth).
             setPadding(dp(Look.SAFE_SIDE), dp(Look.SAFE_TOP), dp(Look.SAFE_SIDE), 0)
+            // The list starts 8 dp into the side padding, and must draw there.
+            clipToPadding = false
         }
         column.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -186,7 +197,7 @@ class SettingsActivity : Activity() {
     }
 
     /** A row: its name and line, and a chevron where it opens a list of its own. */
-    private fun row(tag: String, title: String, line: String, chevron: Boolean = false, onClick: () -> Unit) = LinearLayout(this).apply {
+    private fun row(tag: String, title: String, line: String, chevron: Boolean = false, value: String? = null, onClick: () -> Unit) = LinearLayout(this).apply {
         this.tag = tag
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -194,7 +205,7 @@ class SettingsActivity : Activity() {
         isFocusable = true
         minimumHeight = dp(62)
         setPadding(dp(16), dp(6), dp(16), dp(6))
-        contentDescription = title
+        contentDescription = if (value == null) title else "$title, $value"
         Look.styleRow(this, card = true, focused = false)
         setOnFocusChangeListener { v, focused ->
             Look.styleRow(v, card = true, focused = focused)
@@ -209,6 +220,7 @@ class SettingsActivity : Activity() {
                 ellipsize = TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) })
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (value != null) addView(Look.text(context, value, 18f, bold = true).apply { setPadding(dp(10), 0, 0, 0) })
         if (chevron) addView(TextView(context).apply {
             text = "›"
             setTextColor(Look.DIM)
@@ -302,6 +314,7 @@ class SettingsActivity : Activity() {
         private const val TITLE = "Commercial Break² settings"
         private const val CONTROLLER = "controller"
         private const val CHOOSE = "choose"
+        private const val SHARE = "share"
         private const val UPDATES = "updates"
         private const val REPORT = "report"
 

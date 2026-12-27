@@ -35,6 +35,16 @@ class PlayerQualityTest {
     }
 
     @Test
+    fun aVersionWithoutAKeyGivesWayToTheNextLower() {
+        // Paramount+ on the onn 4K Pro: 2160p listed, no key for it in the licence.
+        assertEquals(true, NativePlayer.missingKey(listOf("Source error", "Error decrypting data: requested key has not been loaded: ERROR_DRM_NO_LICENSE")))
+        assertEquals(false, NativePlayer.missingKey(listOf(null, "Required output protections are not active")))
+        assertEquals(1440, NativePlayer.nextLower(listOf(1080, 720, 1440, 2160), failed = 2160))
+        assertEquals(1080, NativePlayer.nextLower(listOf(1080, 720, 1440, 2160), failed = 1440))
+        assertEquals(null, NativePlayer.nextLower(listOf(240, -1), failed = 240))
+    }
+
+    @Test
     fun anUnknownPageQualityIsNeverCompared() {
         assertEquals(Quality.BETTER, NativePlayer.quality(listed = 480, playable = 240, page = 0))
     }

@@ -62,16 +62,16 @@ A row appears only when it has something in it; no row ever shows an empty messa
 | Now playing card | 340 × 92 (two banners and the gap) |
 | Gap between tiles in a row | 12 |
 | Row title | 18 sp bold, white; its top is 30 above the tiles |
-| Space under each row's tiles (holds the focused tile's name) | 32 |
-| Focused tile's name | 17 sp, 10 below the tile, left-aligned with it (right-aligned with it when the tile is in the right half of the screen) |
-| First row title, page at the top | **110 from the top of the screen** with nothing in the message bar, **145** while it shows a message (the bar needs the room; UX review P1, owner 2026-12-07). Was 145 always ("rows lower") |
+| Space under each row's tiles | 24 (empty), so rows are **146** apart (30 + 92 + 24) |
+| Focused tile's name | 17 sp, **above** the tile, on the row title's line: its left edge is the tile's, but at least 16 after the end of the title, and moved left so it ends inside the right margin; it follows the tile as the row slides; cut with "…" if it can't fit. No name for the Now playing row or the Get Commercial Break² tile |
+| First row title, page at the top | **100 from the top of the screen** with nothing in the message bar, **135** while it shows a message (the bar needs the room). With 100, Favorites, Continue watching and Apps all show whole on a 540 high screen (the Apps tiles end at 514) |
 | Top bar | round buttons 44 at 12 from the top; clock 32 sp |
 | Focused tile | grows to 110%, elevation 8; outline 3 white (#FFFFFF), with a dark ring 2 (#141416, corners 5 against the outer 8) directly inside it so it shows on near-white banners; while moving: the outer ring yellow (#FFD400), same dark ring. Drawn over the banner's outer 5 (UX review section 3) |
 | Phone app icon inside its square | 48, centred |
 | Square tile icon (shortcuts, inputs, buttons) | 32, label 12 sp under it, up to 2 lines (UX review P8, was 11) |
 | Below the last row | 32 (was 20): a TV that crops its edge still leaves the last row clear (UX review P12) |
 
-Five banners make the full width exactly: 46 + 5 × 164 + 4 × 12 + 46 = 960. The focused tile's 10% growth must never touch the row title above it (that is why titles sit 30 above). At 720p the dp sizes are the same, so the layout is the same; check it.
+Five banners make the full width exactly: 46 + 5 × 164 + 4 × 12 + 46 = 960. The focused tile's 10% growth must never touch the row title or the focused name above it (that is why titles sit 30 above). At 720p the dp sizes are the same, so the layout is the same; check it.
 
 ---
 
@@ -80,7 +80,8 @@ Five banners make the full width exactly: 46 + 5 × 164 + 4 × 12 + 46 = 960. Th
 - **Left / Right:** along the row. No wrapping at either end. Left from the first tile and Right from the last tile do nothing (the same fix the top bar just got: never jump into another row).
 - **Up / Down:** to the row above or below, onto the tile whose centre is nearest horizontally. Up from the first row goes to the top bar (nearest button); Down from the top bar goes to the first row.
 - **Rows slide sideways** only as far as needed for the focused tile to show whole (as today).
-- **The page scrolls up and down:** at the top, the first row title is 110 dp down (145 while the message bar shows a message). While the focused row and its name fit on the screen with the page at the top, the page stays at the top. Otherwise the page moves so the focused row's tiles sit **246 dp** from the top of the screen (one row visible above, about one below), never past the end of the page. Smooth, about 200 ms.
+- **The page scrolls up and down:** at the top, the first row title is 100 dp down (135 while the message bar shows a message). While the focused row's grown tile fits on the screen with the page at the top, the page stays at the top. Otherwise the page moves so the focused row's tiles sit **246 dp** from the top of the screen (one row visible above, about one below), never past the end of the page. Smooth, about 200 ms.
+- **Video in the corner:** while a Commercial Break² video plays in its picture-in-picture window (Now playing has a CB² session, playing or paused), a row level with the window slides further left, so the focused tile ends left of it, and a name level with it ends left of it too. Other rows are unaffected. Android doesn't say where the window is, so the launcher keeps 266 × 140 free, 24 from the right and 24 from the bottom (`CornerWindow` in `HomeLayout.kt`): measured on the onn 4K Pro with its frame (2026-12-27), **still to measure on the Shield**. Without Notification access, or for a video that publishes no media session, the launcher can't know and nothing moves.
 - **Home:** page to the top, focus on the **first favorite** (with no favorites: the first tile of the first row under Now playing). The focus never lands on the message bar or Now playing by itself. Same after the TV wakes from sleep (today's rule, with "first CB² service" replaced by "first favorite").
 - **Back on the home screen:** if the focus isn't on the first favorite, go there and scroll to the top. If it already is, nothing. **Hold Back:** the TV's Settings panel (unchanged).
 - **Back from an app:** focus on the tile that opened it, page scrolled so it shows.
@@ -97,7 +98,7 @@ Left: Search (mic; shown only where the TV resolves the Assistant or its search 
 
 ### 5.2 Now playing
 
-**What you see:** while any app plays music or video in the background (Pandora, Spotify, a YouTube video in the background), a row titled "Now playing" at the very top: one wide card (the track's artwork, or the app's banner if there is none; the title in 18 sp bold; artist and app name in 12 sp grey; a 4 dp progress bar along the bottom in #FFD54A when the app reports position and length), then a **Pause** (or **Play**) square and a **Next** square. The card goes away when playback stops; it stays while paused. **No name under the row** for the card or its squares: the card already says the title and the app, and each square carries its own label (UX review P4).
+**What you see:** while any app plays music or video in the background (Pandora, Spotify, a YouTube video in the background), a row titled "Now playing" at the very top: one wide card (the track's artwork, or the app's banner if there is none; the title in 18 sp bold; artist and app name in 12 sp grey; a 4 dp progress bar along the bottom in #FFD54A when the app reports position and length), then a **Pause** (or **Play**) square and a **Next** square. The card goes away when playback stops; it stays while paused. **No name above** the card or its squares: the card already says the title and the app, and each square carries its own label (UX review P4).
 
 **What it does:**
 - Select on the card: opens the playing app (its launch intent, or the session's `sessionActivity` if it has one).
@@ -137,7 +138,7 @@ Left: Search (mic; shown only where the TV resolves the Assistant or its search 
 
 **What it does:**
 - Select: opens that service in Commercial Break² at that item, where it was left.
-- Hold Select: a menu with **Resume** and **Remove from Continue watching**. Removed items don't come back unless they are watched again.
+- Hold Select: a menu with **Resume**, **Remove from Continue watching** and **Hide this row** (back on in Settings, Home screen). Removed items don't come back unless they are watched again.
 
 **Where the data comes from:** only Commercial Break² can provide it (Android doesn't let a launcher read other apps' Continue watching; see section 10). Commercial Break² needs to share, per item: an id, the service, the title, a picture (a content URI or URL), position and length (or "live"), the time it was last watched, and an intent that resumes it. Proposed as part of the milestone-2 "written agreement" (a read-only content provider in CB², with change notifications). **Until CB² provides it, the row doesn't appear.** This needs work in the Commercial Break² repo too; agree the fields with it first.
 
@@ -217,27 +218,26 @@ Back returns to the home screen, focus on whatever opened All apps (the top-bar 
 
 ### 5.11 Settings (the gear)
 
-The side panel as today, items in this order, each shown only when it applies:
-1. **Show what's playing**, while the launcher doesn't have notification access (5.2 and 7.6).
-2. **Commercial Break² services** ("2 not in Favorites"), while any CB² service isn't in Favorites: a list of those services; Select adds one back at the end of Favorites.
-3. **Hidden apps**, while any app is hidden (as today).
-4. **Apps row order** ("Arranged by you. Select to sort it automatically again"), once an app was moved in the Apps row (5.5): Select puts the row back in its own order, and the item goes.
-5. **Commercial Break² settings** (as now in `SettingsActivity`: CB²'s own settings screen on 0.9.1 and newer; dimmed with "Needs Commercial Break² 0.9.1 or newer" on older; "Get Commercial Break²" when it isn't installed).
-6. **TV settings**.
-7. The launcher's version, and under it in grey (#9A9AA2, 14 sp) the line "Hold Select for options."
+The side panel, items in this order; they stay put:
+1. **Finish setting up** ("2 things left"), only while something on the first start page (7.0) is left to do. Making this the home screen stops counting once it's done, once the user has tried it, or where the TV has no way to choose.
+2. **Home screen**: **Continue watching**, **Now playing** and **TV shortcuts** (each On or Off), **Hidden apps and services** (apps to show again, and CB² services to add back to Favorites), and **Put it back to how it started** (asks first; resets favorites, order, hidden apps and the row switches; removes no app).
+3. **Commercial Break²** (CB²'s own settings screen on 0.9.1 and newer; dimmed with "Needs Commercial Break² 0.9.1 or newer" on older; "Get Commercial Break²" when it isn't installed).
+4. **TV settings**.
+5. **Help**: the remote's buttons, and how to go back to the old home screen.
+6. The launcher's version, and under it in grey (#9A9AA2, 14 sp) the line "Hold Select for options."
 
-"**Commercial Break² services**" counts only services the user removed while CB²'s first-time setup is pending (the chosen ones then show at the front of Favorites without being added, 5.3, so they aren't "not in Favorites"); once it's set up, every chosen service that isn't a favorite counts. With five or six items the panel is taller than the screen: when the last item gets the focus the panel scrolls to its end, so the version and the hint show in full.
+**Hidden apps and services** counts only services the user removed while CB²'s first-time setup is pending (the chosen ones then show at the front of Favorites without being added, 5.3); once it's set up, every chosen service that isn't a favorite counts. When the last item gets the focus the panel scrolls to its end, so the version and the hint show in full.
 
 **The hint toast** (UX review P10): the first time a tile in Favorites, Continue watching or Apps keeps the focus for about 8 s with nothing else going on, a toast says "Hold Select for options." It isn't shown during Move, with a menu or panel open, with the message bar showing, or if a key was pressed meanwhile (then it asks again 8 s later), and it is shown once, ever.
 
 ### 5.12 The message bar
 
-One place for everything the launcher needs to tell you: a bar in the space between the top bar and the first row (the space between them), 868 dp wide (margin to margin), 50 dp high, at 75 dp from the top, corners 8. Left: a 22 dp icon; then the message in 15 sp; right: at most two pill buttons (118 × 32 dp, 14 sp), the focused one white with dark text.
+One place for everything the launcher needs to tell you: a bar in the space between the top bar and the first row (the space between them), 868 dp wide (margin to margin), 50 dp high, at 68 dp from the top, corners 8. Left: a 22 dp icon; then the message in 15 sp; right: at most two pill buttons (118 × 32 dp, 14 sp), the focused one white with dark text.
 
 - **Normal** (blue-grey #26303F, blue icon): updates.
 - **Trouble** (brown #3B2B1D, orange icon): failures, no internet.
 - Only one message at a time; the newer one replaces the older.
-- The focus never moves to the bar by itself; Up from the first row reaches its buttons; Down from them goes to the first row. The rows start 110 dp down with no message and 145 dp down while one shows, because the bar sits at 75 and is 50 high. The price of the smaller gap: **a message appearing moves the rows down 35 dp, and going moves them back up** (the page is placed again each time, so the focus stays right). The Apps row gets 35 dp nearer the first screen (UX review P1, option b; owner 2026-12-07).
+- The focus never moves to the bar by itself; Up from the first row reaches its buttons; Down from them goes to the first row. The rows start 100 dp down with no message and 135 dp down while one shows, because the bar sits at 68 and is 50 high. So **a message appearing moves the rows down 35 dp, and going moves them back up** (the page is placed again each time, so the focus stays right). While a message shows, the Apps row no longer fits whole, and moving onto it scrolls the page.
 - A bar with a progress bar (a download) has no buttons.
 - Each message, its buttons and when it goes away are in section 7.
 
@@ -264,6 +264,10 @@ One place for everything the launcher needs to tell you: a bar in the space betw
 ## 7. Other situations
 
 Designed 2026-11-30 at the owner's request ("draw all the things"); pictures `outputs/design/mockups/w01…w17`, playable in the prototype with the S key. The owner asked for them but hasn't commented on each yet; show them the built versions. They cover the approved milestone-2 cards "Install Commercial Break² from the home screen", "First-time service choice, then straight back home", "Commercial Break² updates on the home screen" and "Every failure says what happened and what to do". **Where those cards say "the Commercial Break² row", read Favorites.**
+
+### 7.0 The first start page
+
+Once, on a fresh install only (never after an update): **Make this your home screen**, **Get Commercial Break²**, **Show what's playing** (each says Done once it is), and **Start watching**. Nothing on it is required; Back is Start watching. Settings' "Finish setting up" opens it again while something is left.
 
 ### 7.1 A new TV: installing Commercial Break²
 
@@ -328,6 +332,8 @@ Milestone 3. The same bar, the same two buttons, the launcher's own releases (`s
 
 ## 8. Looks
 
+- **For a screen reader,** every tile and top-bar button has a spoken name (banner tiles are only a picture): the tile's name, plus its state where it matters (hidden, not in Commercial Break² any more, downloading). What's drawn inside a tile isn't read a second time.
+
 - Background as today (#141416), no wallpaper yet (separate proposed card).
 - Row titles 18 sp bold white; the "Came with the TV" sub-title in All apps 13 sp #9A9AA2.
 - Focus ring on tiles: white 3 outside, #141416 2 inside (see section 3); no glow, no colour.
@@ -339,7 +345,7 @@ Milestone 3. The same bar, the same two buttons, the launcher's own releases (`s
 
 ## 9. What changes in today's code
 
-- `HomeActivity`: remove the Commercial Break² row; add the auto-add rule to Favorites; new rows (Now playing, Continue watching, Inputs, TV shortcuts) behind their own cards; Apps row order (section 5.5) and its All apps tile; rows start 110 dp down (145 with a message in the bar); vertical page scrolling rule (section 4); Home/Back/after-sleep focus to the first favorite; Back to the top.
+- `HomeActivity`: remove the Commercial Break² row; add the auto-add rule to Favorites; new rows (Now playing, Continue watching, Inputs, TV shortcuts) behind their own cards; Apps row order (section 5.5) and its All apps tile; rows start 100 dp down (135 with a message in the bar); vertical page scrolling rule (section 4); Home/Back/after-sleep focus to the first favorite; Back to the top.
 - `AppMenu`: side panel instead of the centred dialog; "Hide" becomes "Hide from home screen"; All apps menu gains "Show on home screen".
 - `AllAppsActivity`: "Came with the TV" split; hidden apps shown dimmed.
 - `SettingsActivity`: "Commercial Break² services" and "Show what's playing" items.

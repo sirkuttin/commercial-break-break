@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -19,6 +20,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * The media session of the app's own player ([NativePlayerActivity]): what the system's media
@@ -34,6 +36,11 @@ import com.google.common.util.concurrent.ListenableFuture
  * player is out of sight: the screen off, or the player left without picture-in-picture (see
  * [NativePlayerActivity.onStop]). Elsewhere (TVs, or the setting off) there is the session alone,
  * with no notification, and leaving the player pauses it as before.
+ *
+ * Stop is offered only while the player is in its picture-in-picture window ([smallWindow]), where
+ * it closes the player as the window's own Close does (contract 3, the launcher's Close). Elsewhere
+ * the session doesn't offer it and a Stop does nothing: a bare stop would leave a frozen player.
+ * TVs only: on a phone the session has the player as it is (see [sessionPlayer]).
  *
  * It also waits for the sleep timer ([SleepTimer]), as each service's screen does: the player is in
  * a task of its own, and the service's screen may be gone meanwhile.
@@ -53,6 +60,20 @@ class NativePlayerSession(
     private var session: MediaSession? = null
     private var released = false
     private val handler = Handler(Looper.getMainLooper())
+
+    /** The session's Stop: only in the small window. */
+    private val windowStop = WindowStop {
+        Cb2Log.i(TAG, "its small window closed, Stop from the media session")
+        close()
+    }
+    /** The session's view of the current player (see [WindowPlayer]). */
+    private var shownPlayer: WindowPlayer? = null
+
+    /** The player went into its small window, or out of it: Stop is offered, or isn't. */
+    fun smallWindow(small: Boolean) {
+        windowStop.small = small
+        shownPlayer?.commandsChanged()
+    }
 
     /** When the sleep timer this player waits for goes off. */
     private var sleepAt = 0L
@@ -76,12 +97,13 @@ class NativePlayerSession(
                 if (isPlaying && !released) BackgroundPlay.askForNotifications(activity)
             }
         })
+        val shown: Player = sessionPlayer(tv, player) { WindowPlayer(player).also { shownPlayer = it } }
         session?.let {
-            it.player = player
+            it.player = shown
             return
         }
         val built = runCatching {
-            MediaSession.Builder(activity.applicationContext, player)
+            MediaSession.Builder(activity.applicationContext, shown)
                 .setId(SESSION_ID)
                 .setSessionActivity(PendingIntent.getActivity(activity, 0, resumeIntent(activity),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
@@ -102,8 +124,47 @@ class NativePlayerSession(
         SleepTimer.prefs(activity).unregisterOnSharedPreferenceChangeListener(sleepTimerChanged)
         val s = session ?: return
         session = null
+        shownPlayer = null
         NativePlaybackService.stop(s)
         s.release()
+    }
+
+    /**
+     * The player as the session sees it: Stop is among its commands only in the small window, and
+     * closes the player there instead of stopping it. Every Stop comes through here: a controller's
+     * transportControls.stop() and a Stop key handed to the session alike.
+     */
+    private inner class WindowPlayer(player: Player) : ForwardingPlayer(player) {
+        private val listeners = CopyOnWriteArrayList<Player.Listener>()
+
+        override fun addListener(listener: Player.Listener) {
+            super.addListener(listener)
+            listeners.add(listener)
+        }
+
+        override fun removeListener(listener: Player.Listener) {
+            super.removeListener(listener)
+            listeners.remove(listener)
+        }
+
+        override fun getAvailableCommands(): Player.Commands {
+            val commands = super.getAvailableCommands()
+            return if (windowStop.small) commands else commands.buildUpon().remove(Player.COMMAND_STOP).build()
+        }
+
+        override fun isCommandAvailable(command: Int): Boolean =
+            (command != Player.COMMAND_STOP || windowStop.small) && super.isCommandAvailable(command)
+
+        /** Posted: closing releases the session, which is in the middle of handing this Stop over. */
+        override fun stop() {
+            handler.post { if (!released) windowStop.stop() }
+        }
+
+        /** Tells the session to read the commands again. */
+        fun commandsChanged() {
+            val commands = availableCommands
+            listeners.forEach { it.onAvailableCommandsChanged(commands) }
+        }
     }
 
     private inner class Callback : MediaSession.Callback {
@@ -174,6 +235,15 @@ class NativePlayerSession(
         if (action == SleepTimer.CLOSE) close() else session?.player?.pause()
     }
 
+    /** What Stop does: closes the small window, and nothing while the player isn't in one. */
+    class WindowStop(private val close: () -> Unit) {
+        var small = false
+
+        fun stop() {
+            if (small) close()
+        }
+    }
+
     companion object {
         private const val TAG = "CB2player"
         const val BACKGROUND_PLAY = "phone.backgroundPlay"
@@ -226,3 +296,10 @@ class NativePlayerSession(
         }
     }
 }
+
+/**
+ * What the session is handed: on a TV the [guarded] player (Stop only in the small window, for the
+ * launcher), on a phone the [plain] one, whose notification stops it when swiped away. Outside the
+ * class so that it can be tested off a device.
+ */
+internal fun <T> sessionPlayer(tv: Boolean, plain: T, guarded: () -> T): T = if (tv) guarded() else plain

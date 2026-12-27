@@ -146,8 +146,10 @@ class AllAppsActivity : Activity() {
         if (!hidden) return make(named(tile.label))
         val card = make(named("${tile.label} (hidden from the home screen)")) as FrameLayout
         card.getChildAt(0).alpha = 0.35f
+        card.contentDescription = "${tile.label}, hidden from the home screen"
         card.addView(TextView(this).apply {
             text = "Hidden"
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // the card's description says it
             setTextColor(Color.WHITE)
             textSize = 11f
             setPadding(views.dp(8), views.dp(2), views.dp(8), views.dp(2))

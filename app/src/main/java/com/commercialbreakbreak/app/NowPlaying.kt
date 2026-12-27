@@ -53,6 +53,9 @@ import java.util.concurrent.Executors
  * the page ignored came round again without end. Any other media key (a headset's button) and every
  * one with the screen out of sight (another app or the launcher in front) gets the session's usual
  * handling: play/pause, play, pause and next act on the page.
+ *
+ * In the small window only, the session also offers Stop ([Hold.stopAction], the launcher's Close,
+ * contract 3): it closes the window ([closeWindow]), as the TV's own menu does.
  */
 class NowPlaying(
     private val activity: Activity,
@@ -171,6 +174,23 @@ class NowPlaying(
         var away = false
             private set
         private var shownAt = Long.MIN_VALUE / 2
+        /** True while the screen is in its picture-in-picture window (see [smallWindow]). */
+        var small = false
+            private set
+
+        /** Stop is offered, and does anything, only in the small window: [PlaybackState.ACTION_STOP] then, else nothing. */
+        val stopAction: Long get() = if (small) PlaybackState.ACTION_STOP else 0L
+
+        /** The screen went into its picture-in-picture window: on screen, and Stop is offered. */
+        fun smallWindow(at: Long) {
+            shown(at)
+            small = true
+        }
+
+        /** The screen is out of the small window (expanded, or closed): no Stop. */
+        fun outOfSmallWindow() {
+            small = false
+        }
 
         fun report(report: Report, at: Long) {
             latest = report
@@ -194,12 +214,14 @@ class NowPlaying(
         fun gone(at: Long) {
             left(at)
             away = true
+            small = false
         }
 
         /** The screen is in front again, or in the small window (picture-in-picture). */
         fun shown(at: Long) {
             front = true
             away = false
+            small = false
             shownAt = at
             if (latest?.active == true) stoppedAt = -1
         }
@@ -300,6 +322,9 @@ class NowPlaying(
     /** Told after each report from the page (the screen's picture-in-picture follows what plays). */
     var changed: (() -> Unit)? = null
 
+    /** Closes the screen's small window: the session's Stop (see [Hold.stopAction]). */
+    var closeWindow: (() -> Unit)? = null
+
     /** Keeps the launcher's Continue watching list up to date with what the page plays (see [ContinueWatching]). */
     var tracker: ContinueWatching.Tracker? = null
 
@@ -381,8 +406,14 @@ class NowPlaying(
 
     /** The service's screen went into its picture-in-picture window: what plays counts as on screen. */
     fun screenSmall() {
-        hold.shown(SystemClock.elapsedRealtime())
+        hold.smallWindow(SystemClock.elapsedRealtime())
         playAskedAt = 0
+        show()
+    }
+
+    /** The screen is out of the small window: Stop is no longer offered. */
+    fun screenNotSmall() {
+        hold.outOfSmallWindow()
         show()
     }
 
@@ -459,7 +490,7 @@ class NowPlaying(
         val position = if (now.live) PlaybackState.PLAYBACK_POSITION_UNKNOWN else (now.position * 1000).toLong()
         session.setPlaybackState(
             PlaybackState.Builder()
-                .setActions(now.actions)
+                .setActions(now.actions or hold.stopAction)
                 .setState(now.playbackState, position, if (now.state == Report.PLAYING) now.rate.toFloat() else 0f, reportedAt)
                 .build(),
         )
@@ -497,6 +528,11 @@ class NowPlaying(
         }
 
         override fun onSeekTo(pos: Long) = command("seek", pos / 1000.0)
+
+        /** The launcher's Close, or a Stop key handed to the session: only in the small window. */
+        override fun onStop() {
+            if (hold.small) closeWindow?.invoke()
+        }
 
         override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
             // A key the screen just offered the page, which WebView passes on to Android when the page

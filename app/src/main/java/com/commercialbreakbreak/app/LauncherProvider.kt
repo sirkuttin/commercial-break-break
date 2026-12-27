@@ -8,6 +8,7 @@ import android.content.UriMatcher
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Binder
 
 /**
  * The TV services and the user's choice of them, for the Commercial Break launcher (contract 1, see
@@ -17,9 +18,10 @@ import android.net.Uri
  * columns [CONTINUE_COLUMNS].
  *
  * Exported without a permission: the launcher is signed with another key, so a signature permission
- * can't let it in, and nothing here is private (which services exist, which are ticked, whether the
- * first-run question was answered), except that Continue watching's titles say what was watched
- * (see docs/development.md, Continue watching, Privacy). Read-only: inserting, updating and deleting throw, so no other app
+ * can't let it in. Nothing in /services is private (which services exist, which are ticked, whether
+ * the first-run question was answered), so any app may read it. /continue says what was watched, so
+ * only the launcher and CB² get its rows ([ContinueWatching.mayRead]; anyone else gets none, and
+ * no error). Read-only: inserting, updating and deleting throw, so no other app
  * can change the choice. Each query reads the picker's preferences (in memory after the first read)
  * and the activities' labels, nothing more, so it is cheap, and safe on a phone too, where it lists
  * the same TV services with the TV choice (no phone screen sets it, so there they are all ticked and
@@ -36,7 +38,8 @@ class LauncherProvider : ContentProvider() {
         val context = context ?: return null
         return when (matcher(context).match(uri)) {
             SERVICES -> services(context)
-            CONTINUE -> continueWatching(context)
+            // Binder.getCallingUid: who is asking, as Android knows it (this is the binder thread).
+            CONTINUE -> continueWatching(context, ContinueWatching.mayRead(context, Binder.getCallingUid()))
             else -> null
         }
     }
@@ -65,9 +68,10 @@ class LauncherProvider : ContentProvider() {
     /**
      * What was watched, newest first ([ContinueWatching.listed]), with the columns [CONTINUE_COLUMNS]
      * (contract 2). A title with no screen to open it (a service CB² has no tile for) is left out.
+     * A caller that may not read it ([mayRead] false) gets the columns and no rows.
      */
-    private fun continueWatching(context: Context): Cursor {
-        val rows = ContinueWatching.listed(ContinueWatching.store(context).load())
+    private fun continueWatching(context: Context, mayRead: Boolean): Cursor {
+        val rows = if (mayRead) ContinueWatching.listed(ContinueWatching.store(context).load()) else emptyList()
         val cursor = MatrixCursor(CONTINUE_COLUMNS, rows.size)
         for (item in rows) {
             val intent = ContinueWatching.intentUri(context, item) ?: continue

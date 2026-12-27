@@ -10,9 +10,11 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import kotlin.math.ceil
 
 /**
  * The home screen's sizes, in dp on a 960 × 540 dp screen (home-screen spec, section 3). Five
@@ -24,19 +26,17 @@ object HomeSizes {
     const val SQUARE = 92 // phone apps (and Inputs, TV shortcuts) are 92 × 92
     const val GAP = 12 // between tiles
     const val TITLE_SPACE = 30 // from a row title's top to its tiles
-    // Under the tiles, for the focused tile's name. The spec says 32, which put the name right on
-    // the next row's title; the owner agreed to 16 more on the Shield (2026-11-30).
-    const val NAME_SPACE = 48
-    const val NAME_DROP = 10 // from the tile's bottom to its name
-    // The first row title's top, with the page at the top. 145 was the owner's "rows lower" and
-    // is still what the page uses while the message bar shows something: the bar sits at
-    // MessageBar.TOP (75) and is MessageBar.HEIGHT (50) high, so it needs the 145. With nothing to
-    // say the header is only 110, which lifts every row 35 dp and brings the Apps row (about
-    // 515 to 607 dp at 145, on a 540 dp screen) much nearer the first screen (UX review P1,
-    // option b; the owner approved it 2026-12-07). The price: the bar appearing or going moves the
-    // rows by 35 dp (spec 5.12). Use [firstTitle], never these two directly.
-    const val FIRST_TITLE = 110
-    const val FIRST_TITLE_WITH_BAR = 145
+    // Under the tiles: only air. The focused tile's name is on the row's title line, above the
+    // tiles, so rows are 146 apart and Favorites, Continue watching and Apps all show whole on the
+    // first screen (the last tiles end at 514 of 540).
+    const val NAME_SPACE = 24
+    const val NAME_GAP = 16 // at least this between a row's title and the focused tile's name
+    // The first row title's top, with the page at the top: 100, or 135 while the message bar shows
+    // something (it sits at MessageBar.TOP, 68, and is MessageBar.HEIGHT, 50, high). So the bar
+    // appearing or going moves the rows by 35 dp (spec 5.12). Use [firstTitle], never these two
+    // directly.
+    const val FIRST_TITLE = 100
+    const val FIRST_TITLE_WITH_BAR = 135
 
     /** The header's height for the page: [FIRST_TITLE_WITH_BAR] while a message shows, else [FIRST_TITLE]. */
     fun firstTitle(messageShowing: Boolean) = if (messageShowing) FIRST_TITLE_WITH_BAR else FIRST_TITLE
@@ -47,8 +47,8 @@ object HomeSizes {
 /**
  * The home screen's page: the top bar and the rows, scrolling up and down only when told to
  * ([slideTo]). Android's own scrolling (towards the focus, on a layout change) is switched off:
- * HomeActivity decides where the page sits (spec section 4: at the top while the focused row fits,
- * otherwise with its tiles 246 dp down).
+ * HomeActivity decides where the page sits (spec section 4: at the top while the focused tile
+ * fits, otherwise with its row's tiles 246 dp down).
  */
 class HomePage(context: Context) : ScrollView(context) {
     private var slide: ValueAnimator? = null
@@ -82,9 +82,9 @@ class HomePage(context: Context) : ScrollView(context) {
 }
 
 /**
- * One row of the home screen: its title, its tiles in a [TileViews.Row] that slides sideways, and
- * the line under it that shows the focused tile's name. [key] tells the same row apart across
- * rebuilds ("favorites"), so the focus and the row's place survive one.
+ * One row of the home screen: its title line, which also shows the focused tile's name above the
+ * tile, and its tiles in a [TileViews.Row] that slides sideways. [key] tells the same row apart
+ * across rebuilds ("favorites"), so the focus and the row's place survive one.
  */
 class HomeLine(context: Context, private val views: TileViews, val key: String, title: String) {
 
@@ -92,21 +92,25 @@ class HomeLine(context: Context, private val views: TileViews, val key: String, 
     private val strip = LinearLayout(context)
     private val name = TextView(context)
     private val caption = TextView(context) // grey, after the title
+    private val heading = TextView(context)
+
+    /** Where the focused tile's name must end (px from the screen's left); null: the margin. */
+    var nameLimit: Int? = null
 
     /** The tiles, left to right: each is the focusable view itself. */
     var tiles: List<View> = emptyList()
         private set
 
-    /** The whole row: title, tiles and the name line. Nothing clips a focused tile as it grows. */
+    /** The whole row: title line, tiles and the space under them. Nothing clips a focused tile as it grows. */
     val view: LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         clipChildren = false
         clipToPadding = false
-        addView(LinearLayout(context).apply {
+        val titleLine = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             clipChildren = false
             setPadding(views.dp(HomeSizes.MARGIN), 0, views.dp(HomeSizes.MARGIN), 0)
-            addView(TextView(context).apply {
+            addView(heading.apply {
                 text = title
                 setTextColor(Color.WHITE)
                 textSize = 18f
@@ -124,6 +128,20 @@ class HomeLine(context: Context, private val views: TileViews, val key: String, 
                 ellipsize = TextUtils.TruncateAt.END
                 visibility = View.GONE
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = views.dp(16) })
+        }
+        addView(FrameLayout(context).apply {
+            clipChildren = false
+            addView(titleLine, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            // Placed by [placeName]: above the focused tile, on the title's line.
+            addView(name.apply {
+                setTextColor(Color.WHITE)
+                textSize = 17f
+                includeFontPadding = false
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                // The focused tile says its own name to a screen reader.
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.LEFT))
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, views.dp(HomeSizes.TITLE_SPACE)))
         addView(row.apply {
             clipChildren = false
@@ -136,13 +154,7 @@ class HomeLine(context: Context, private val views: TileViews, val key: String, 
                 clipToPadding = false
             })
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        addView(name.apply {
-            setTextColor(Color.WHITE)
-            textSize = 17f
-            includeFontPadding = false
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, views.dp(HomeSizes.NAME_SPACE)))
+        addView(View(context), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, views.dp(HomeSizes.NAME_SPACE)))
     }
 
     /** Where the tiles' top is on the page, in px. */
@@ -171,32 +183,38 @@ class HomeLine(context: Context, private val views: TileViews, val key: String, 
         cards.lastOrNull()?.let { it.nextFocusRightId = it.id }
     }
 
-    /** A tile's focus listener that shows [text] under the row while the tile has the focus. */
+    /**
+     * A tile's focus listener that shows [text] above the tile while it has the focus. While a name
+     * shows, the row's caption is hidden, so the two never overlap.
+     */
     fun named(text: String): (Boolean) -> Unit = { hasFocus ->
         if (hasFocus) {
-            name.text = text
+            show(text)
             tiles.firstOrNull { it.isFocused }?.let { placeName(it) }
-        } else if (name.text == text) {
-            name.text = ""
+        } else if (name.text.toString() == text) {
+            show("")
         }
     }
 
+    private fun show(text: String) {
+        name.text = text
+        if (caption.visibility != View.GONE) caption.visibility = if (text.isEmpty()) View.VISIBLE else View.INVISIBLE
+    }
+
     /**
-     * Lines the name up with [tile] where the tile will be once the row has slid: 10 dp under it,
-     * starting at its left edge, or ending at its right edge when it's in the right half of the
-     * screen (so a long name never runs off the screen).
+     * Puts the name on the title line, above [tile] where the tile will be once the row has slid
+     * (see [HomeLayout.namePlace]).
      */
     fun placeName(tile: View) {
         val width = view.width
         if (width == 0) return // not laid out yet: HomeActivity places it again after the layout
-        val (left, right) = row.placeOf(tile)
-        val top = views.dp(HomeSizes.NAME_DROP)
-        if ((left + right) / 2 > width / 2) {
-            name.gravity = Gravity.END or Gravity.TOP
-            name.setPadding(views.dp(HomeSizes.MARGIN) / 2, top, (width - right).coerceAtLeast(0), 0)
-        } else {
-            name.gravity = Gravity.START or Gravity.TOP
-            name.setPadding(left.coerceAtLeast(0), top, views.dp(HomeSizes.MARGIN) / 2, 0)
-        }
+        val (left, _) = row.placeOf(tile)
+        val wanted = ceil(name.paint.measureText(name.text.toString())).toInt()
+        val place = HomeLayout.namePlace(left, heading.right, views.dp(HomeSizes.NAME_GAP), wanted,
+            nameLimit ?: (width - views.dp(HomeSizes.MARGIN)))
+        name.maxWidth = place.width
+        name.translationX = place.left.toFloat()
+        // On the title's baseline.
+        name.translationY = (heading.baseline + name.paint.fontMetricsInt.ascent).toFloat()
     }
 }

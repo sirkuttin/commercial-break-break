@@ -16,6 +16,14 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Whether this is the home app, and the TV's screen for choosing one (see SetupActivity.kt). -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.HOME_SETTINGS" />
+        </intent>
         <!-- The top bar's Search and notifications (see TopBar.kt). -->
         <intent>
             <action android:name="android.intent.action.ASSIST" />
@@ -27,6 +35,12 @@
             <action android:name="com.android.tv.action.OPEN_NOTIFICATIONS_PANEL" />
         </intent>
         <provider android:authorities="com.android.tv.notifications.NotificationContentProvider" />
+        <!-- The Home button on Google TV (HomeButton.kt, debug builds only for now): the settings
+             screen where its service is switched on. Google's home screens are found by the HOME
+             query above. -->
+        <intent>
+            <action android:name="android.settings.ACCESSIBILITY_SETTINGS" />
+        </intent>
         <!-- The TV's settings screens the TV shortcuts open (see TvShortcuts.kt), and Notification
              access for Now playing (see NowPlaying.kt): a shortcut or the Settings item only shows
              where its screen exists, which Android 11+ only tells about screens listed here. -->
@@ -109,6 +123,13 @@
         <activity
             android:name=".SettingsActivity"
             android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen"
+            android:screenOrientation="landscape"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
+        <!-- The first start page, and Settings' "Finish setting up". -->
+        <activity
+            android:name=".SetupActivity"
             android:screenOrientation="landscape"
             android:excludeFromRecents="true"
             android:exported="false" />

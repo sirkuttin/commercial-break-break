@@ -1062,6 +1062,15 @@ test("now-playing: Paramount+'s trailer behind a show's page, with its sound, is
   assert.equal(other.p.posted.cb2NowPlaying.length, 0);
 });
 
+test("now-playing: Tubi's preview of the title in focus, with its sound, isn't playing", async () => {
+  // As seen on the onn: a browse screen plays a short preview, and Home made a corner window of it.
+  const { p, video } = await nowPlayingPage("https://ott-firetv-hyb.tubitv.com/", "Tubi",
+    '<div><video src="https://video-preview-lb.example.com/a/b.mp4"></video></div>');
+  await video.play();
+  await p.clock.advance(2000);
+  assert.equal(p.posted.cb2NowPlaying.length, 0, "nothing reported for a preview");
+});
+
 test("now-playing: what opens the title again, where the page has an address of its own", async () => {
   // YouTube: the video's id, opened by the TV interface from ?v=. A Short loops: nothing to come back to.
   const yt = await nowPlayingPage("https://www.youtube.com/tv#/watch?v=aqz-KE-bpKQ", "YouTube",
@@ -1529,6 +1538,20 @@ test("picture-only: a pause the page makes as the window shrinks is undone; a la
   await p.clock.advance(5000);
   video.pause(); // the user's pause, from the remote's media key
   assert.equal(video.paused, true);
+});
+
+test("picture-only: Pause from the launcher just after the window shrinks stays paused", async () => {
+  const { p, pip, video } = await pictureOnlyPage();
+  p.run(script("now-playing.js"));
+  await video.play();
+  pip(true);
+  await p.clock.advance(1800);
+  p.window.cb2NowPlaying.send(JSON.stringify({ action: "pause" }));
+  await p.clock.advance(100);
+  assert.equal(video.paused, true, "one press is enough");
+  p.window.cb2NowPlaying.send(JSON.stringify({ action: "play" }));
+  await p.clock.advance(100);
+  assert.equal(video.paused, false);
 });
 
 test("picture-only: another video that starts (an ad, the next episode) takes over", async () => {

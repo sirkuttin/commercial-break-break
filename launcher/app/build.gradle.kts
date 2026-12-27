@@ -31,6 +31,19 @@ android {
         (findProperty("testVersion") as String?)?.let { versionName = it }
         (findProperty("testVersionCode") as String?)?.let { versionCode = it.toInt() }
         // No native code, so one APK runs on every TV, 64-bit and 32-bit ARM alike.
+
+        // What the TV's accessibility settings say about the Home button's service.
+        resValue("string", "home_button_description",
+            "Opens Commercial Break Launcher when you press Home. It never reads what is on your screen.")
+    }
+
+    buildFeatures {
+        resValues = true
+    }
+
+    // Unit tests run off a device: Android's own classes answer with nothing instead of throwing.
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
 
     // Release signing: the keystore and its passwords come from local.properties
@@ -68,4 +81,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    // Android has org.json built in; off a device the tests need a real one.
+    testImplementation("org.json:json:20250517")
 }

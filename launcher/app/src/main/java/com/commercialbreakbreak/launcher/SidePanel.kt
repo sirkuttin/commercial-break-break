@@ -39,11 +39,11 @@ class SidePanel(private val activity: Activity, private val dim: Boolean = true)
      * Shows the panel: [picture] (a tile's banner, or its icon when [banner] is false) and
      * [title] at the top, then [text] (an explanation, if any; it may have bold parts) and
      * [code] (a command to type on a computer, in a dark box), then [items], the focus on the
-     * first. [onBack] runs when Back closes it (not when an item does).
+     * [focus]th (the first, unless said). [onBack] runs when Back closes it (not when an item does).
      */
     fun show(
         title: String, picture: Drawable?, banner: Boolean, items: List<Item>, onBack: (() -> Unit)? = null,
-        text: CharSequence? = null, code: String? = null,
+        text: CharSequence? = null, code: String? = null, focus: Int = 0,
     ) {
         val dialog = PanelDialog(activity)
         // The header (picture with the name beside it) stays put; only what's under it scrolls.
@@ -66,7 +66,7 @@ class SidePanel(private val activity: Activity, private val dim: Boolean = true)
             clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         }
         if (onBack != null) dialog.setOnCancelListener { onBack() }
-        dialog.setOnShowListener { rows.firstOrNull()?.requestFocus() }
+        dialog.setOnShowListener { (rows.getOrNull(focus) ?: rows.firstOrNull())?.requestFocus() }
         dialog.show()
     }
 

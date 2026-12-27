@@ -12,8 +12,10 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Phones: the hub's guide link opens in the default browser (PhoneHomeActivity.openGuide), which
-         Android only names to apps that say they look for browsers. -->
+         Android only names to apps that say they look for browsers. And the Commercial Break launcher,
+         whose signature LauncherProvider checks before it gives it Continue watching. -->
     <queries>
+        <package android:name="com.commercialbreakbreak.launcher" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />
@@ -50,9 +52,11 @@
         <!-- The agreement with the Commercial Break launcher this version keeps (docs/development.md,
              For launchers): the "tv" meta-data on the TV services, the services list
              (LauncherProvider), the setup screen (LauncherSetupActivity) and SettingsEntry, and
-             since 2 the Continue watching list (LauncherProvider's /continue, ContinueWatching).
+             since 2 the Continue watching list (LauncherProvider's /continue, ContinueWatching), and
+             since 3 Stop from a video's media session while it is in its small window (the
+             launcher's Close; NowPlaying, NativePlayerSession).
              An integer; changing any of them means raising it, with the launcher. -->
-        <meta-data android:name="com.commercialbreakbreak.contract" android:value="2" />
+        <meta-data android:name="com.commercialbreakbreak.contract" android:value="3" />
 
         <!-- The app's only home-screen tile: launchers like Projectivy show one tile per app, so the
              services are picked inside the app. singleTask so returning to it never stacks pickers. -->
@@ -320,9 +324,9 @@
         <!-- The services and the user's choice of them, read-only, for the launcher (contract 1,
              LauncherProvider): content://com.commercialbreakbreak.app.launcher/services, and since
              contract 2 what was watched, .../continue (titles, pictures and places only).
-             Exported with no permission: the launcher has another signing key, and nothing in the
-             services list is private; the titles in .../continue say what was watched (titles,
-             pictures and places only, see docs/development.md, Continue watching, Privacy).
+             Exported with no permission: the launcher has another signing key. Nothing in the
+             services list is private; .../continue answers only the launcher (by its signature)
+             and the app itself (see docs/development.md, Continue watching, Privacy).
              The newUser build's authority ends .test.launcher (two apps can't share one). -->
         <provider
             android:name=".LauncherProvider"
