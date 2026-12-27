@@ -300,6 +300,7 @@ abstract class ServiceActivity : Activity() {
                 changed = { pipFollow() }
                 tracker = ContinueWatching.tracker(applicationContext, service.id, serviceName())
                 resumed = { resumeDone() }
+                closeWindow = { closeSmallWindow("its small window closed, Stop from the media session") }
             }
             pipSupported = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
             watchPip()
@@ -1170,6 +1171,7 @@ abstract class ServiceActivity : Activity() {
             nothingPlaysPending = false
             hints?.visibility = View.VISIBLE
             pictureOnly(false)
+            nowPlaying?.screenNotSmall()
         }
         pipParamsSet = null
         pipFollow()
@@ -1177,12 +1179,15 @@ abstract class ServiceActivity : Activity() {
 
     /**
      * The small window closes for another CB² video (another service's screen or page, the app's
-     * player; see [ServicePip.meeting]) or after nothing has played in it for a while: its video
-     * stops, its session ends, and the screen closes, as the app's player's small window does.
+     * player; see [ServicePip.meeting]), after nothing has played in it for a while, or for the
+     * session's Stop (the launcher's Close): its video stops, its session ends, and the screen
+     * closes, as the app's player's small window does and as the TV's own Close leaves it. Nothing
+     * is opened.
      */
-    private fun closeSmallWindow() {
+    private fun closeSmallWindow(why: String = "its small window closed for another video") {
         if (!inPip || isFinishing || isDestroyed) return
-        nowPlaying?.screenGone("its small window closed for another video")
+        ServicePip.closed(closeSmall)
+        nowPlaying?.screenGone(why)
         finish()
     }
 

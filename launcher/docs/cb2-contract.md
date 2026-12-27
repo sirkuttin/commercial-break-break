@@ -44,7 +44,8 @@ What Commercial Break² (CB², package `com.commercialbreakbreak.app`, repo `C:\
 ## 7. Continue watching (contract 2, since CB² 0.9.4)
 
 - Application meta-data `com.commercialbreakbreak.contract` = `2` (CB² then also keeps everything in sections 1 to 6). With contract 1 or less the launcher shows no Continue watching row.
-- `content://com.commercialbreakbreak.app.launcher/continue` (same provider, same rules: exported, no permission, read-only): what the user was watching in CB²'s services, newest first, one row per title or video, at most about 20 (the launcher shows 10). Columns:
+- **Who may read it** (from the CB² release that ships contract 3): only CB² itself and the package `com.commercialbreakbreak.launcher` signed with the launcher's release certificate (SHA-256 `LAUNCHER_CERT` in `Cb2Installer.kt`, anywhere in its signing history on Android 9+). A debuggable CB² also answers that package signed with CB²'s own certificate, and adb's shell. Anyone else gets the columns and **no rows**, with no error, so a developer launcher (debug key) reading a release CB² shows no Continue watching. CB²'s setting "Share what I watch with the launcher" (on by default) off gives everyone an empty list; CB² calls `notifyChange` when it changes. An empty list for either reason is like nothing watched; `/services` stays open to any app.
+- `content://com.commercialbreakbreak.app.launcher/continue` (same provider: exported, no permission, read-only): what the user was watching in CB²'s services, newest first, one row per title or video, at most about 20 (the launcher shows 10). Columns:
   - `id` (String: stable and unique per title or video; the launcher remembers removals by it)
   - `service` (String: `tubi`, …)
   - `title` (String: the show or video; for an episode, the show's name and the episode, as CB² would say it)
@@ -58,15 +59,15 @@ What Commercial Break² (CB², package `com.commercialbreakbreak.app`, repo `C:\
 - **Removal is the launcher's**, since the provider is read-only: Hold Select, "Remove from Continue watching", remembers the item's `id` and its `last_watched`. The item stays away until CB² reports a later `last_watched` (it was watched again). The launcher forgets removals for ids that are no longer listed.
 - A resumed item opens full screen like any CB² service; the launcher's Now playing card follows from section 6 as usual.
 
-## 8. Close from the launcher (contract 3, proposed: CB² doesn't provide it yet)
+## 8. Close from the launcher (contract 3; built in CB², ships with its next release)
 
 Owner, 2026-12-07. The launcher's Now playing card is the picture-in-picture window's remote; on the Shield, double-pressing Home (Google TV's way to the window's Close) is NVIDIA's own shortcut, which the owner keeps.
 
 - Application meta-data `com.commercialbreakbreak.contract` = `3`, raised by CB² in the release that ships this (CB² then also keeps everything in sections 1 to 7).
 - While a service's video is in its picture-in-picture window (the web page's session in `ServiceActivity`/`NowPlaying.kt`, or CB²'s own player's, `NativePlayerActivity`/`NativePlayerSession`), its session also advertises `ACTION_STOP`, and `onStop` (`transportControls.stop()`) closes the window and ends the session, exactly as when the user closes the window from the TV's picture-in-picture menu (logged as "its small window closed"); nothing is opened.
-- Out of the window (full screen) the session doesn't advertise STOP, or treats it as doing nothing; never a bare stop of the player that leaves it open.
+- Out of the window (full screen) the session doesn't advertise STOP, and a Stop sent anyway does nothing; never a bare stop of the player that leaves it open.
 - The remote's media keys are unchanged: on CB²'s screen they still go to the page as pressed.
-- **The launcher:** a Close square on the card only with contract 3 or later **and** a CB² session that advertises STOP. With contract 2 or older, no Close, even if a session advertises STOP: CB²'s own player's Media3 session may already do so, and there Stop only stops the player, leaving a frozen window.
+- **The launcher:** a Close square on the card only with contract 3 or later **and** a CB² session that advertises STOP. With contract 2 or older, no Close, even if a session advertises STOP: before contract 3, CB²'s own player's Media3 session advertises it (full screen too), and there Stop only stops the player, leaving a frozen window.
 - Asked of CB² in [cb2-close-pip-task.md](cb2-close-pip-task.md).
 
 ## How the launcher uses it

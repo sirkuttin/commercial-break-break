@@ -726,6 +726,8 @@ class NativePlayerActivity : Activity() {
     override fun onResume() {
         super.onResume()
         userLeft = false
+        // Back full screen from a window only [pipCheck] knew of, should Android not say so.
+        if (pipRecovered && !isInPictureInPictureMode) pipModeChanged(false)
         if (!inPip) NativePlayer.bringBack = null
         if (touch && ::playerView.isInitialized) fullScreen()
         // One CB² video at a time: a service's page in picture-in-picture closes for the player.
@@ -805,9 +807,26 @@ class NativePlayerActivity : Activity() {
     private fun enterPip(): Boolean {
         if (!pipSupported || !started || closing) return false
         closeSheet()
-        return runCatching { enterPictureInPictureMode(pipParams()) }
+        val entered = runCatching { enterPictureInPictureMode(pipParams()) }
             .onFailure { Cb2Log.w(TAG, "picture-in-picture refused: $it") }.getOrDefault(false)
+        if (entered && !touch) handler.postDelayed(pipCheck, PIP_CHECK_MS)
+        return entered
     }
+
+    /**
+     * Android said yes to [enterPip] but may never call [onPictureInPictureModeChanged] (seen on
+     * the Shield with a service's page, see ServiceActivity.pipCheck): the session would then offer
+     * no Stop. Checked a moment later, and handled as the callback would be. TVs only.
+     */
+    private val pipCheck = Runnable {
+        if (!closing && !inPip && isInPictureInPictureMode) {
+            Cb2Log.i(TAG, "in picture-in-picture without Android saying so; handled as if it had")
+            pipRecovered = true
+            pipModeChanged(true)
+        }
+    }
+    /** [pipCheck] found the window: Android may not say when it goes either (see [onResume]). */
+    private var pipRecovered = false
 
     private fun pipParams(): PictureInPictureParams {
         val size = player?.videoSize
@@ -875,7 +894,16 @@ class NativePlayerActivity : Activity() {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pipModeChanged(isInPictureInPictureMode)
+    }
+
+    /** The player went into the small window or out of it (from Android's callback, or [pipCheck]). */
+    private fun pipModeChanged(isInPictureInPictureMode: Boolean) {
+        handler.removeCallbacks(pipCheck)
+        if (isInPictureInPictureMode && inPip) return // the late callback after pipCheck
         inPip = isInPictureInPictureMode
+        if (!inPip) pipRecovered = false
+        if (::media.isInitialized) media.smallWindow(inPip)
         Cb2Log.i(TAG, (if (inPip) "into" else "out of") + " picture-in-picture, " +
             (if (player?.isPlaying == true) "playing" else "not playing (state ${player?.playbackState})"))
         if (inPip) {
@@ -1587,6 +1615,8 @@ class NativePlayerActivity : Activity() {
         const val TEXT = "text"
         const val AUDIO = "audio"
         const val OFF = "off"
+        /** How long after Android said yes to picture-in-picture [pipCheck] looks. */
+        const val PIP_CHECK_MS = 1000L
         const val PIP_ACTION = "com.commercialbreakbreak.app.PLAYER_PLAY_PAUSE"
     }
 }
