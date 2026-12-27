@@ -20,6 +20,15 @@ The milestone-2 cards below are designed in [the home-screen spec](design/home-s
 ### Close the corner window from Now playing
 *Milestone 2.* **What you'd see:** while a Commercial Break² video plays in its corner window, the Now playing row gets a fourth square after Pause and Next: **Close** (an ✕). Select on it closes the corner window, the video stops, and the card goes; the focus moves down to Favorites. CB²'s screen isn't opened. **Why:** the card is the corner window's remote. Google TV offers the window's Full screen, Close and Pause by double-pressing Home, but on the Shield double-press Home is NVIDIA's own shortcut, which the owner wants to keep; the card already does Full screen (Select on it) and Pause, so Close was the one thing missing. **Cost:** small in both apps. The launcher shows Close only for a CB² with contract 3 whose session says it can be stopped (`ACTION_STOP`), and then asks it to stop; CB² has to raise its contract to 3, say so while the video is in its window and close the window when asked, for its web services and its own player (the agreement, section 8). Until then there's no Close at all: an older CB²'s own player may already say it can be stopped, and there Stop would only freeze the window. **Recommendation:** yes. **Verdict:** yes, owner 2026-12-07. **Status:** the launcher's side is built (branch `now-playing-close`); CB²'s side is pending, asked in [cb2-close-pip-task.md](cb2-close-pip-task.md). Not tested on a TV yet: Close can't appear until a CB² with contract 3 advertises Stop.
 
+### Rounding out the launcher: built, waiting for the TVs (2026-12-26)
+The owner, 2026-12-26: "we need to really round this out while still keeping it simple", then "lets do as much as we can fast". Built on the branch `round-out`; unit tests and both apps' builds pass, **nothing tried on a TV yet**. The owner hasn't given a verdict on each part. Moves to Done after the TV checks.
+- **First screen:** three rows whole with no message showing, the focused tile's name above it, rows slide clear of a corner video. Check: the corner window's real place (`CornerWindow` in `HomeLayout.kt` is assumed) on the Shield and the onn.
+- **Spoken names** for tiles and the top bar. Check: TalkBack says each tile once.
+- **First start page and steadier Settings:** row switches, Hide this row, Put it back to how it started, Help. "Apps row order" is gone; the full reset covers it. Check: a fresh install shows the page, updating from 0.9.0 doesn't.
+- **Moving a favorite** past ones that aren't shown now moves it one visible place.
+- **Commercial Break², contract 3:** Close from Now playing (the six checks in `cb2-close-pip-task.md`), and Continue watching readable only by the release-signed launcher, with a setting to stop sharing. Check: a release CB² with the release launcher still shows the row.
+- **Home button trial for Google TV:** debug builds only; see [the trial's checklist](research/home-button-trial.md). The card below stays proposed until it has been tried.
+
 ## Proposed
 
 ### Home button on Google TV and Fire TV

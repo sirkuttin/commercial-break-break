@@ -138,7 +138,7 @@ Left: Search (mic; shown only where the TV resolves the Assistant or its search 
 
 **What it does:**
 - Select: opens that service in Commercial Break² at that item, where it was left.
-- Hold Select: a menu with **Resume** and **Remove from Continue watching**. Removed items don't come back unless they are watched again.
+- Hold Select: a menu with **Resume**, **Remove from Continue watching** and **Hide this row** (back on in Settings, Home screen). Removed items don't come back unless they are watched again.
 
 **Where the data comes from:** only Commercial Break² can provide it (Android doesn't let a launcher read other apps' Continue watching; see section 10). Commercial Break² needs to share, per item: an id, the service, the title, a picture (a content URI or URL), position and length (or "live"), the time it was last watched, and an intent that resumes it. Proposed as part of the milestone-2 "written agreement" (a read-only content provider in CB², with change notifications). **Until CB² provides it, the row doesn't appear.** This needs work in the Commercial Break² repo too; agree the fields with it first.
 
@@ -218,16 +218,15 @@ Back returns to the home screen, focus on whatever opened All apps (the top-bar 
 
 ### 5.11 Settings (the gear)
 
-The side panel as today, items in this order, each shown only when it applies:
-1. **Show what's playing**, while the launcher doesn't have notification access (5.2 and 7.6).
-2. **Commercial Break² services** ("2 not in Favorites"), while any CB² service isn't in Favorites: a list of those services; Select adds one back at the end of Favorites.
-3. **Hidden apps**, while any app is hidden (as today).
-4. **Apps row order** ("Arranged by you. Select to sort it automatically again"), once an app was moved in the Apps row (5.5): Select puts the row back in its own order, and the item goes.
-5. **Commercial Break² settings** (as now in `SettingsActivity`: CB²'s own settings screen on 0.9.1 and newer; dimmed with "Needs Commercial Break² 0.9.1 or newer" on older; "Get Commercial Break²" when it isn't installed).
-6. **TV settings**.
-7. The launcher's version, and under it in grey (#9A9AA2, 14 sp) the line "Hold Select for options."
+The side panel, items in this order; they stay put:
+1. **Finish setting up** ("2 things left"), only while something on the first start page (7.0) is left to do. Making this the home screen stops counting once it's done, once the user has tried it, or where the TV has no way to choose.
+2. **Home screen**: **Continue watching**, **Now playing** and **TV shortcuts** (each On or Off), **Hidden apps and services** (apps to show again, and CB² services to add back to Favorites), and **Put it back to how it started** (asks first; resets favorites, order, hidden apps and the row switches; removes no app).
+3. **Commercial Break²** (CB²'s own settings screen on 0.9.1 and newer; dimmed with "Needs Commercial Break² 0.9.1 or newer" on older; "Get Commercial Break²" when it isn't installed).
+4. **TV settings**.
+5. **Help**: the remote's buttons, and how to go back to the old home screen.
+6. The launcher's version, and under it in grey (#9A9AA2, 14 sp) the line "Hold Select for options."
 
-"**Commercial Break² services**" counts only services the user removed while CB²'s first-time setup is pending (the chosen ones then show at the front of Favorites without being added, 5.3, so they aren't "not in Favorites"); once it's set up, every chosen service that isn't a favorite counts. With five or six items the panel is taller than the screen: when the last item gets the focus the panel scrolls to its end, so the version and the hint show in full.
+**Hidden apps and services** counts only services the user removed while CB²'s first-time setup is pending (the chosen ones then show at the front of Favorites without being added, 5.3); once it's set up, every chosen service that isn't a favorite counts. When the last item gets the focus the panel scrolls to its end, so the version and the hint show in full.
 
 **The hint toast** (UX review P10): the first time a tile in Favorites, Continue watching or Apps keeps the focus for about 8 s with nothing else going on, a toast says "Hold Select for options." It isn't shown during Move, with a menu or panel open, with the message bar showing, or if a key was pressed meanwhile (then it asks again 8 s later), and it is shown once, ever.
 
@@ -265,6 +264,10 @@ One place for everything the launcher needs to tell you: a bar in the space betw
 ## 7. Other situations
 
 Designed 2026-11-30 at the owner's request ("draw all the things"); pictures `outputs/design/mockups/w01…w17`, playable in the prototype with the S key. The owner asked for them but hasn't commented on each yet; show them the built versions. They cover the approved milestone-2 cards "Install Commercial Break² from the home screen", "First-time service choice, then straight back home", "Commercial Break² updates on the home screen" and "Every failure says what happened and what to do". **Where those cards say "the Commercial Break² row", read Favorites.**
+
+### 7.0 The first start page
+
+Once, on a fresh install only (never after an update): **Make this your home screen**, **Get Commercial Break²**, **Show what's playing** (each says Done once it is), and **Start watching**. Nothing on it is required; Back is Start watching. Settings' "Finish setting up" opens it again while something is left.
 
 ### 7.1 A new TV: installing Commercial Break²
 
