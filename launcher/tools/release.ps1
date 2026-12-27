@@ -23,8 +23,13 @@ Steps (see docs/development.md, Releasing):
  4. Copies the APK and R8's mapping to build/release/v<version>/ under the names the app and the docs
     expect (commercial-break-launcher-v<version>.apk, mapping-v<version>.txt).
  5. Prints the git and gh commands that publish it. Nothing is committed, pushed or published
-    unless -Publish is given; then it commits the version change, pushes the branch and creates
-    the GitHub release (tag v<version>, on that commit) with both files attached.
+    unless -Publish is given; then it commits the version change, pushes the branch, pushes this
+    folder's own history to the launcher's repo (its main) and creates the GitHub release there
+    (tag v<version>, on that commit) with both files attached.
+
+The source lives in the commercial-break-break repo (launcher/), but releases must stay in
+sirkuttin/commercial-break-launcher: installed launchers look for updates there, and a launcher
+release in commercial-break-break would become the "latest" that CB2's own update check reads.
 
 If a step fails, the version change is undone. Run it from anywhere; it works in the repo it is in.
 Release notes: -Notes <file> (Markdown), else gh asks for them (or add --generate-notes).
@@ -46,7 +51,9 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$repo = Split-Path -Parent $PSScriptRoot
+$repo = Split-Path -Parent $PSScriptRoot # the launcher's folder, not the git repo's root
+$releaseRepo = 'sirkuttin/commercial-break-launcher' # LauncherUpdates.kt reads its releases
+$releaseUrl = "https://github.com/$releaseRepo"
 . (Join-Path $PSScriptRoot 'apk-check.ps1') # $ReleaseCert, $Package, Sdk, BuildTool, Assert-ReleaseApk
 $gradleFile = Join-Path $repo 'app\build.gradle.kts'
 $gradlew = Join-Path $repo $(if ($IsWindows -or $env:OS -eq 'Windows_NT') { 'gradlew.bat' } else { 'gradlew' })
@@ -143,9 +150,13 @@ try {
     $tag = 'v' + ($tagNumbers -join '.')
     Write-Host "release:  versionName $Version, versionCode $code, tag $tag"
     # A released version can be rebuilt (-NoBump) but not released again.
-    $remoteTag = git ls-remote --tags origin "refs/tags/$tag" 2>$null
-    if ($LASTEXITCODE -ne 0) { Write-Warning "couldn't ask origin for its tags; checking local tags only" }
-    if ((git tag --list $tag) -or $remoteTag) {
+    # Asked of the launcher's repo: the tags here and in origin are CB2's.
+    $remoteTag = git ls-remote --tags $releaseUrl "refs/tags/$tag" 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        if ($Publish) { Fail "couldn't ask $releaseUrl for its tags" }
+        Write-Warning "couldn't ask $releaseUrl for its tags; not checked whether $tag is already released"
+    }
+    if ($remoteTag) {
         if (-not $NoBump) { Fail "tag $tag already exists" }
         if ($Publish) { Fail "$tag is already released; -NoBump -Publish would release it again" }
         Write-Warning "$tag is already released: this only rebuilds and checks it"
@@ -190,17 +201,20 @@ try {
 
     # ---- 5. Publish --------------------------------------------------------------------------
 
-    $releaseArgs = @('release', 'create', $tag, $apkOut, $mappingOut, '--title', $tag)
+    $releaseArgs = @('release', 'create', $tag, $apkOut, $mappingOut, '--repo', $releaseRepo, '--title', $tag)
     if ($Prerelease) { $releaseArgs += '--prerelease' }
     if ($Notes) { $releaseArgs += @('--notes-file', (Resolve-Path $Notes).Path) }
     $quoted = ($releaseArgs | ForEach-Object { if ($_ -match '[\s"]') { "`"$_`"" } else { $_ } }) -join ' '
     $branch = (git rev-parse --abbrev-ref HEAD).Trim()
+    $top = (git rev-parse --show-toplevel).Trim()
 
     if (-not $Publish) {
         Step 'To publish'
-        if (-not $NoBump) { Write-Host "git commit -am `"Release $tag`"" }
+        if (-not $NoBump) { Write-Host "git commit -am `"Release launcher $tag`"" }
         Write-Host "git push origin $branch"
-        Write-Host "gh $quoted --target $branch"
+        Write-Host "`$split = git -C `"$top`" subtree split --prefix=launcher"
+        Write-Host "git push $releaseUrl `"`${split}:refs/heads/main`""
+        Write-Host "gh $quoted --target `$split"
         Write-Host "`n(Nothing was committed, pushed or published.$(if (-not $NoBump) { ' The version change is in app/build.gradle.kts.' }))"
         $bumped = $false # keep it: the release is ready to commit
         return
@@ -208,10 +222,13 @@ try {
 
     Step "Publishing $tag"
     if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Fail 'gh (GitHub CLI) is not installed' }
-    if (-not $NoBump) { Run 'git' @('commit', '-q', '-am', "Release $tag") }
+    if (-not $NoBump) { Run 'git' @('commit', '-q', '-am', "Release launcher $tag") }
     $bumped = $false
     Run 'git' @('push', 'origin', $branch)
-    $commit = (git rev-parse HEAD).Trim()
+    # This folder's history as the launcher's repo has it, so the tag there is on the released source.
+    $commit = git -C $top subtree split --prefix=launcher
+    if ($LASTEXITCODE -ne 0 -or $commit -notmatch '^[0-9a-f]{40}$') { Fail 'git subtree split failed' }
+    Run 'git' @('push', $releaseUrl, "${commit}:refs/heads/main")
     Run 'gh' ($releaseArgs + @('--target', $commit))
     Write-Host "published $tag ($commit)"
 } catch {
