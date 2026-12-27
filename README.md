@@ -80,6 +80,8 @@ The technical details are in [Limitations in detail](docs/development.md#limitat
 
 ## For developers
 
+This repo holds two separate Android apps, each its own Gradle project: Commercial Break² (the root) and [Commercial Break Launcher](launcher/README.md), a home screen for Android TV (`launcher/`; run its `gradlew` and tools from that folder).
+
 How it works, adding a mod or a service, building, signing and releasing: see **[docs/development.md](docs/development.md)**.
 
 ## Credits
