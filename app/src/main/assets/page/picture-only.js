@@ -17,7 +17,8 @@
 // - While it is on, the window's blur and resize events don't reach the page: its window loses the
 //   focus and shrinks in picture-in-picture, and players that pause on blur, or re-lay out (and fight
 //   the video's size) on resize, would do so. Back full screen the page is the size it last saw.
-// - A video the page pauses itself in the first moments (on blur or resize, as some do) plays on.
+// - A video the page pauses itself in the first moments (on blur or resize, as some do) plays on; one
+//   the user paused or closed (now-playing.js's "pause" command) stays paused.
 // - Each second it checks again: a video that started in another element (an ad, the next episode)
 //   takes over, and elements the page added meanwhile are hidden too. A property the page set again
 //   on the video (YouTube's player sets its size) is set back.
@@ -35,6 +36,8 @@ function channel() {
 const CHECK_EVERY_MS = 1000;
 // How long after "pip on" a pause the page makes by itself is undone.
 const KEEP_PLAYING_MS = 3000;
+// A pause this soon after the user asked for one is the user's.
+const ASKED_MS = 1500;
 
 const VIDEO_STYLE = {
   position: "fixed",
@@ -210,6 +213,10 @@ function apply() {
 function onPause(event) {
   if (!on || event.target !== target || !wasPlaying) return;
   if (now() - since > KEEP_PLAYING_MS) return;
+  if (now() - (window.__cb2AskedToPause ?? -Infinity) < ASKED_MS) {
+    wasPlaying = false; // it stays the user's to start again
+    return;
+  }
   // The page paused it as the window lost the focus or shrank: it plays on.
   console.log("CB2 picture only: the page paused the video, playing on");
   target.play()?.catch?.(() => {});

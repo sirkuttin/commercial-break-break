@@ -1540,6 +1540,20 @@ test("picture-only: a pause the page makes as the window shrinks is undone; a la
   assert.equal(video.paused, true);
 });
 
+test("picture-only: Pause from the launcher just after the window shrinks stays paused", async () => {
+  const { p, pip, video } = await pictureOnlyPage();
+  p.run(script("now-playing.js"));
+  await video.play();
+  pip(true);
+  await p.clock.advance(1800);
+  p.window.cb2NowPlaying.send(JSON.stringify({ action: "pause" }));
+  await p.clock.advance(100);
+  assert.equal(video.paused, true, "one press is enough");
+  p.window.cb2NowPlaying.send(JSON.stringify({ action: "play" }));
+  await p.clock.advance(100);
+  assert.equal(video.paused, false);
+});
+
 test("picture-only: another video that starts (an ad, the next episode) takes over", async () => {
   const { p, $, pip, video } = await pictureOnlyPage(WATCH_SCREEN.replace('<div id="controls">', '<video id="next" src="https://example.com/n.mp4"></video><div id="controls">'));
   const next = $("#next");

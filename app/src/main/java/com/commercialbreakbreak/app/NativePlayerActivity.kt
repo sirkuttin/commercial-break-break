@@ -110,6 +110,10 @@ class NativePlayerActivity : Activity() {
     private var qualityChecked = false
     /** Times the current title played on after its output protection dropped (see onPlayerError). */
     private var outputRecoveries = 0
+
+    // For [playLower]; noted as they come, as the player forgets them when it stops on an error.
+    private var playableHeights = emptyList<Int>()
+    private var videoHeight = 0 // of the version playing now; after [playLower], at most its limit
     /**
      * The title went back to the page for lack of the TV's copy protection (HDCP: the TV is off, or
      * the link doesn't do it): not the player's failure, so it doesn't count towards pausing it.
@@ -302,6 +306,9 @@ class NativePlayerActivity : Activity() {
      * over from the same place. Decided once per title, on the first period that lists better.
      */
     private fun checkTracks(tracks: Tracks) {
+        val heights = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+            .flatMap { group -> (0 until group.length).filter { group.isTrackSupported(it) }.map { group.getTrackFormat(it).height } }
+        if (heights.isNotEmpty()) playableHeights = heights
         if (qualityChecked || closing || !pageComparable()) return
         val video = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO && it.length > 0 }
         if (video.isEmpty()) return
@@ -341,6 +348,8 @@ class NativePlayerActivity : Activity() {
     private fun play(stream: PlayerStream, way: Int) {
         this.way = way
         player?.release()
+        playableHeights = emptyList()
+        videoHeight = 0
         val http = DefaultHttpDataSource.Factory().setUserAgent(stream.userAgent).setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(stream.headers)
         val posted = HttpMediaDrmCallback(stream.license, true,
@@ -437,6 +446,7 @@ class NativePlayerActivity : Activity() {
                 handler.postDelayed({ if (!closing && player === p) p.prepare() }, OUTPUT_RECOVERY_MS)
                 return
             }
+            if (missingKey(error) && playLower(p)) return
             if (outputProtection(error)) {
                 // No HDCP to the TV ("Required output protections are not active": the TV is off, or
                 // the link doesn't do it). Every way of starting asks for the same keys, so trying
@@ -530,6 +540,7 @@ class NativePlayerActivity : Activity() {
 
     private inner class Analytics : AnalyticsListener {
         override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
+            videoHeight = format.height
             videoLine = "${format.width}x${format.height} ${format.bitrate / 1000} kbps ${format.codecs}"
             Cb2Log.i(TAG, "video $videoLine")
         }
@@ -664,6 +675,24 @@ class NativePlayerActivity : Activity() {
         if (error.errorCode == PlaybackException.ERROR_CODE_DRM_DISALLOWED_OPERATION) return true
         return generateSequence<Throwable>(error) { it.cause }.take(5)
             .any { it.message?.contains("output protection", ignoreCase = true) == true }
+    }
+
+    /** The licence came without the key for the version being played (Paramount+ lists 4K it doesn't always license). */
+    private fun missingKey(error: PlaybackException): Boolean =
+        NativePlayer.missingKey(generateSequence<Throwable>(error) { it.cause }.take(5).map { it.message }.toList())
+
+    /**
+     * Goes on from the same place with the versions below the one playing now, for the rest of the
+     * title. False if there is none (then it ends as any other error).
+     */
+    private fun playLower(p: ExoPlayer): Boolean {
+        val failed = videoHeight
+        val lower = NativePlayer.nextLower(playableHeights, failed) ?: return false
+        videoHeight = lower
+        Cb2Log.w(TAG, "no licence key for ${failed}p; playing on at up to ${lower}p from ${p.currentPosition / 1000} s")
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setMaxVideoSize(Int.MAX_VALUE, lower).build()
+        p.prepare()
+        return true
     }
 
     /** The one note when HD can't play for lack of HDCP, and the page's own player takes over. */

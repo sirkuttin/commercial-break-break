@@ -147,6 +147,14 @@ object NativePlayer {
         }
     }
 
+    /** Whether an error's [messages] (its own and its causes') say the licence has no key for what was being played. */
+    fun missingKey(messages: List<String?>): Boolean = messages.any {
+        it != null && (it.contains("ERROR_DRM_NO_LICENSE") || it.contains("key has not been loaded", ignoreCase = true))
+    }
+
+    /** The tallest of the [playable] video heights below [failed], or null. */
+    fun nextLower(playable: List<Int>, failed: Int): Int? = playable.filter { it in 1 until failed }.maxOrNull()
+
     /** The player is done with its title; the page hears of it when it shows (see [ServiceActivity]). */
     fun end(handover: Handover, ending: Ending) {
         if (handover.ending != null) return

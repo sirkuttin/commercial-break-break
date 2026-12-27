@@ -580,6 +580,7 @@ function command({ action, position }) {
       else m?.play()?.catch?.(() => {});
       break;
     case "pause":
+      window.__cb2AskedToPause = Date.now(); // picture-only.js: this pause is the user's, not the page's
       if (typeof player?.pauseVideo === "function") player.pauseVideo();
       else m?.pause();
       break;
