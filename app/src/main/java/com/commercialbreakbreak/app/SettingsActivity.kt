@@ -128,6 +128,7 @@ class SettingsActivity : Activity() {
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(6), dp(8), dp(Look.SAFE_TOP))
+            clipToPadding = false // the focused row grows into it; clipped, it lost its left and right edges
         }
         for (tile in ServiceChoice.tvChosen(this)) {
             body.addView(row("service.${tile.id}", "${tile.name} settings", "What Commercial Break² changes in ${tile.name}", chevron = true) {
@@ -166,6 +167,8 @@ class SettingsActivity : Activity() {
             // Its children clipped: rows scrolled up must not draw over the title (the list's own
             // padding leaves room for the focused row's border and growth).
             setPadding(dp(Look.SAFE_SIDE), dp(Look.SAFE_TOP), dp(Look.SAFE_SIDE), 0)
+            // The list starts 8 dp into the side padding, and must draw there.
+            clipToPadding = false
         }
         column.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL

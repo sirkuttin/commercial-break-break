@@ -105,22 +105,24 @@ object HomeButton {
         if (isOn(activity)) return showOn(activity, closed)
         val canOpen = settingsIntent(activity) != null
         val text = "Google TV always opens its own home screen. With one switch on, the launcher steps in " +
-            "whenever that happens. You may see Google's screen for a moment.\n\n" +
-            "The TV calls this an accessibility service. The launcher uses it only to notice the Home " +
-            "button. It never reads what's on your screen." +
-            if (canOpen) "" else "\n\nThis TV doesn't show its accessibility settings to apps."
-        val items = listOfNotNull(
-            SidePanel.Item("Open the setting") { openSetting(activity, closed) }.takeIf { canOpen },
+            "whenever that happens.\n\n" +
+            (if (canOpen) "In the list that opens, go down to Services and choose Commercial Break Launcher."
+            else "In the TV's settings, open Device Preferences, then Accessibility, and choose Commercial Break Launcher.") +
+            "\n\nThe TV will warn that this can collect what you type. It says that about any app that notices a " +
+            "button. The launcher only acts on Home, passes every other button on, and can't read your screen."
+        val items = listOf(
+            SidePanel.Item(if (canOpen) "Open the setting" else "Open TV settings") { openSetting(activity, closed) },
             SidePanel.Item("Not now") { closed() },
         )
         SidePanel(activity).show("Home button", null, false, items, onBack = closed, text = text)
     }
 
+    /** The accessibility settings, or null where the TV only opens them from its own settings (Android TV 11). */
     private fun settingsIntent(context: Context): Intent? = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-        .takeIf { context.packageManager.resolveActivity(it, 0) != null }
+        .takeIf { Setup.hasScreen(context, it) }
 
     private fun openSetting(activity: Activity, closed: () -> Unit) {
-        val intent = settingsIntent(activity) ?: return closed()
+        val intent = settingsIntent(activity) ?: Intent(Settings.ACTION_SETTINGS)
         awaitReturn(activity.application) { back -> if (isOn(back)) showOn(back, closed) else showStillOff(back, closed) }
         try {
             activity.startActivity(intent)
@@ -184,10 +186,10 @@ object HomeButton {
                 "Android is holding it back because this app didn't come from a store. Some TVs have no menu to " +
                 "allow it. From a computer connected to the TV with adb, run this, then try the switch again:"
         } else {
-            "The switch is still off. Open the setting, choose Commercial Break Launcher and turn it on."
+            "The switch is still off. In the TV's accessibility settings, choose Commercial Break Launcher and turn it on."
         }
-        val items = listOfNotNull(
-            SidePanel.Item("Open the setting") { openSetting(activity, closed) }.takeIf { settingsIntent(activity) != null },
+        val items = listOf(
+            SidePanel.Item("Try again") { openSetting(activity, closed) },
             SidePanel.Item("Not now") { closed() },
         )
         SidePanel(activity).show(
@@ -256,15 +258,18 @@ object HomeRules {
  * [limit] times within [windowMs], it leaves Google's home screen alone for [pauseMs].
  */
 class BounceLimiter(
-    private val limit: Int = 4,
+    private val limit: Int = 6,
     private val windowMs: Long = 10_000,
-    private val pauseMs: Long = 60_000,
+    private val pauseMs: Long = 15_000,
     private val minGapMs: Long = 700,
 ) {
     enum class Verdict { GO, TOO_SOON, GIVE_UP, PAUSED }
 
     private val times = ArrayDeque<Long>()
     private var pausedUntil = 0L
+
+    /** After TOO_SOON: how long from [now] until it may step in again. */
+    fun wait(now: Long): Long = times.lastOrNull()?.let { (it + minGapMs - now).coerceAtLeast(0) } ?: 0
 
     /** [now] in milliseconds of a clock that never goes back. GIVE_UP is said once per pause. */
     fun ask(now: Long): Verdict {

@@ -32,6 +32,14 @@ object SetupRules {
     fun homeLeft(isHome: Boolean, canChooseHome: Boolean, triedHome: Boolean): Boolean =
         !isHome && canChooseHome && !triedHome
 
+    /**
+     * Whether Android would listen to a choice of home app: it always opens the home screen with the
+     * highest priority in its manifest, and only the TV's own may have one above 0. Google's have 2
+     * (tvlauncher on Android 11 and launcherx on 14, seen in emulators), so there "Set as default"
+     * is accepted and then changes nothing. [others]: the other home screens' priorities.
+     */
+    fun choiceCounts(others: List<Int>): Boolean = others.none { it > 0 }
+
     /** How many of the three things are still left to do. */
     fun thingsLeft(homeLeft: Boolean, cb2Installed: Boolean, nowPlayingOn: Boolean): Int =
         listOf(homeLeft, !cb2Installed, !nowPlayingOn).count { it }
@@ -67,13 +75,23 @@ object Setup {
     }
 
     fun thingsLeft(context: Context): Int = SetupRules.thingsLeft(
-        SetupRules.homeLeft(isHome(context), canChooseHome(context), prefs(context).getBoolean(TRIED_HOME, false)),
+        SetupRules.homeLeft(homeDone(context), canChooseHome(context), prefs(context).getBoolean(TRIED_HOME, false)),
         Apps.cb2Installed(context), NowPlaying.hasAccess(context),
     )
 
-    /** The TV has Android's home app question (10+) or a screen for choosing the home app. */
-    private fun canChooseHome(context: Context): Boolean = homeSettings(context) != null ||
-        (Build.VERSION.SDK_INT >= 29 &&
+    /** Home brings the user here: this is the home app, or the Home button's service is on. */
+    fun homeDone(context: Context): Boolean = isHome(context) || (HomeButton.isNeeded(context) && HomeButton.isOn(context))
+
+    /** Whether the TV keeps to a chosen home app ([SetupRules.choiceCounts]). */
+    fun choiceCounts(context: Context): Boolean {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val found = context.packageManager.queryIntentActivities(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+        return SetupRules.choiceCounts(found.filter { it.activityInfo.packageName != context.packageName }.map { it.priority })
+    }
+
+    /** There's a way to make Home come here: the Home button's service, or a choice the TV keeps to. */
+    private fun canChooseHome(context: Context): Boolean = HomeButton.isNeeded(context) || homeSettings(context) != null ||
+        (choiceCounts(context) && Build.VERSION.SDK_INT >= 29 &&
             context.getSystemService(RoleManager::class.java)?.isRoleAvailable(RoleManager.ROLE_HOME) == true)
 
     /** The user has tried to make this the home screen: it no longer counts as left. */
@@ -99,9 +117,13 @@ object Setup {
         if (SetupRules.showByItself(decided, fresh)) activity.startActivity(Intent(activity, SetupActivity::class.java))
     }
 
-    /** The TV's screen for choosing the home app, or null where it has none. */
+    /** The TV's screen for choosing the home app, or null where it has none or ignores the choice. */
     fun homeSettings(context: Context): Intent? =
-        Intent(Settings.ACTION_HOME_SETTINGS).takeIf { context.packageManager.resolveActivity(it, 0) != null }
+        Intent(Settings.ACTION_HOME_SETTINGS).takeIf { choiceCounts(context) && hasScreen(context, it) }
+
+    /** [intent] opens a real screen: TVs answer for some they don't have with an empty "stub" that closes at once. */
+    fun hasScreen(context: Context, intent: Intent): Boolean =
+        context.packageManager.resolveActivity(intent, 0)?.activityInfo?.name?.contains("Stub") == false
 
     /** Opens [intent], saying so if the TV won't. */
     fun open(activity: Activity, intent: Intent, name: String): Boolean = try {
@@ -198,7 +220,7 @@ class SetupActivity : Activity() {
     private fun build() {
         val focused = (0 until items.childCount).firstOrNull { items.getChildAt(it).hasFocus() }
         items.removeAllViews()
-        val home = Setup.isHome(this)
+        val home = Setup.homeDone(this)
         val cb2 = Apps.cb2Installed(this)
         val playing = NowPlaying.hasAccess(this)
         items.addView(item("Make this your home screen", "So the Home button brings you here", home) {
@@ -256,11 +278,11 @@ class SetupActivity : Activity() {
     }
 
     /**
-     * Android's "use as your home app?" question (Android 10+), else the TV's home app screen,
-     * else an explanation.
+     * Android's "use as your home app?" question (Android 10+), else the TV's home app screen, both
+     * only where the TV keeps to the answer; else the Home button's service, else an explanation.
      */
     private fun chooseHome() {
-        if (Build.VERSION.SDK_INT >= 29) {
+        if (Build.VERSION.SDK_INT >= 29 && Setup.choiceCounts(this)) {
             val roles = getSystemService(RoleManager::class.java)
             if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME) && !roles.isRoleHeld(RoleManager.ROLE_HOME)) {
                 try {
@@ -280,7 +302,7 @@ class SetupActivity : Activity() {
         Setup.triedHome(this) // whatever the TV does next; being the home app still shows as Done
         val settings = Setup.homeSettings(this)
         if (settings != null && Setup.open(this, settings, "the home app setting")) return
-        // HOOK: HomeButton.setup(this) goes here instead of this panel where it applies (Google TV).
+        if (HomeButton.isNeeded(this)) return HomeButton.setup(this) { build() }
         SidePanel(this).show("Make this your home screen", null, false, listOf(SidePanel.Item("OK") {}),
             text = "This TV always opens its own home screen. You can open Commercial Break Launcher like any app.")
     }

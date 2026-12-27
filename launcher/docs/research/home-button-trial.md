@@ -1,6 +1,16 @@
 # Trial: the Home button on Google TV (onn 4K Pro, Android 14)
 
-What this tries: the accessibility service in `HomeButtonService.kt`, described in [the research](home-button.md). Nothing below has been tried on a device yet. Write the answer under each question.
+What this tries: the accessibility service in `HomeButtonService.kt`, described in [the research](home-button.md). Nothing below has been tried on a real TV yet; the emulators' answers come first. Write the answer under each question.
+
+## What the emulators showed (2026-12-26)
+
+Android TV 11, Google TV 14 and Google TV 16 (WebView 143), all at 1080p. The remote was a virtual one (`uinput`; `adb shell input keyevent HOME` goes around the key filter, so it says nothing about it). On Google TV 16 that tool's first press looks 900 ms longer than it was: send a few.
+
+- **Choosing the home app does nothing where Google's home screen has a higher priority.** `tvlauncher` (Android TV 11) and `launcherx` (14) declare HOME with priority 2, and an ordinary app can't go above 0. Android asks, accepts the answer, and still opens Google's. The launcher now checks the priorities (`SetupRules.choiceCounts`) and doesn't ask where it wouldn't count.
+- **The service** is listed on 14 under Settings > Accessibility > Services and can be switched on there. Android's warning says it can collect what you type; the setup panel says so first. It stays on after a restart and an update. On 11 the accessibility screen an app can open is an empty stub, so the panel gives directions instead.
+- **Key filter:** on 14, Google's screen never showed, ours came 95 to 155 ms after the press, and eight quick presses all worked. On 16, five of five. A held Home opens TV settings.
+- **Window watching alone (14):** four of four single presses, 125 to 245 ms after asking; eight quick presses end on ours.
+- **Not answered here:** whether Android refuses the switch when the launcher wasn't installed by adb (question 1), the flash as the eye sees it, the onn's own buttons, and how the onn holds up overnight.
 
 ## Before
 
@@ -69,7 +79,7 @@ With both methods on:
 - Back, arrows, OK, volume, mic / Assistant, input button. ______
 - Held Home: we open TV settings (the key filter takes Google's own held-Home screen away). What did held Home do before, and is that a loss? ______
 - Google's dashboard, inputs, profile switching, notifications, screensaver: does any of them get pushed aside? (Look for `left alone` lines.) ______
-- Press Home quickly eight times: any loop or flicker? With window watching only, does the log say it's `leaving it alone for a minute`, and does it come back afterwards? ______
+- Press Home quickly eight times: any loop or flicker? With window watching only, does the log say it's `leaving it alone for a while` (15 s after six in a row), and does it come back afterwards? ______
 - Does the TV feel slower? ______
 
 ## 5. Restart, sleep, wake

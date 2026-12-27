@@ -38,6 +38,13 @@ class SetupTest {
     }
 
     @Test
+    fun aHomeScreenWithPriorityMakesTheChoiceCountForNothing() {
+        assertFalse(SetupRules.choiceCounts(others = listOf(2, -1000))) // Google's, and Android's fallback
+        assertTrue(SetupRules.choiceCounts(others = listOf(0, -1000)))
+        assertTrue(SetupRules.choiceCounts(others = emptyList()))
+    }
+
+    @Test
     fun saysWhatIsLeft() {
         assertEquals("1 thing left", SetupRules.leftText(1))
         assertEquals("2 things left", SetupRules.leftText(2))

@@ -6,6 +6,8 @@ import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -29,19 +31,32 @@ class HomeButtonService : AccessibilityService() {
     private val limiter = BounceLimiter()
     private var homeTaken = false // we swallowed the current Home press's key down
     private var askedAt = 0L // when we last asked for our home screen
+    private var oursInFront = false // our home screen is the one in front
+    private var googleSeen = false // Google's home screen came up, and ours hasn't come to the front since
+    private val handler = Handler(Looper.getMainLooper())
+    private val lookAgain = Runnable {
+        if (googleSeen && !oursInFront && HomeButton.windowMethodOn(this) && mayAct()) stepIn()
+        else googleSeen = false
+    }
 
     /** Logs how long our home screen took to come up, for the trial. */
     private val timing = object : Application.ActivityLifecycleCallbacks {
         override fun onActivityResumed(activity: Activity) {
-            if (activity !is HomeActivity || askedAt == 0L) return
+            if (activity !is HomeActivity) return
             val now = SystemClock.uptimeMillis()
+            oursInFront = true
+            googleSeen = false
+            handler.removeCallbacks(lookAgain)
+            if (askedAt == 0L) return
             if (now - askedAt < 10_000) Log.i(TAG, "$now: our home screen resumed, ${now - askedAt} ms after asking")
             askedAt = 0
         }
 
         override fun onActivityCreated(activity: Activity, state: Bundle?) {}
         override fun onActivityStarted(activity: Activity) {}
-        override fun onActivityPaused(activity: Activity) {}
+        override fun onActivityPaused(activity: Activity) {
+            if (activity is HomeActivity) oursInFront = false
+        }
         override fun onActivityStopped(activity: Activity) {}
         override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
         override fun onActivityDestroyed(activity: Activity) {}
@@ -58,6 +73,7 @@ class HomeButtonService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(lookAgain)
         application.unregisterActivityLifecycleCallbacks(timing)
         super.onDestroy()
     }
@@ -93,10 +109,28 @@ class HomeButtonService : AccessibilityService() {
         val home = HomeRules.isStockHomeScreen(packageName, className, homeClasses(packageName))
         Log.i(TAG, "${event.eventTime}: window $packageName / $className, ${if (home) "the home screen" else "left alone"}")
         if (!home || !HomeButton.windowMethodOn(this) || !mayAct()) return
-        when (limiter.ask(SystemClock.uptimeMillis())) {
+        googleSeen = true
+        // The news can come late, or while ours is just being covered: look again in a moment.
+        if (oursInFront) lookAgainIn(LATE_MS) else stepIn()
+    }
+
+    private fun lookAgainIn(ms: Long) {
+        handler.removeCallbacks(lookAgain)
+        handler.postDelayed(lookAgain, ms)
+    }
+
+    /**
+     * Google's home screen is in front: open ours, unless [limiter] says it's too soon after the
+     * last time. Then look again once it may: with Home pressed quickly, Google's screen stays up
+     * without another window change to hear of.
+     */
+    private fun stepIn() {
+        val now = SystemClock.uptimeMillis()
+        when (limiter.ask(now)) {
             BounceLimiter.Verdict.GO -> openHome("Google's home screen")
-            BounceLimiter.Verdict.GIVE_UP -> Log.w(TAG, "Google's home screen keeps coming back: leaving it alone for a minute")
-            else -> {}
+            BounceLimiter.Verdict.TOO_SOON -> lookAgainIn(limiter.wait(now))
+            BounceLimiter.Verdict.GIVE_UP -> Log.w(TAG, "Google's home screen keeps coming back: leaving it alone for a while")
+            BounceLimiter.Verdict.PAUSED -> {}
         }
     }
 
@@ -134,5 +168,6 @@ class HomeButtonService : AccessibilityService() {
     private companion object {
         const val TAG = "HomeButton"
         const val BOOT_MS = 90_000L
+        const val LATE_MS = 300L
     }
 }

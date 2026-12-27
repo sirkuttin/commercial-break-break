@@ -78,16 +78,18 @@ class HomeRulesTest {
         val limiter = BounceLimiter()
         assertEquals(Verdict.GO, limiter.ask(1_000))
         assertEquals(Verdict.TOO_SOON, limiter.ask(1_300))
+        assertEquals(400L, limiter.wait(1_300)) // look again then
         assertEquals(Verdict.GO, limiter.ask(1_700))
+        assertEquals(0L, limiter.wait(5_000))
     }
 
     @Test fun limiterGivesUpAfterQuickBouncesThenTriesAgain() {
         val limiter = BounceLimiter()
-        for (i in 0 until 4) assertEquals(Verdict.GO, limiter.ask(1_000L + i * 1_000))
-        assertEquals(Verdict.GIVE_UP, limiter.ask(5_000))
-        assertEquals(Verdict.PAUSED, limiter.ask(6_000))
-        assertEquals(Verdict.PAUSED, limiter.ask(64_999))
-        assertEquals(Verdict.GO, limiter.ask(65_000))
+        for (i in 0 until 6) assertEquals(Verdict.GO, limiter.ask(1_000L + i * 1_000))
+        assertEquals(Verdict.GIVE_UP, limiter.ask(7_000))
+        assertEquals(Verdict.PAUSED, limiter.ask(8_000))
+        assertEquals(Verdict.PAUSED, limiter.ask(21_999))
+        assertEquals(Verdict.GO, limiter.ask(22_000))
     }
 
     @Test fun limiterLetsOrdinaryUseThrough() {

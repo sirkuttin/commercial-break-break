@@ -21,7 +21,7 @@ They are **two separate apps**. You can use the launcher without CB² (it's stil
 
 **Make it your home screen.** What works depends on the kind of TV:
 
-- **Android TV** (for example the NVIDIA Shield): the TV can ask which home screen to use. After installing, press Home; if Android asks which home screen to use, pick Commercial Break Launcher, and choose the option to always use it if one is offered. If it doesn't ask, look in the TV's settings for the default home screen or default apps (the name varies by TV).
+- **Android TV** (for example the NVIDIA Shield): the TV can ask which home screen to use. After installing, press Home; if Android asks which home screen to use, pick Commercial Break Launcher, and choose the option to always use it if one is offered. If it doesn't ask, look in the TV's settings for the default home screen or default apps (the name varies by TV). Some Android TVs keep opening their own home screen whatever you choose; the launcher tells you if yours is one of them.
 - **Google TV and Fire TV:** these systems don't let you swap the home screen, so for now Commercial Break Launcher is opened like any other app: find it among your apps and open it. Pressing Home still takes you to the TV's own home screen. A "Home button" feature for these TVs is planned for later, but it isn't in this release.
 
 Once you're in the launcher, pressing **Home** (or **Back**) again brings you to the first Favorite at the top of the page.

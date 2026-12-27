@@ -188,7 +188,7 @@ class SettingsActivity : Activity() {
         val settings = Setup.homeSettings(this)
         if (settings != null && Setup.open(this, settings, "the home app setting")) return
         panel().show("Go back to my old home screen", null, false, listOf(SidePanel.Item("OK") {}),
-            text = "This TV has no setting for choosing a home screen. To stop using this one, uninstall Commercial " +
+            text = "This TV has no setting that changes its home screen. To stop using this one, uninstall Commercial " +
                 "Break Launcher in the TV's settings, under Apps. The TV's own home screen stays as it was.")
     }
 

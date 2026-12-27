@@ -49,8 +49,8 @@ The research behind this: [docs/research/home-button.md](research/home-button.md
 
 | Kind | Can a launcher be chosen as home? | What the launcher does |
 |---|---|---|
-| Android TV (e.g. NVIDIA Shield) | Yes: Home asks once, or Settings > Apps > Default apps | The `HOME` intent filter is enough |
-| Google TV (e.g. onn 4K Pro, Chromecast) | No: Google's launcher always takes Home | In release builds, not yet: opened like any app. Debug builds have a trial accessibility service (`HomeButton.kt`, `HomeButtonService.kt`) that opens the launcher instead of Google's home screen once the user switches it on; not yet tried on a TV ([trial checklist](research/home-button-trial.md)) |
+| Android TV (e.g. NVIDIA Shield) | Yes: Home asks once, or Settings > Apps > Default apps | The `HOME` intent filter is enough, unless Google's home screen there declares a higher priority (`tvlauncher` on the Android TV 11 emulator has 2): then the choice is accepted and ignored, and it's as on Google TV. The Shield still has to be checked for this |
+| Google TV (e.g. onn 4K Pro, Chromecast) | No: Google's launcher always takes Home | In release builds, not yet: opened like any app. Debug builds have a trial accessibility service (`HomeButton.kt`, `HomeButtonService.kt`) that opens the launcher instead of Google's home screen once the user switches it on; works on the Google TV 14 and 16 emulators, not yet tried on a real TV ([trial checklist](research/home-button-trial.md)) |
 | Fire TV | No: Amazon's launcher always takes Home | Not yet: same card; likely a remote button set to open the launcher |
 
 ## Build
