@@ -154,6 +154,10 @@ data class Service(
                 userAgent = "Mozilla/5.0 (Linux; Android 11) Cobalt/25.lts.30.1034943-gold (unlike Gecko) " +
                     "v8/8.8.278.17-jit gles Starboard/15, NVIDIA_SHIELD_Android_TV_2017/11 (NVIDIA, SHIELD Android TV, Wired)",
                 backKey = KeyEvent.KEYCODE_ESCAPE,
+                // As on TVs. The page keeps one player from the moment it loads, and WebView locks a player
+                // made without this until a key is pressed while it starts: a video opened from the
+                // launcher's Continue watching in a page already open stayed black (onn, 2026-12-27).
+                autoplay = true,
                 // Opens search with the sidebar menu (youtube-keys.js gives it the keyCode YouTube expects).
                 menuKey = KeyEvent.KEYCODE_SEARCH,
                 // Ad removal, SponsorBlock and the chapters shortcut are mods (see Mods).
