@@ -258,8 +258,7 @@ object Apps {
         val edit = prefs(context).edit().putStringSet(HIDDEN, now)
         val order = appsOrder(context)
         if (hide && order.isNotEmpty()) {
-            val kept = order.filter { ComponentName.unflattenFromString(it)?.packageName != packageName }
-            edit.putString(APPS_ORDER, kept.joinToString("\n"))
+            edit.putString(APPS_ORDER, AppRules.without(order, packageName).joinToString("\n"))
         }
         edit.apply()
     }
@@ -269,7 +268,7 @@ object Apps {
      * came with the TV, then games, then phone apps; A to Z within each.
      */
     fun appsRowOrder(apps: List<Tile>): List<Tile> =
-        apps.sortedWith(compareBy<Tile>({ group(it) }, { it.label.lowercase() }))
+        AppRules.sortedRow(apps, { AppRules.rowGroup(it.tv, it.game, it.system) }, { it.label })
 
     /**
      * The Apps row as the user arranged it: until an app is moved, [appsRowOrder]; after that,
@@ -277,12 +276,7 @@ object Apps {
      * end, in [appsRowOrder]'s order among themselves (as Favorites adds at the end).
      */
     fun appsRowOrder(context: Context, apps: List<Tile>): List<Tile> {
-        val saved = appsOrder(context)
-        val sorted = appsRowOrder(apps)
-        if (saved.isEmpty()) return sorted
-        val byKey = apps.associateBy { it.key }
-        val placed = saved.mapNotNull { byKey[it] }
-        return placed + sorted.filter { it.key !in saved }
+        return AppRules.arranged(appsOrder(context), appsRowOrder(apps)) { it.key }
     }
 
     /**
@@ -290,11 +284,7 @@ object Apps {
      * row's keys as it is on screen; saves the whole row's order. Returns whether it moved.
      */
     fun moveApp(context: Context, key: String, by: Int, shown: List<String>): Boolean {
-        val list = shown.toMutableList()
-        val from = list.indexOf(key)
-        val to = from + by
-        if (from < 0 || to !in list.indices) return false
-        list.add(to, list.removeAt(from))
+        val list = AppRules.moved(shown, key, by) ?: return false
         prefs(context).edit().putString(APPS_ORDER, list.joinToString("\n")).apply()
         return true
     }
@@ -308,13 +298,6 @@ object Apps {
     private fun appsOrder(context: Context): List<String> =
         prefs(context).getString(APPS_ORDER, null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
 
-    private fun group(tile: Tile) = when {
-        !tile.tv -> 3
-        tile.game -> 2
-        tile.system -> 1
-        else -> 0
-    }
-
     /**
      * Adds Commercial Break²'s services the launcher hasn't seen before to favorites (home-screen
      * spec 5.3): the first time, all of them at the front in CB²'s order (before any existing
@@ -327,13 +310,10 @@ object Apps {
     fun addNewServices(context: Context, services: List<Tile>): Boolean {
         val seen = prefs(context).getStringSet(SEEN_SERVICES, null).orEmpty()
         val declined = declinedServices(context)
-        val fresh = services.map { it.key }.filter { it !in seen && it !in declined }
-        if (fresh.isEmpty()) return false
-        val favorites = favorites(context)
-        val adding = fresh.filter { it !in favorites }
-        saveFavorites(context, if (seen.isEmpty()) adding + favorites else favorites + adding)
-        prefs(context).edit().putStringSet(SEEN_SERVICES, seen + fresh).apply()
-        return adding.isNotEmpty()
+        val added = AppRules.withNewServices(services.map { it.key }, seen, declined, favorites(context)) ?: return false
+        saveFavorites(context, added.favorites)
+        prefs(context).edit().putStringSet(SEEN_SERVICES, added.seen).apply()
+        return added.changed
     }
 
     /** Commercial Break²'s services that aren't favorites (Settings offers to add them back). */
@@ -343,7 +323,7 @@ object Apps {
     }
 
     /** [key] (a [Tile.key]) is one of Commercial Break²'s services, whether CB² still has it or not. */
-    fun isService(key: String): Boolean = ComponentName.unflattenFromString(key)?.packageName == CB2
+    fun isService(key: String): Boolean = AppRules.packageOf(key) == CB2
 
     /**
      * Keeps each of [services]' name and banner, for when Commercial Break² drops one that's in
@@ -406,17 +386,12 @@ object Apps {
         if (!favorite && isService(key)) {
             prefs(context).edit().putStringSet(DECLINED_SERVICES, declinedServices(context) + key).apply()
         }
-        val now = favorites(context).filter { it != key } + listOfNotNull(key.takeIf { favorite })
-        saveFavorites(context, now)
+        saveFavorites(context, AppRules.withFavorite(favorites(context), key, favorite))
     }
 
     /** Moves a favorite [by] places (negative: towards the start); returns whether it moved. */
     fun moveFavorite(context: Context, key: String, by: Int): Boolean {
-        val list = favorites(context).toMutableList()
-        val from = list.indexOf(key)
-        val to = from + by
-        if (from < 0 || to !in list.indices) return false
-        list.add(to, list.removeAt(from))
+        val list = AppRules.moved(favorites(context), key, by) ?: return false
         saveFavorites(context, list)
         return true
     }
@@ -450,5 +425,62 @@ object Apps {
             game = game,
             service = service,
         )
+    }
+}
+
+/** The rules behind [Apps], with no Android in them, so they are unit tested off a device. */
+internal object AppRules {
+    /** The package in a [Tile.key] ("package/class"), or null if it isn't one. */
+    fun packageOf(key: String): String? {
+        val slash = key.indexOf('/')
+        return if (slash < 0 || slash + 1 >= key.length) null else key.substring(0, slash)
+    }
+
+    /** The Apps row's group: TV apps you installed (0), the TV's own (1), games (2), phone apps (3). */
+    fun rowGroup(tv: Boolean, game: Boolean, system: Boolean): Int = when {
+        !tv -> 3
+        game -> 2
+        system -> 1
+        else -> 0
+    }
+
+    /** By group, then A to Z. */
+    fun <T> sortedRow(items: List<T>, group: (T) -> Int, label: (T) -> String): List<T> =
+        items.sortedWith(compareBy<T>({ group(it) }, { label(it).lowercase() }))
+
+    /** [sorted] in the [saved] order of keys; what that doesn't list follows, still sorted. */
+    fun <T> arranged(saved: List<String>, sorted: List<T>, key: (T) -> String): List<T> {
+        if (saved.isEmpty()) return sorted
+        val byKey = sorted.associateBy(key)
+        return saved.mapNotNull { byKey[it] } + sorted.filter { key(it) !in saved }
+    }
+
+    /** [keys] with [key] moved [by] places, or null if it isn't there or can't go that far. */
+    fun moved(keys: List<String>, key: String, by: Int): List<String>? {
+        val from = keys.indexOf(key)
+        val to = from + by
+        if (from < 0 || to !in keys.indices) return null
+        return keys.toMutableList().apply { add(to, removeAt(from)) }
+    }
+
+    /** [order] without [packageName]'s apps. */
+    fun without(order: List<String>, packageName: String): List<String> =
+        order.filter { AppRules.packageOf(it) != packageName }
+
+    /** [favorites] with [key] added (at the end) or taken out. */
+    fun withFavorite(favorites: List<String>, key: String, favorite: Boolean): List<String> =
+        favorites.filter { it != key } + listOfNotNull(key.takeIf { favorite })
+
+    class Added(val favorites: List<String>, val seen: Set<String>, val changed: Boolean)
+
+    /** [Apps.addNewServices]' rule; null if there's no service it hasn't dealt with. */
+    fun withNewServices(
+        services: List<String>, seen: Set<String>, declined: Set<String>, favorites: List<String>,
+    ): Added? {
+        val fresh = services.filter { it !in seen && it !in declined }
+        if (fresh.isEmpty()) return null
+        val adding = fresh.filter { it !in favorites }
+        val now = if (seen.isEmpty()) adding + favorites else favorites + adding
+        return Added(now, seen + fresh, adding.isNotEmpty())
     }
 }

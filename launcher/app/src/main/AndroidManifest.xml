@@ -27,6 +27,15 @@
             <action android:name="com.android.tv.action.OPEN_NOTIFICATIONS_PANEL" />
         </intent>
         <provider android:authorities="com.android.tv.notifications.NotificationContentProvider" />
+        <!-- The Home button on Google TV (HomeButton.kt): Google's home screens, and the settings
+             screen where its service is switched on. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.ACCESSIBILITY_SETTINGS" />
+        </intent>
         <!-- The TV's settings screens the TV shortcuts open (see TvShortcuts.kt), and Notification
              access for Now playing (see NowPlaying.kt): a shortcut or the Settings item only shows
              where its screen exists, which Android 11+ only tells about screens listed here. -->
@@ -129,6 +138,21 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
+        </service>
+
+        <!-- The Home button on Google TV: opens this launcher instead of Google's home screen. Off
+             until the user switches it on in the TV's accessibility settings (HomeButtonService.kt). -->
+        <service
+            android:name=".HomeButtonService"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/home_button_service" />
         </service>
     </application>
 </manifest>

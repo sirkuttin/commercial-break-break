@@ -13,5 +13,11 @@
             android:name=".DebugContinueProvider"
             android:authorities="com.commercialbreakbreak.launcher.debug"
             android:exported="true" />
+        <!-- Debug builds only: the Home button trial's switches (HomeButtonDebugActivity). Exported
+             for adb. -->
+        <activity
+            android:name=".HomeButtonDebugActivity"
+            android:excludeFromRecents="true"
+            android:exported="true" />
     </application>
 </manifest>
