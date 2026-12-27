@@ -198,14 +198,25 @@ class NowPlayingRow(private val activity: Activity) : HomeRow {
         val art = artwork(metadata)
         return listOf(
             controller.sessionToken, title(metadata), artist(metadata), art?.width, art?.height,
-            duration(metadata) > 0, canSkip(controller.playbackState), canClose(controller),
+            duration(metadata) > 0, canSkip(controller.playbackState), canClose(controller), cornerVideo,
         )
     }
+
+    /**
+     * Commercial Break² has a session only while its video is visible, and with the launcher in
+     * front that means in the corner window. Any of its sessions counts, not just the one on the
+     * card.
+     */
+    val cornerVideo: Boolean
+        get() = watched.values.any {
+            val state = it.controller.playbackState
+            isVideo(it.controller) && (isPlaying(state) || state?.state == PlaybackState.STATE_PAUSED)
+        }
 
     override fun cards(views: TileViews, named: (String) -> (Boolean) -> Unit): List<View> {
         bar = null
         playPause = null
-        val controller = current ?: return emptyList()
+        val controller = current?.takeIf { HomeRowsChoice.on(activity, HomeRowsChoice.Row.NOW_PLAYING) } ?: return emptyList()
         val metadata = controller.metadata
         val app = App(controller.packageName)
         val cards = mutableListOf(card(views, controller, app, named))
@@ -317,6 +328,8 @@ class NowPlayingRow(private val activity: Activity) : HomeRow {
         // No name under the row: the card already says the title and the app (UX review P4).
         return views.frame(face, "nowplaying|card", views.dp(CARD_WIDTH), views.dp(CARD_HEIGHT), null, null) {
             open(views, controller, app)
+        }.apply {
+            contentDescription = listOfNotNull(title(metadata), artist(metadata), app.label).joinToString(", ")
         }
     }
 

@@ -26,7 +26,7 @@ Commands used below (each with `adb -s 192.168.12.206:5555 shell`):
 
 ## 1. Can it be switched on without a computer?
 
-Installing with `adb install` doesn't count: Android doesn't restrict those. Uninstall, then install the APK the way a user would, from a file manager or the Downloader app. Then open the setup panel (with no computer: the launcher's Settings > Home button, once that item is added) and choose Open the setting.
+Installing with `adb install` doesn't count: Android doesn't restrict those. Uninstall, then install the APK the way a user would, from a file manager or the Downloader app. The launcher has no menu item for this yet: open the setup panel with the table's first command and choose Open the setting (this checks Android's restriction; also note whether the switch can be found by hand in the TV's Settings > Accessibility, as a user without a computer would).
 
 - Is there an accessibility screen, and is the launcher listed on it? ______
 - Does the switch turn on? If not, what exactly does the TV say? ______
@@ -87,3 +87,13 @@ With both methods on:
 - A short Home press acts when the button is released.
 - If the launcher was made Home with `cmd package set-home-activity` on a Google TV that still opens Google's screen, the service takes Android's word and does nothing. Check: `cmd package resolve-activity -a android.intent.action.MAIN -c android.intent.category.HOME`.
 - The offer also appears on an Android TV that uses Google's older home screen (`tvlauncher`, such as a Shield) until the launcher is chosen as Home there.
+
+## Releasing it
+
+Release builds don't have the service: it's declared only in `app/src/debug/AndroidManifest.xml`, and `HomeButton.isNeeded` and `HomeButton.setup` do nothing without it. After a successful trial, to switch it on:
+
+1. Move the `<service android:name=".HomeButtonService">` block from `app/src/debug/AndroidManifest.xml` into `app/src/main/AndroidManifest.xml`.
+2. Offer it: a Settings item "Home button" while `HomeButton.isNeeded(this)`, calling `HomeButton.setup(this)`, and the same in `SetupActivity` at its `HOOK` comment.
+3. Run `./gradlew assembleRelease` and check the TV lists the service in its accessibility settings. Update the Google TV row in [development.md](../development.md).
+
+The debug switches and `HomeButtonDebugActivity` stay debug-only.

@@ -45,6 +45,33 @@ class AppsRulesTest {
         assertNull(AppRules.moved(list, "x", 1))
     }
 
+    private fun move(saved: String, key: String, by: Int, shown: String) =
+        AppRules.movedShown(saved.split(" "), key, by, shown.split(" "))?.joinToString(" ")
+
+    // h, i: favorites not on screen (hidden or uninstalled).
+    @Test fun movingSkipsHiddenAtTheStart() {
+        assertEquals("h i b a c", move("h i a b c", "a", 1, "a b c"))
+        assertEquals("h i b a c", move("h i a b c", "b", -1, "a b c"))
+    }
+
+    @Test fun movingSkipsHiddenInTheMiddle() {
+        assertEquals("b h i a c", move("a h i b c", "a", 1, "a b c"))
+        assertEquals("b h i a c", move("a h i b c", "b", -1, "a b c"))
+        assertEquals("a h c i b", move("a h b i c", "b", 1, "a b c"))
+    }
+
+    @Test fun movingSkipsHiddenAtTheEnd() {
+        assertEquals("a c b h i", move("a b c h i", "c", -1, "a b c"))
+    }
+
+    @Test fun noMoveBeyondTheRowsEdges() {
+        assertNull(move("h a b i", "a", -1, "a b"))
+        assertNull(move("h a b i", "b", 1, "a b"))
+        assertNull(move("h a b", "h", 1, "a b"))
+        assertNull(move("a b", "x", 1, "a b"))
+        assertNull(move("h a i", "a", 1, "a"))
+    }
+
     @Test fun packageOfAKey() {
         assertEquals("com.netflix", AppRules.packageOf(netflix))
         assertNull(AppRules.packageOf("com.netflix"))

@@ -13,6 +13,22 @@
             android:name=".DebugContinueProvider"
             android:authorities="com.commercialbreakbreak.launcher.debug"
             android:exported="true" />
+        <!-- The Home button on Google TV: opens this launcher instead of Google's home screen. Off
+             until the user switches it on in the TV's accessibility settings (HomeButtonService.kt).
+             Declared here, so in debug builds only, until it has been tried on a TV
+             (docs/research/home-button-trial.md, "Releasing it"). -->
+        <service
+            android:name=".HomeButtonService"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/home_button_service" />
+        </service>
         <!-- Debug builds only: the Home button trial's switches (HomeButtonDebugActivity). Exported
              for adb. -->
         <activity

@@ -25,7 +25,7 @@ import android.widget.Toast
 /**
  * The home screen's "Continue watching" row (home-screen spec 5.4): what the user was watching in
  * Commercial Break²'s services, newest first, at most [MAX] tiles. Select opens that service at
- * that item; Hold Select offers Resume and Remove from Continue watching.
+ * that item; Hold Select offers Resume, Remove from Continue watching and Hide this row.
  *
  * The list is CB²'s (docs/cb2-contract.md section 7, contract 2): only CB² knows it, and Android
  * keeps other apps' lists from a launcher. The row shows only while there is something in it, so
@@ -79,7 +79,8 @@ class ContinueWatching(private val activity: Activity) : HomeRow {
 
     override fun load(cb2: Apps.Cb2) {
         services = cb2.services
-        source = if (!cb2.installed) null else Cb2Updates.debugContinue(activity) ?: CONTINUE.takeIf { cb2.contract >= 2 }
+        val shows = cb2.installed && HomeRowsChoice.on(activity, HomeRowsChoice.Row.CONTINUE_WATCHING)
+        source = if (!shows) null else Cb2Updates.debugContinue(activity) ?: CONTINUE.takeIf { cb2.contract >= 2 }
         items = source?.let { read(it) }.orEmpty()
         currentKey = items.joinToString(";") { "${it.id}|${it.lastWatched}|${it.positionMs}" }
         observe()
@@ -254,6 +255,7 @@ class ContinueWatching(private val activity: Activity) : HomeRow {
         SidePanel(activity).show(item.title, service?.banner, true, listOf(
             SidePanel.Item("Resume") { views.launch(item.intent, item.title) },
             SidePanel.Item("Remove from Continue watching") { remove(item) },
+            SidePanel.Item("Hide this row", "Bring it back in Settings, Home screen") { hideRow() },
         ))
     }
 
@@ -261,6 +263,13 @@ class ContinueWatching(private val activity: Activity) : HomeRow {
     private fun remove(item: Item) {
         prefs().edit().putLong(REMOVED + item.id, item.lastWatched).apply()
         Toast.makeText(activity, "Removed from Continue watching.", Toast.LENGTH_SHORT).show()
+        changed?.invoke()
+    }
+
+    /** The tile menu's Hide this row: the same switch as Settings, Home screen. */
+    private fun hideRow() {
+        HomeRowsChoice.set(activity, HomeRowsChoice.Row.CONTINUE_WATCHING, false)
+        Toast.makeText(activity, "Continue watching is hidden. Bring it back in Settings, Home screen.", Toast.LENGTH_LONG).show()
         changed?.invoke()
     }
 

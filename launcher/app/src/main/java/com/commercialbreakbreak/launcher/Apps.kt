@@ -316,6 +316,14 @@ object Apps {
         return added.changed
     }
 
+    /**
+     * Settings' "Put it back to how it started": forgets favorites, the Apps row's order, hidden
+     * apps and which services were seen or removed, so the chosen services join again as on the
+     * first start. The services' remembered names and banners stay.
+     */
+    fun reset(context: Context) = prefs(context).edit()
+        .remove(FAVORITES).remove(APPS_ORDER).remove(HIDDEN).remove(SEEN_SERVICES).remove(DECLINED_SERVICES).apply()
+
     /** Commercial Break²'s services that aren't favorites (Settings offers to add them back). */
     fun servicesNotInFavorites(context: Context, services: List<Tile>): List<Tile> {
         val favorites = favorites(context)
@@ -389,9 +397,12 @@ object Apps {
         saveFavorites(context, AppRules.withFavorite(favorites(context), key, favorite))
     }
 
-    /** Moves a favorite [by] places (negative: towards the start); returns whether it moved. */
-    fun moveFavorite(context: Context, key: String, by: Int): Boolean {
-        val list = AppRules.moved(favorites(context), key, by) ?: return false
+    /**
+     * Moves a favorite [by] places as seen on screen (negative: towards the start), [shown] being
+     * the favorites' keys in the row; returns whether it moved.
+     */
+    fun moveFavorite(context: Context, key: String, by: Int, shown: List<String>): Boolean {
+        val list = AppRules.movedShown(favorites(context), key, by, shown) ?: return false
         saveFavorites(context, list)
         return true
     }
@@ -461,6 +472,17 @@ internal object AppRules {
         val to = from + by
         if (from < 0 || to !in keys.indices) return null
         return keys.toMutableList().apply { add(to, removeAt(from)) }
+    }
+
+    /**
+     * [saved] with [key] moved [by] places among the keys on screen ([shown]), or null if it isn't
+     * on screen or can't go that far. Keys not on screen (hidden or uninstalled apps) keep their
+     * slots in the list; only the shown ones change places around them.
+     */
+    fun movedShown(saved: List<String>, key: String, by: Int, shown: List<String>): List<String>? {
+        val onScreen = shown.toSet()
+        val reordered = moved(saved.filter { it in onScreen }, key, by)?.iterator() ?: return null
+        return saved.map { if (it in onScreen) reordered.next() else it }
     }
 
     /** [order] without [packageName]'s apps. */

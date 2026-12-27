@@ -35,9 +35,20 @@ object HomeButton {
     private const val KEY_OFF = "debug-key-off"
     private const val WINDOW_OFF = "debug-window-off"
 
-    /** Whether to offer this at all: a TV with Google's home screen where ours isn't the Home app. */
+    /**
+     * Whether to offer this at all: a build that has the service, on a TV with Google's home screen
+     * where ours isn't the Home app.
+     */
     fun isNeeded(context: Context): Boolean =
-        HomeRules.needed(fireTv(), stockHomeInstalled(context), ourHomeIsDefault(context))
+        inThisBuild(context) && HomeRules.needed(fireTv(), stockHomeInstalled(context), ourHomeIsDefault(context))
+
+    /** The manifest declares the service: debug builds only, until the trial is done. */
+    private fun inThisBuild(context: Context): Boolean = try {
+        context.packageManager.getServiceInfo(ComponentName(context, HomeButtonService::class.java), 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
 
     /** Whether the user has the service switched on. */
     fun isOn(context: Context): Boolean {
@@ -90,6 +101,7 @@ object HomeButton {
      * back it says how it went. [closed] runs once the user is done with the panels.
      */
     fun setup(activity: Activity, closed: () -> Unit = {}) {
+        if (!inThisBuild(activity)) return closed()
         if (isOn(activity)) return showOn(activity, closed)
         val canOpen = settingsIntent(activity) != null
         val text = "Google TV always opens its own home screen. With one switch on, the launcher steps in " +

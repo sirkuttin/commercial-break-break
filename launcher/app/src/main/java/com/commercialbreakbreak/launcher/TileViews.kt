@@ -54,7 +54,7 @@ class TileViews(private val activity: Activity) {
             setImageDrawable(banner)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        return frame(face, tile.key, width, width * 9 / 16, menu, focused, onClick)
+        return frame(face, tile.key, width, width * 9 / 16, menu, focused, onClick).apply { contentDescription = tile.label }
     }
 
     /**
@@ -73,7 +73,7 @@ class TileViews(private val activity: Activity) {
             addView(ImageView(context).apply { setImageDrawable(icon) }, LinearLayout.LayoutParams(iconSize, iconSize))
             addView(label(name).apply { if (height < dp(100)) { textSize = 11f; maxLines = 1 } })
         }
-        return frame(face, tag, width, height, menu, focused, onClick)
+        return frame(face, tag, width, height, menu, focused, onClick).apply { contentDescription = name }
     }
 
     fun label(text: String) = TextView(activity).apply {
@@ -85,7 +85,10 @@ class TileViews(private val activity: Activity) {
         setPadding(dp(8), dp(6), dp(8), 0)
     }
 
-    /** The focusable frame every tile sits in. [focused] hears when it gains or loses the focus. */
+    /**
+     * The focusable frame every tile sits in. [focused] hears when it gains or loses the focus. A
+     * screen reader is told nothing about [face], so give the frame a contentDescription.
+     */
     fun frame(
         face: View, tag: String, width: Int, height: Int,
         menu: (() -> Unit)?, focused: ((Boolean) -> Unit)?, onClick: () -> Unit,
@@ -94,6 +97,8 @@ class TileViews(private val activity: Activity) {
         isFocusable = true
         background = GradientDrawable().apply { setColor(Look.CARD); cornerRadius = dp(8).toFloat() }
         foreground = ring()
+        // The frame's contentDescription speaks for the tile: its pictures and words aren't said again.
+        face.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         addView(face, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         layoutParams = LinearLayout.LayoutParams(width, height).apply { marginEnd = dp(16) }
         clipToOutline = true
@@ -198,6 +203,17 @@ class TileViews(private val activity: Activity) {
         var target = 0
             private set
         private var slide: ValueAnimator? = null
+
+        /** Where the focused tile's right edge may be at most, px from the left; null: the margin. */
+        var limit: Int? = null
+
+        /**
+         * Room after the last tile, so the row can slide further than its margin (the corner video
+         * window). Set it before [startAt], or the old place is cut short.
+         */
+        var endRoom: Int
+            get() = paddingRight
+            set(value) = setPadding(paddingLeft, paddingTop, value, paddingBottom)
         private var placed = false // laid out once, so scrolling means something
 
         init {
@@ -228,11 +244,8 @@ class TileViews(private val activity: Activity) {
         /** Where the row's scroll must be for [tile] (one of its tiles) to show whole. */
         fun scrollFor(tile: View): Int {
             val content = getChildAt(0) ?: return 0
-            val left = content.left + tile.left
-            val right = left + tile.width
-            val most = (content.width + paddingLeft + paddingRight - width).coerceAtLeast(0)
-            val least = right - (width - margin)
-            return target.coerceIn(least, (left - margin).coerceAtLeast(least)).coerceIn(0, most)
+            return HomeLayout.rowScroll(target, content.left + tile.left, tile.width, content.right, margin,
+                limit ?: (width - margin))
         }
 
         /** Where [tile] is on screen once the row has slid to it: its left and right, in px. */

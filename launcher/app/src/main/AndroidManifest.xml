@@ -16,6 +16,14 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Whether this is the home app, and the TV's screen for choosing one (see SetupActivity.kt). -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.HOME_SETTINGS" />
+        </intent>
         <!-- The top bar's Search and notifications (see TopBar.kt). -->
         <intent>
             <action android:name="android.intent.action.ASSIST" />
@@ -27,12 +35,9 @@
             <action android:name="com.android.tv.action.OPEN_NOTIFICATIONS_PANEL" />
         </intent>
         <provider android:authorities="com.android.tv.notifications.NotificationContentProvider" />
-        <!-- The Home button on Google TV (HomeButton.kt): Google's home screens, and the settings
-             screen where its service is switched on. -->
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.HOME" />
-        </intent>
+        <!-- The Home button on Google TV (HomeButton.kt, debug builds only for now): the settings
+             screen where its service is switched on. Google's home screens are found by the HOME
+             query above. -->
         <intent>
             <action android:name="android.settings.ACCESSIBILITY_SETTINGS" />
         </intent>
@@ -122,6 +127,13 @@
             android:excludeFromRecents="true"
             android:exported="false" />
 
+        <!-- The first start page, and Settings' "Finish setting up". -->
+        <activity
+            android:name=".SetupActivity"
+            android:screenOrientation="landscape"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
         <!-- Android's installer's answers while installing Commercial Break² (Cb2Installer.kt). -->
         <receiver
             android:name=".Cb2Installer$StatusReceiver"
@@ -138,21 +150,6 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
-        </service>
-
-        <!-- The Home button on Google TV: opens this launcher instead of Google's home screen. Off
-             until the user switches it on in the TV's accessibility settings (HomeButtonService.kt). -->
-        <service
-            android:name=".HomeButtonService"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/home_button_service" />
         </service>
     </application>
 </manifest>

@@ -7,17 +7,11 @@ import android.provider.Settings
 import android.widget.Toast
 
 /**
- * The menu a held Select (or Menu) opens on a tile, and the hidden apps' list, the same on every
- * screen: a [SidePanel] on the right (home-screen spec 5.8). [changed] rebuilds the caller's
- * screen after a change, focusing the tile with the given key if there is one.
+ * The menu a held Select (or Menu) opens on a tile, the same on every screen: a [SidePanel] on
+ * the right (home-screen spec 5.8). [changed] rebuilds the caller's screen after a change,
+ * focusing the tile with the given key if there is one.
  */
 class AppMenu(private val activity: Activity, private val views: TileViews, private val changed: (focus: String?) -> Unit) {
-
-    /**
-     * Dims the screen behind the panel. Settings turns it off: it's a dimmed panel itself, and
-     * its lists cover it rather than dim the home screen a second time.
-     */
-    var dimBehind = true
 
     /**
      * [tile]'s menu on the home screen: Open; Add to or Remove from favorites; Move, when the
@@ -57,18 +51,8 @@ class AppMenu(private val activity: Activity, private val views: TileViews, priv
         panel(tile, items)
     }
 
-    /** The hidden apps (Settings' Hidden apps), to open one or show it on the home screen again. */
-    fun showHidden(hidden: List<Tile>) {
-        SidePanel(activity, dimBehind).show("Hidden apps", null, false, hidden.map { tile ->
-            SidePanel.Item(tile.label) {
-                // Back from the app's menu returns to this list.
-                panel(tile, listOf(open(tile), showItem(tile))) { showHidden(hidden) }
-            }
-        })
-    }
-
-    private fun panel(tile: Tile, items: List<SidePanel.Item>, onBack: (() -> Unit)? = null) =
-        SidePanel(activity, dimBehind).show(tile.label, tile.banner ?: tile.icon, tile.banner != null, items, onBack)
+    private fun panel(tile: Tile, items: List<SidePanel.Item>) =
+        SidePanel(activity).show(tile.label, tile.banner ?: tile.icon, tile.banner != null, items)
 
     private fun open(tile: Tile) = SidePanel.Item("Open") { views.launch(tile.intent, tile.label) }
 
